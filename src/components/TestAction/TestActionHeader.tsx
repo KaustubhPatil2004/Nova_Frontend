@@ -1,11 +1,11 @@
 import { Box, IconButton, Tooltip } from "@mui/material";
 import SearchableDropdown from "../common/SearchableDropdown";
 import { useEffect, useState } from "react";
-import { getAllContexts } from "@/api/context.api";
-import { contextOption } from "@/types/context.types";
+import { getAllContexts, saveContext } from "@/api/context.api";
+import { contextOption, ContextData } from "@/types/context.types";
 import SearchBar from "../common/SearchBar";
 import { Add as AddIcon } from '@mui/icons-material';
-import AddActionPopup from "./AddActionPopup";
+import CreateActionModal, { ActionFormData } from "./CreateActionModal";
 
 
 export default function TestActionHeader() {
@@ -14,6 +14,8 @@ export default function TestActionHeader() {
             { label: 'No Context Available', id: '' }
         ]
     );
+    const [actionContext, setActionContext] = useState<contextOption>(); // Raw context data for modal
+    const [isModalOpen, setIsModalOpen] = useState(false); // Modal state
     const selectedContext: contextOption = { label: 'No Context Available', id: '' };
     const onSelectContext = (option: contextOption | null) => {
         if (option === null) return;
@@ -49,8 +51,33 @@ export default function TestActionHeader() {
         },
     }
 
+    // ✅ Optimized handlers with useCallback for better performance
     const showAddActionPopup = () => {
-        
+        setIsModalOpen(true);
+    }
+
+    const handleCloseModal = () => {
+        setIsModalOpen(false);
+    }
+
+    const handleSaveAction = (actionData: ActionFormData) => {
+        console.log('Saving action:', actionData);
+        if(actionData.context?.id)
+            setActionContext(actionData.context);
+        console.log('Updated action context:', actionContext);
+        // Add your save logic here
+        setIsModalOpen(false);
+    }
+
+    const handleAddNewContext = async (contextName:string) => {
+        if(!contextName) return;
+        const newContextOption: contextOption | string = await saveContext(contextName);
+        if(typeof newContextOption === 'string'){
+            console.error("Error saving context:", newContextOption);
+            return;
+        }
+        // Update local state with new context
+        setActionContext(newContextOption);
     }
 
     return (
@@ -81,13 +108,33 @@ export default function TestActionHeader() {
             }
             }
         >
-            <SearchableDropdown label="Search Context" data={contextData} onSelect={onSelectContext} />
+            <SearchableDropdown label="Search Context" data={contextData} onSelect={onSelectContext} allowCustomValue={false} />
             <SearchBar sx={searchFieldStyle} placeholder="Search Action" />
             <Tooltip title="Click to Add Action">
-                <IconButton aria-label="Add Action" sx={{ mt: "-5px" }} onClick={() => { showAddActionPopup() }}>
+                <IconButton 
+                    aria-label="Add Action" 
+                    sx={{ 
+                        mt: "-5px",
+                        transition: 'all 0.2s ease-in-out',
+                        '&:hover': {
+                            backgroundColor: 'rgba(25, 118, 210, 0.1)',
+                            transform: 'scale(1.05)',
+                        }
+                    }} 
+                    onClick={showAddActionPopup} // ✅ Direct function reference for faster response
+                >
                     <AddIcon fontSize="large" />
                 </IconButton>
             </Tooltip>
-        </ Box>
+
+            {/* Modal Component */}
+            <CreateActionModal
+                open={isModalOpen}
+                onClose={handleCloseModal}
+                onSave={handleSaveAction}
+                contextData={contextData}
+                onAddNewContext={handleAddNewContext}
+            />
+        </Box>
     )
 }

@@ -1,19 +1,54 @@
 import { Autocomplete, TextField } from '@mui/material';
 import { contextOption } from "@/types/context.types";
+import { useState } from 'react';
 
-interface props {
+interface Props {
     label: string;
     data: contextOption[];
     onSelect: (option: contextOption | null) => void;
+    allowCustomValue?: boolean;
+    onCustomInput?: (inputValue: string) => void; // New prop to track custom input
 }
 
-export default function SearchableDropdown({ label, data, onSelect }: props) {
-    const options = data || [{ label: 'No Options Available' }];
+export default function SearchableDropdown({ 
+    label, 
+    data, 
+    onSelect, 
+    allowCustomValue = false,
+    onCustomInput
+}: Props) {
+    const [inputValue, setInputValue] = useState('');
+    const options = data || [{ label: 'No Options Available', id: '' }];
 
     return (
         <Autocomplete
+            freeSolo={allowCustomValue}
             options={options}
-            getOptionLabel={(option) => option.label}
+            getOptionLabel={(option) => {
+                if (typeof option === 'string') {
+                    return option;
+                }
+                return option.label || '';
+            }}
+            inputValue={inputValue}
+            onInputChange={(_, newInputValue) => {
+                setInputValue(newInputValue);
+                // Track custom input for "New" button functionality
+                if (onCustomInput) {
+                    onCustomInput(newInputValue);
+                }
+            }}
+            onChange={(_, value) => {
+                if (typeof value === 'string') {
+                    const customOption: contextOption = {
+                        label: value,
+                        id: `custom-${Date.now()}`
+                    };
+                    onSelect(customOption);
+                } else {
+                    onSelect(value);
+                }
+            }}
             renderInput={(params) => (
                 <TextField
                     {...params}
@@ -22,36 +57,34 @@ export default function SearchableDropdown({ label, data, onSelect }: props) {
                     size="small"
                     sx={{
                         '& .MuiInputBase-root': {
-                            height: 35, // Very compact
-                            fontSize: '0.800rem', // Smaller font
+                            height: 35,
+                            fontSize: '0.800rem',
                         },
-                        // Label styling
                         '& .MuiInputLabel-root': {
-                            fontSize: '0.75rem', // Label font size
+                            fontSize: '0.75rem',
                             lineHeight: 1.2,
-                            transform: 'translate(14px, 8px) scale(1)', // Position when not focused
+                            transform: 'translate(14px, 8px) scale(1)',
                             '&.Mui-focused': {
-                                fontSize: '0.65rem', // Smaller when focused/shrunk
+                                fontSize: '0.65rem',
                                 transform: 'translate(14px, -9px) scale(1)',
                             },
                             '&.MuiFormLabel-filled': {
-                                fontSize: '0.65rem', // When field has value
+                                fontSize: '0.65rem',
                                 transform: 'translate(14px, -9px) scale(1)',
                             },
                         },
-                        // Outline/border styling
                         '& .MuiOutlinedInput-notchedOutline': {
-                            borderWidth: '1px', // Outline thickness
-                            borderColor: '#b1b1b1ff', // Default border color
+                            borderWidth: '1px',
+                            borderColor: '#b1b1b1ff',
                         },
                         '& .MuiOutlinedInput-root': {
                             '&:hover .MuiOutlinedInput-notchedOutline': {
-                                borderWidth: '1.5px', // Hover border thickness
-                                borderColor: '#a7a2a2ff', // Hover border color
+                                borderWidth: '1.5px',
+                                borderColor: '#a7a2a2ff',
                             },
                             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-                                borderWidth: '2px', // Focused border thickness
-                                borderColor: '#1976d2', // Focused border color
+                                borderWidth: '2px',
+                                borderColor: '#1976d2',
                             },
                         },
                     }}
@@ -60,17 +93,17 @@ export default function SearchableDropdown({ label, data, onSelect }: props) {
             sx={{
                 width: 200,
                 '& .MuiAutocomplete-popupIndicator': {
-                    padding: '2px', // Smaller dropdown arrow
+                    padding: '2px',
                 },
                 '& .MuiAutocomplete-clearIndicator': {
-                    padding: '2px', // Smaller clear button
+                    padding: '2px',
                 },
             }}
             slotProps={{
                 paper: {
                     sx: {
                         '& .MuiAutocomplete-option': {
-                            fontSize: '0.75rem !important', // Force smaller font
+                            fontSize: '0.75rem !important',
                             padding: '6px 12px !important',
                             minHeight: 'auto !important',
                             lineHeight: 1.2,
@@ -81,7 +114,6 @@ export default function SearchableDropdown({ label, data, onSelect }: props) {
                     },
                 },
             }}
-            onChange={(_, value) => onSelect(value)}
         />
     );
 }

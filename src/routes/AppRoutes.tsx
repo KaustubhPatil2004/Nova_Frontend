@@ -1,14 +1,23 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
 import NotFound from '@/pages/NotFound';
-import Home from '@/pages/Home/Home';
+import Dashboard from '@/pages/Dashboard/Dashboard';
+import TestActions from '@/pages/TestActions/TestActions';
+import TestCases from '@/pages/TestCases/TestCases';
+import TestSuites from '@/pages/TestSuites/TestSuites';
+import TestExecution from '@/pages/TestExecution/TestExecution';
+import TestReports from '@/pages/TestReports/TestReports';
 
 export default function AppRoutes() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </BrowserRouter>
+    <Routes>
+      <Route path="/" element={<Dashboard />} />
+      <Route path="/dashboard" element={<Dashboard />} />
+      <Route path="/test-actions" element={<TestActions />} />
+      <Route path="/test-cases" element={<TestCases />} />
+      <Route path="/test-suites" element={<TestSuites />} />
+      <Route path="/test-execution" element={<TestExecution />} />
+      <Route path="/test-reports" element={<TestReports />} />
+      <Route path="*" element={<NotFound />} />
+    </Routes>
   );
 }

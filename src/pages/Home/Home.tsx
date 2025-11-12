@@ -1,8 +1,0 @@
-export default function Home() {
-  return (
-    <>
-      <h1>Welcome to the Hodn  nv ndfv n me Page</h1>
-      <p>This is the main landing page of the application.</p>
-    </>
-  )
-}

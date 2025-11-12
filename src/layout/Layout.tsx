@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Box, useTheme, useMediaQuery } from '@mui/material';
+import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/MainSidebar';
 import MobileAppBar from '../components/layout/MobileAppBar';
-import { menuItems } from '../config/menuConfig';
+import { createMenuItems } from '../config/menuConfig';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -10,8 +11,12 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   const theme = useTheme();
+  const navigate = useNavigate();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Create menu items with navigation function
+  const menuItems = createMenuItems(navigate);
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);

@@ -1,17 +1,10 @@
 import {
     Dashboard,
     Assessment,
-    People,
     BugReport,
     Storage,
     PlayArrow,
-    Stop,
-    Settings,
-    Analytics,
-    Report,
-    Schedule,
-    Group,
-    Security
+    Analytics
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 

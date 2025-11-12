@@ -1,9 +1,10 @@
 import { Autocomplete, TextField } from '@mui/material';
+import { contextOption } from "@/types/context.types";
 
 interface props {
     label: string;
-    data: { label: string }[];
-    onSelect: (option: { label: string } | null) => void;
+    data: contextOption[];
+    onSelect: (option: contextOption | null) => void;
 }
 
 export default function SearchableDropdown({ label, data, onSelect }: props) {

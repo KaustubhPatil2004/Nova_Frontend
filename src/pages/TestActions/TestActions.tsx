@@ -1,6 +1,6 @@
 import { Box, Typography } from '@mui/material';
 import { Assessment } from '@mui/icons-material';
-import TestActionHeader from '@/components/TestActionHeader';
+import TestActionHeader from '@/components/TestAction/TestActionHeader';
 
 export default function TestActions() {
     return (

@@ -1,0 +1,49 @@
+import axios, { AxiosResponse, AxiosRequestConfig } from 'axios';
+
+export interface ApiResponse<T = any> {
+    data: T;
+    status: number;
+    statusText: string;
+    headers: Record<string, string>;
+}
+
+interface ApiClientOptions {
+    url: string;
+    method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH';
+    body?: any;
+    headers?: Record<string, string>;
+}
+
+export class ApiClient {
+    static async request<T = any>({
+        url,
+        method,
+        body,
+        headers = {}
+    }: ApiClientOptions): Promise<ApiResponse<T>> {
+        const config: AxiosRequestConfig = {
+            url,
+            method,
+            data: body,
+            headers: {
+                'Content-Type': 'application/json',
+                ...headers
+            }
+        };
+
+        try {
+            const response: AxiosResponse<T> = await axios(config);
+
+            return {
+                data: response.data,
+                status: response.status,
+                statusText: response.statusText,
+                headers: response.headers as Record<string, string>
+            };
+        } catch (error) {
+            throw new Error(`API request failed: ${error}`);
+        }
+    }
+}
+
+export default ApiClient;

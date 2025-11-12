@@ -42,12 +42,12 @@ export default function SearchableDropdown({ label, data, onSelect }: props) {
                         // Outline/border styling
                         '& .MuiOutlinedInput-notchedOutline': {
                             borderWidth: '1px', // Outline thickness
-                            borderColor: '#e0e0e0', // Default border color
+                            borderColor: '#b1b1b1ff', // Default border color
                         },
                         '& .MuiOutlinedInput-root': {
                             '&:hover .MuiOutlinedInput-notchedOutline': {
                                 borderWidth: '1.5px', // Hover border thickness
-                                borderColor: '#b0b0b0', // Hover border color
+                                borderColor: '#a7a2a2ff', // Hover border color
                             },
                             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
                                 borderWidth: '2px', // Focused border thickness

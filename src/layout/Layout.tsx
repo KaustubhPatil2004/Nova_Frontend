@@ -42,11 +42,10 @@ export default function Layout({ children }: LayoutProps) {
           width: 0, // This forces the flex item to take remaining space
           minHeight: '100vh',
           backgroundColor: theme.palette.grey[50],
-          mt: { xs: '56px', md: 0 },
           overflow: 'auto',
         }}
       >
-        <Box sx={{ p: 2.5, height: '100vh', width: '100%', minWidth: 0 }}>
+        <Box sx={{ p: 0.5, height: '100vh', width: '100%', minWidth: 0 }}>
           {children}
         </Box>
       </Box>

@@ -1,17 +1,15 @@
 import { Box, Typography } from '@mui/material';
 import { Assessment } from '@mui/icons-material';
+import TestActionHeader from '@/components/TestActionHeader';
 
 export default function TestActions() {
-  return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Assessment color="primary" />
-        Test Actions
-      </Typography>
-      
-      <Typography variant="body1" sx={{ mt: 2 }}>
-        Manage and configure your test actions here.
-      </Typography>
-    </Box>
-  );
+    return (
+        <Box sx={{ p: 2 }}>
+            <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Assessment color="primary" />
+                Test Actions
+            </Typography>
+            <TestActionHeader />
+        </Box>
+    );
 }

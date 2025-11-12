@@ -43,13 +43,33 @@ export default function SidebarMenu({ items, isExpanded = false }: SidebarMenuPr
     <Box 
       sx={{ 
         flex: 1, 
-        overflow: 'hidden', // Remove scrollbar
+        overflowY: isExpanded ? 'auto' : 'hidden', // Enable vertical scrolling when expanded
+        overflowX: 'hidden', // Always hide horizontal scrollbar
         py: 0.5,
         px: 0,
         transition: 'all 0.2s ease-in-out',
         display: 'flex',
         flexDirection: 'column',
-        gap: 0.5,
+        gap: 0, // Remove gap to control spacing individually
+        minHeight: 0, // Allow flex shrinking
+        maxHeight: '100%', // Ensure it doesn't exceed parent
+        // Custom scrollbar styling for expanded state
+        '&::-webkit-scrollbar': {
+          width: isExpanded ? '4px' : '0px',
+        },
+        '&::-webkit-scrollbar-track': {
+          background: 'transparent',
+        },
+        '&::-webkit-scrollbar-thumb': {
+          background: 'rgba(0,0,0,0.2)',
+          borderRadius: '2px',
+        },
+        '&::-webkit-scrollbar-thumb:hover': {
+          background: 'rgba(0,0,0,0.3)',
+        },
+        // Firefox scrollbar styling
+        scrollbarWidth: isExpanded ? 'thin' : 'none',
+        scrollbarColor: isExpanded ? 'rgba(0,0,0,0.2) transparent' : 'transparent',
       }}
     >
       {renderMenuItems(items)}

@@ -2,14 +2,16 @@ import {
     Dashboard,
     Assessment,
     People,
-    Settings,
     BugReport,
     Storage,
     PlayArrow,
     Stop,
-    Person,
-    Security,
-    Build,
+    Settings,
+    Analytics,
+    Report,
+    Schedule,
+    Group,
+    Security
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 
@@ -25,7 +27,7 @@ export const menuItems: MenuItem[] = [
     // Test Management Section
     {
         text: 'Test Management',
-        shortText: 'Testing',
+        shortText: 'Test Mgmt',
         icon: <Assessment />,
         divider: true,
     },
@@ -33,6 +35,7 @@ export const menuItems: MenuItem[] = [
         text: 'Test Actions',
         shortText: 'Actions',
         icon: <Assessment />,
+        onClick: () => console.log('Navigate to Test Actions'),
     },
     {
         text: 'Test Cases',
@@ -42,27 +45,29 @@ export const menuItems: MenuItem[] = [
     },
     {
         text: 'Test Suites',
-        shortText: 'Test Suites',
+        shortText: 'Suites',
         icon: <Storage />,
         onClick: () => console.log('Navigate to Test Suites'),
     },
-    // Execution  Section
+
+    // Execution Section
     {
         text: 'Execution',
-        icon: <People />,
+        shortText: 'Execution',
+        icon: <PlayArrow />,
         divider: true,
     },
     {
         text: 'Test Execution',
-        shortText: 'Execution',
+        shortText: 'Execute',
         icon: <PlayArrow />,
         onClick: () => console.log('Navigate to Test Execution'),
     },
     {
-        text: 'Test Results',
-        shortText: 'Results',
-        icon: <Stop />,
-        onClick: () => console.log('Navigate to Test Results'),
+        text: 'Test Reports',
+        shortText: 'Reports',
+        icon: <Analytics />,
+        onClick: () => console.log('Navigate to Test Reports'),
     },
 
 ];

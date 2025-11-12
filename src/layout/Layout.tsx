@@ -46,7 +46,7 @@ export default function Layout({ children }: LayoutProps) {
           overflow: 'auto',
         }}
       >
-        <Box sx={{ p: 2.5, height: '100%', width: '100%', minWidth: 0 }}>
+        <Box sx={{ p: 2.5, height: '100vh', width: '100%', minWidth: 0 }}>
           {children}
         </Box>
       </Box>

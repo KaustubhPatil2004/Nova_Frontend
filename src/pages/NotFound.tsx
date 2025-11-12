@@ -22,19 +22,21 @@ export default function NotFound() {
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        minHeight: { xs: 'calc(100vh - 56px)', md: '100vh' }, // Account for mobile app bar
+        height: '100%',
+        width: '100%',
         background: `linear-gradient(135deg, ${theme.palette.background.default} 0%, ${theme.palette.grey[100]} 100%)`,
-        p: { xs: 2, sm: 3, md: 4 }, // Responsive padding
+        p: 2, // Simple padding
+        boxSizing: 'border-box',
       }}
     >
       <Card 
         sx={{ 
-          maxWidth: { xs: '100%', sm: 450, md: 500 }, 
+          maxWidth: { xs: '100%', sm: 450, md: 500 },
           width: '100%',
           textAlign: 'center',
-          boxShadow: { xs: theme.shadows[4], md: theme.shadows[8] }, // Smaller shadow on mobile
-          borderRadius: { xs: 2, md: 3 }, // Smaller radius on mobile
-          mx: { xs: 1, sm: 2 }, // Side margins on mobile
+          boxShadow: { xs: theme.shadows[4], md: theme.shadows[8] },
+          borderRadius: { xs: 2, md: 3 },
+          mx: 'auto', // Center the card
         }}
       >
         <CardContent sx={{ p: { xs: 3, sm: 4, md: 5 } }}> {/* Responsive padding */}

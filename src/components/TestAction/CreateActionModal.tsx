@@ -42,7 +42,7 @@ interface CreateActionModalProps {
 }
 
 export interface ActionFormData {
-    name: string;
+    actionName: string;
     context: contextOption | null;
     description: string;
 }
@@ -55,7 +55,7 @@ export default function CreateActionModal({
 }: CreateActionModalProps) {
     const theme = useTheme();
     const [formData, setFormData] = useState<ActionFormData>({
-        name: '',
+        actionName: '',
         context: null,
         description: ''
     });
@@ -102,7 +102,7 @@ export default function CreateActionModal({
     };
 
     const handleSave = () => {
-        if (!formData.name.trim()) {
+        if (!formData.actionName.trim()) {
             alert('Action name is required');
             return;
         }
@@ -121,7 +121,7 @@ export default function CreateActionModal({
 
     const handleReset = () => {
         setFormData({
-            name: '',
+            actionName: '',
             context: null,
             description: ''
         });
@@ -217,8 +217,8 @@ export default function CreateActionModal({
                             Action Name *
                         </Typography>
                         <TextField
-                            value={formData.name}
-                            onChange={(e) => handleInputChange('name', e.target.value)}
+                            value={formData.actionName}
+                            onChange={(e) => handleInputChange('actionName', e.target.value)}
                             fullWidth
                             size="small"
                             placeholder="Enter action name..."
@@ -373,7 +373,7 @@ export default function CreateActionModal({
                     onClick={handleSave} 
                     variant="contained" 
                     startIcon={<SaveIcon />}
-                    disabled={!formData.name.trim() || !formData.context}
+                    disabled={!formData.actionName.trim() || !formData.context}
                     size="small"
                     sx={{ 
                         borderRadius: 2,

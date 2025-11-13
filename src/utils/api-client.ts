@@ -41,7 +41,12 @@ export class ApiClient {
                 headers: response.headers as Record<string, string>
             };
         } catch (error) {
-            throw new Error(`API request failed: ${error}`);
+            return{
+                data: (error as any).response?.data,
+                status: (error as any).response?.status || 500,
+                statusText: (error as any).response?.statusText || 'Internal Server Error',
+                headers: (error as any).response?.headers
+            }
         }
     }
 }

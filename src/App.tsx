@@ -3,6 +3,7 @@ import { BrowserRouter } from 'react-router-dom';
 import {lavenderTheme} from '@/theme/theme';
 import Layout from '@/layout/Layout';
 import AppRoutes from '@/routes/AppRoutes';
+import { ToastContainer } from 'react-toastify';
 
 function App() {
   return (
@@ -11,6 +12,7 @@ function App() {
       <BrowserRouter>
         <Layout>
           <AppRoutes />
+          <ToastContainer />
         </Layout>
       </BrowserRouter>
     </ThemeProvider>

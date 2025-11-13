@@ -2,10 +2,12 @@ import { Box, IconButton, Tooltip } from "@mui/material";
 import SearchableDropdown from "../common/SearchableDropdown";
 import { useEffect, useState } from "react";
 import { getAllContexts, saveContext } from "@/api/context.api";
-import { contextOption, ContextData } from "@/types/context.types";
+import { contextOption } from "@/types/context.types";
 import SearchBar from "../common/SearchBar";
 import { Add as AddIcon } from '@mui/icons-material';
 import CreateActionModal, { ActionFormData } from "./CreateActionModal";
+import { createAction } from "@/api/testAction.api";
+import { toast } from "react-toastify";
 
 
 export default function TestActionHeader() {
@@ -60,12 +62,28 @@ export default function TestActionHeader() {
         setIsModalOpen(false);
     }
 
-    const handleSaveAction = (actionData: ActionFormData) => {
+    const handleSaveAction = async (actionData: ActionFormData) => {
         console.log('Saving action:', actionData);
         if(actionData.context?.id)
             setActionContext(actionData.context);
-        console.log('Updated action context:', actionContext);
+        console.log('Updated action data:', actionData,'and context:', actionContext);
+        if((!actionContext) && (!actionData.context?.id)){
+            console.error("No context selected for the action.");
+            return;
+        }
+        const response = await createAction({
+            actionName: actionData.actionName,
+            context: actionContext?.id ? actionContext?.label : actionData.context!.label,
+            description: actionData.description
+        });
+        console.log('API response:', response);
+        if(response.status !== 201){
+            console.error("Error creating action:", response);
+            toast.error('Failed to create action: '+response.data.message);
+            return;
+        }
         // Add your save logic here
+        toast.success('Action created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
     }
 
@@ -113,17 +131,23 @@ export default function TestActionHeader() {
             <Tooltip title="Click to Add Action">
                 <IconButton 
                     aria-label="Add Action" 
+                    disableRipple
+                    disableFocusRipple
                     sx={{ 
                         mt: "-5px",
+                        border:'none',
                         transition: 'all 0.2s ease-in-out',
                         '&:hover': {
                             backgroundColor: 'rgba(25, 118, 210, 0.1)',
                             transform: 'scale(1.05)',
+                        },
+                        '&:focus': {
+                            outline: 'none',
                         }
                     }} 
                     onClick={showAddActionPopup} // ✅ Direct function reference for faster response
                 >
-                    <AddIcon fontSize="large" />
+                    <AddIcon fontSize="large"/>
                 </IconButton>
             </Tooltip>
 

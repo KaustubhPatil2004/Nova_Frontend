@@ -63,8 +63,6 @@ export default function CreateActionModal({
     // ✅ Track custom input that doesn't match existing options
     const [customContextInput, setCustomContextInput] = useState('');
     const [showNewButton, setShowNewButton] = useState(false);
-
-    console.log('Context Data in Modal:', contextData);
     
     const contextOptions: contextOption[] = contextData.map(ctx => ({
         id: ctx.id,

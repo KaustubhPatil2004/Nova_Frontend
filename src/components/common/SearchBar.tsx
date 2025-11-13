@@ -3,8 +3,9 @@ import SearchIcon from "@mui/icons-material/Search";
 interface props {
     sx: any;
     placeholder?: string;
+    onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
 }
-export default function SearchBar({ sx, placeholder }: props) {
+export default function SearchBar({ sx, placeholder, onChange }: props) {
     return (
         <TextField
             label="Search"
@@ -21,6 +22,7 @@ export default function SearchBar({ sx, placeholder }: props) {
                 },
             }}
             placeholder={placeholder || "Search..."}
+            onChange={onChange}
         />
     )
 }

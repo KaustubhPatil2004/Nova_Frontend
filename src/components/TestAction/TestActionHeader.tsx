@@ -9,8 +9,12 @@ import CreateActionModal, { ActionFormData } from "./CreateActionModal";
 import { createAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
 
+interface props{
+    searchOnchange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+    onSelectContext: (option: contextOption | null) => void;
+}
 
-export default function TestActionHeader() {
+export default function TestActionHeader({ searchOnchange, onSelectContext }:props) {
     const [contextData, setContextData] = useState<contextOption[]>(
         [
             { label: 'No Context Available', id: '' }
@@ -18,12 +22,6 @@ export default function TestActionHeader() {
     );
     const [actionContext, setActionContext] = useState<contextOption>(); // Raw context data for modal
     const [isModalOpen, setIsModalOpen] = useState(false); // Modal state
-    const selectedContext: contextOption = { label: 'No Context Available', id: '' };
-    const onSelectContext = (option: contextOption | null) => {
-        if (option === null) return;
-        selectedContext.label = option.label;
-        selectedContext.id = option.id;
-    }
     useEffect(() => {
         // Fetch context data from API
         async function fetchContexts() {
@@ -127,7 +125,7 @@ export default function TestActionHeader() {
             }
         >
             <SearchableDropdown label="Search Context" data={contextData} onSelect={onSelectContext} allowCustomValue={false} />
-            <SearchBar sx={searchFieldStyle} placeholder="Search Action" />
+            <SearchBar sx={searchFieldStyle} placeholder="Search Action" onChange={searchOnchange}/>
             <Tooltip title="Click to Add Action">
                 <IconButton 
                     aria-label="Add Action" 

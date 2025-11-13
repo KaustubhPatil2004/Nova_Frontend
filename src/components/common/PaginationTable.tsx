@@ -16,9 +16,10 @@ interface props {
   rows: row[];
   rowsPerPageProp: number;
   hyperLinkHeaders?: hyperLinkHeader[];
+  onRowClick?: (rowData: any) => void;
 }
 
-export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperLinkHeaders }: props) {
+export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperLinkHeaders, onRowClick }: props) {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(rowsPerPageProp);
 
@@ -52,7 +53,7 @@ export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperL
               rows.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
                 .map((row) => {
                   return (
-                    <TableRow hover role="checkbox" tabIndex={-1} key={row.code}>
+                    <TableRow hover role="checkbox" tabIndex={-1} key={row.code} onClick={() => onRowClick ? onRowClick(row) : {}}>
                       {headers.map((header) => {
                         const value = row[header.headerName];
                         return (

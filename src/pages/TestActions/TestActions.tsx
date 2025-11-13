@@ -7,6 +7,7 @@ import { toast } from 'react-toastify';
 import { getAllActions } from '@/api/testAction.api';
 import { contextOption } from '@/types/context.types';
 import { headers, hyperLinkHeaders } from '@/config/actionConfig';
+import { useNavigate } from 'react-router-dom';
 
 export default function TestActions() {
     const [rows, setRows] = useState<any[]>([]);
@@ -27,6 +28,10 @@ export default function TestActions() {
             row['Context'].toLowerCase().includes(option.label.toLowerCase())
         );
         setRows(filteredRows);
+    }
+    const navigate = useNavigate();
+    const onRowClick = (rowData: any) => {
+        navigate(`/test-actions/${rowData.Id}`);
     }
     useEffect(() => {
         async function fetchActions() {
@@ -59,7 +64,7 @@ export default function TestActions() {
                 Test Actions
             </Typography>
             <TestActionHeader searchOnchange={handleSearchOnChange} onSelectContext={onSelectContext}/>
-            <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} />
+            <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onRowClick={onRowClick}/>
         </Box>
     );
 }

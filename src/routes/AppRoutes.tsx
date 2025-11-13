@@ -6,6 +6,7 @@ import TestCases from '@/pages/TestCases/TestCases';
 import TestSuites from '@/pages/TestSuites/TestSuites';
 import TestExecution from '@/pages/TestExecution/TestExecution';
 import TestReports from '@/pages/TestReports/TestReports';
+import EditTestAction from '@/pages/TestActions/EditTestAction';
 
 export default function AppRoutes() {
   return (
@@ -13,6 +14,7 @@ export default function AppRoutes() {
       <Route path="/" element={<Dashboard />} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/test-actions" element={<TestActions />} />
+      <Route path="/test-actions/:actionId" element={<EditTestAction />} />
       <Route path="/test-cases" element={<TestCases />} />
       <Route path="/test-suites" element={<TestSuites />} />
       <Route path="/test-execution" element={<TestExecution />} />

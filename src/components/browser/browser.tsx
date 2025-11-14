@@ -42,9 +42,9 @@ interface CanvasCoordinates {
     y: number;
 }
 
-export function Browser({ 
-    url = '', 
-    context = '', 
+export function Browser({
+    url = '',
+    context = '',
     wsUrl = 'ws://localhost:3000',
     onConnectionChange,
     onScreenshot,
@@ -70,13 +70,13 @@ export function Browser({
     const [fps, setFps] = useState(0);
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
-    
+
     // FPS monitoring
     const updateFPS = useCallback(() => {
         frameCountRef.current++;
         const now = Date.now();
         const elapsed = now - lastFrameTimeRef.current;
-        
+
         if (elapsed >= 1000) {
             setFps(Math.round((frameCountRef.current * 1000) / elapsed));
             frameCountRef.current = 0;
@@ -91,11 +91,11 @@ export function Browser({
 
     // Preset canvas sizes - optimized for better rendering
     const presetSizes = [
-        { label: 'Desktop (1366×768)', width: 1366, height: 768 },
-        { label: 'Laptop (1280×720)', width: 1280, height: 720 },
-        { label: 'Tablet (1024×768)', width: 1024, height: 768 },
-        { label: 'Mobile (390×844)', width: 390, height: 844 },
-        { label: 'Small Desktop (1200×800)', width: 1200, height: 800 }
+        { label: 'Desktop (1366x768)', width: 1366, height: 768 },
+        { label: 'Laptop (1280x720)', width: 1280, height: 720 },
+        { label: 'Tablet (1024x768)', width: 1024, height: 768 },
+        { label: 'Mobile (390x844)', width: 390, height: 844 },
+        { label: 'Small Desktop (1200x800)', width: 1200, height: 800 }
     ];
 
     // Initialize canvas context optimized for real-time rendering
@@ -108,7 +108,7 @@ export function Browser({
                 willReadFrequently: false, // Optimize for writing
                 powerPreference: 'high-performance' // Use dedicated GPU if available
             }) as CanvasRenderingContext2D | null;
-            
+
             if (ctx) {
                 ctxRef.current = ctx;
                 // Optimize for speed over quality for real-time updates
@@ -124,7 +124,7 @@ export function Browser({
         if (autoConnect && currentUrl && currentContext) {
             connectWebSocket();
         }
-        
+
         return () => {
             disconnectWebSocket();
         };
@@ -164,7 +164,7 @@ export function Browser({
                 height: canvasHeight.toString(),
                 context: currentContext
             });
-            
+
             const wsConnection = new WebSocket(`${wsUrl}?${params.toString()}`);
             wsRef.current = wsConnection;
 
@@ -172,17 +172,9 @@ export function Browser({
                 updateConnectionStatus('connected');
                 setIsLoading(false);
                 console.log('WebSocket connected');
-                
-                // Simple screenshot request like ISE controller
-                setTimeout(() => {
-                    if (wsConnection.readyState === WebSocket.OPEN) {
-                        const screenshotMessage = {
-                            event: "browserEvent",
-                            data: { type: 'takeScreenshot' }
-                        };
-                        wsConnection.send(JSON.stringify(screenshotMessage));
-                    }
-                }, 200);
+                // Set canvas size immediately
+                console.log('Resizing to preset:', presetSizes[0]);
+                handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height })
             };
 
             wsConnection.onclose = () => {
@@ -218,17 +210,18 @@ export function Browser({
     }, [updateConnectionStatus]);
 
     // Handle WebSocket messages
-    const handleWebSocketMessage = useCallback((event: MessageEvent) => {
+    const  handleWebSocketMessage = useCallback((event: MessageEvent) => {
         setMessagesReceived(prev => prev + 1);
 
         if (typeof event.data === 'string') {
             try {
                 const message: WebSocketMessage = JSON.parse(event.data);
                 console.log('Received message:', message);
-                
+
                 if (message.type === 'status') {
                     console.log('Browser status:', message);
                 }
+
             } catch (error) {
                 console.error('Error parsing message:', error);
             }
@@ -242,7 +235,7 @@ export function Browser({
     const handleImageData = useCallback((data: ArrayBuffer) => {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
-        
+
         if (!canvas || !ctx) return;
 
         // Create ImageBitmap for faster rendering (if supported)
@@ -262,11 +255,11 @@ export function Browser({
         } else {
             fallbackImageRender(data);
         }
-        
+
         function fallbackImageRender(data: ArrayBuffer) {
             const blob = new Blob([data], { type: 'image/jpeg' });
             const img = new Image();
-            
+
             img.onload = () => {
                 if (canvas && ctx) {
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -276,11 +269,11 @@ export function Browser({
                 }
                 URL.revokeObjectURL(img.src);
             };
-            
+
             img.onerror = () => {
                 URL.revokeObjectURL(img.src);
             };
-            
+
             img.src = URL.createObjectURL(blob);
         }
     }, []);  // Removed onScreenshot for performance
@@ -302,15 +295,15 @@ export function Browser({
     const resizeCanvas = useCallback((width: number, height: number) => {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
-        
+
         if (canvas && ctx) {
             canvas.width = width;
             canvas.height = height;
-            
+
             // Re-apply canvas optimizations like ISE controller
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
-            
+
             // Notify server about canvas resize like ISE controller
             if (wsRef.current?.readyState === WebSocket.OPEN) {
                 sendMessage({
@@ -318,7 +311,7 @@ export function Browser({
                     width: width,
                     height: height
                 });
-                
+
                 // Request fresh screenshot after resize
                 setTimeout(() => {
                     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -327,7 +320,7 @@ export function Browser({
                 }, 100);
             }
         }
-        
+
         setCanvasWidth(width);
         setCanvasHeight(height);
     }, [sendMessage]);
@@ -338,7 +331,7 @@ export function Browser({
         if (!canvas) return { x: 0, y: 0 };
 
         const rect = canvas.getBoundingClientRect();
-        
+
         // Use the same logic as ISE controller HTML
         const scaleX = canvasWidth / rect.width;
         const scaleY = canvasHeight / rect.height;
@@ -378,7 +371,7 @@ export function Browser({
     // Canvas event handlers
     const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         const coords = getActualCoordinates(e);
-        
+
         // Check for Alt+Click for element inspection
         if (e.altKey) {
             sendMessage({
@@ -403,7 +396,7 @@ export function Browser({
                 metaKey: e.metaKey
             });
         }
-        
+
         // Focus canvas for keyboard events
         if (canvasRef.current) {
             canvasRef.current.focus();
@@ -412,14 +405,14 @@ export function Browser({
 
     const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         const coords = getActualCoordinates(e);
-        
+
         // Debug coordinate mapping (remove in production)
         // console.log('Mouse coords:', { 
         //     client: { x: e.clientX, y: e.clientY }, 
         //     canvas: coords,
         //     canvasSize: { width: canvasWidth, height: canvasHeight }
         // });
-        
+
         throttledMouseMove(coords);
     }, [getActualCoordinates, throttledMouseMove]);
 
@@ -480,6 +473,7 @@ export function Browser({
     }, [sendMessage]);
 
     const handlePresetResize = useCallback((preset: { width: number; height: number }) => {
+        console.log('Resizing to preset:', preset);
         resizeCanvas(preset.width, preset.height);
     }, [resizeCanvas]);
 
@@ -500,8 +494,8 @@ export function Browser({
                     <Typography variant="body1" sx={{ fontWeight: 600 }}>
                         Remote Browser
                     </Typography>
-                    <Chip 
-                        label={connectionStatus.toUpperCase()} 
+                    <Chip
+                        label={connectionStatus.toUpperCase()}
                         color={getStatusColor()}
                         size="small"
                     />
@@ -615,10 +609,10 @@ export function Browser({
             )}
 
             {/* Canvas Container */}
-            <Box sx={{ 
-                flex: 1, 
-                display: 'flex', 
-                alignItems: 'center', 
+            <Box sx={{
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
                 p: 1,
                 backgroundColor: '#f5f5f5',
@@ -649,8 +643,8 @@ export function Browser({
                         }}
                     />
                 ) : (
-                    <Box sx={{ 
-                        textAlign: 'center', 
+                    <Box sx={{
+                        textAlign: 'center',
                         color: 'text.secondary',
                         p: 4
                     }}>
@@ -658,8 +652,8 @@ export function Browser({
                             {connectionStatus === 'connecting' ? 'Connecting to browser...' : 'Browser Disconnected'}
                         </Typography>
                         <Typography variant="body2">
-                            {connectionStatus === 'connecting' 
-                                ? 'Please wait while we establish the connection.' 
+                            {connectionStatus === 'connecting'
+                                ? 'Please wait while we establish the connection.'
                                 : 'Enter a URL and click Connect to start the browser session.'
                             }
                         </Typography>
@@ -668,11 +662,11 @@ export function Browser({
             </Box>
 
             {/* Status Bar with Performance Metrics */}
-            <Box sx={{ 
-                px: 1, 
-                py: 0.5, 
-                borderTop: '1px solid #e0e0e0', 
-                display: 'flex', 
+            <Box sx={{
+                px: 1,
+                py: 0.5,
+                borderTop: '1px solid #e0e0e0',
+                display: 'flex',
                 justifyContent: 'space-between',
                 backgroundColor: '#fafafa',
                 fontSize: '0.7rem',

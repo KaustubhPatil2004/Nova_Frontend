@@ -20,7 +20,8 @@ import {
     Refresh as RefreshIcon,
     Screenshot as ScreenshotIcon,
     OpenInNew as OpenIcon,
-    ArrowBack as BackIcon
+    ArrowBack as BackIcon,
+    PowerSettingsNew as PowerSettingsNewIcon
 } from '@mui/icons-material';
 
 interface BrowserProps {
@@ -54,6 +55,8 @@ export function Browser({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+    const defaultCanvasWidth = 1280;
+    const defaultCanvasHeight = 800;
 
     // State management
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
@@ -66,7 +69,6 @@ export function Browser({
 
     // Performance tracking and optimization
     const [messagesSent, setMessagesSent] = useState(0);
-    const [messagesReceived, setMessagesReceived] = useState(0);
     const [fps, setFps] = useState(0);
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
@@ -173,8 +175,8 @@ export function Browser({
                 setIsLoading(false);
                 console.log('WebSocket connected');
                 // Set canvas size immediately
-                console.log('Resizing to preset:', presetSizes[0]);
-                handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height })
+                console.log('XYZ Canvas resize:', presetSizes[0]);
+                resizeCanvas(presetSizes[0].width,presetSizes[0].height);
             };
 
             wsConnection.onclose = () => {
@@ -193,6 +195,8 @@ export function Browser({
             };
 
             wsConnection.onmessage = handleWebSocketMessage;
+            // console.log('XYZ WebSocket connecting...',presetSizes[0]); 
+            // handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height });
 
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Connection failed');
@@ -207,11 +211,11 @@ export function Browser({
             wsRef.current = null;
         }
         updateConnectionStatus('disconnected');
+        resizeCanvas(defaultCanvasWidth, defaultCanvasHeight);
     }, [updateConnectionStatus]);
 
     // Handle WebSocket messages
     const  handleWebSocketMessage = useCallback((event: MessageEvent) => {
-        setMessagesReceived(prev => prev + 1);
 
         if (typeof event.data === 'string') {
             try {
@@ -221,7 +225,82 @@ export function Browser({
                 if (message.type === 'status') {
                     console.log('Browser status:', message);
                 }
+                switch (message.type) {
+                    case 'fileUploadRequest': {
+                        // Create file input element
+                        const fileInput = document.createElement('input');
+                        fileInput.type = 'file';
+                        fileInput.style.display = 'none';
+                        document.body.appendChild(fileInput);
 
+                        fileInput.onchange = (e: Event) => {
+                            const input = e.target as HTMLInputElement;
+                            const file = input.files?.[0];
+                            if (file && wsRef.current) {
+                                const reader = new FileReader();
+                                reader.onload = () => {
+                                    wsRef.current?.send(JSON.stringify({
+                                        event: 'browserEvent',
+                                        data: {
+                                            type: 'fileUpload',
+                                            fileName: file.name,
+                                            fileData: (reader.result as string).split(',')[1]
+                                        }
+                                    }));
+                                };
+                                reader.readAsDataURL(file);
+                            }
+                            document.body.removeChild(fileInput);
+                        };
+
+                        fileInput.click();
+                        break;
+                    }
+                    case 'fileUploadSuccess': {
+                        console.log('File uploaded successfully:', message.message);
+                        break;
+                    }
+                    case 'fileUploadError': {
+                        console.error('File upload error:', message.message);
+                        setError('File upload error: ' + message.message);
+                        break;
+                    }
+                    case 'screenshotSaved': {
+                        console.log('Screenshot saved:', message.message);
+                        //window.alert(message.message);
+                        break;
+                    }
+                    case 'screenshotError': {
+                        console.error('Screenshot error:', message.message);
+                        //window.alert('Error: ' + message.message);
+                        break;
+                    }
+                    case 'sessionClosed': {
+                        console.warn('Session closed by server:', message.message);
+                        wsRef.current?.close();
+                        //window.alert('Session closed: ' + message.message);
+                        break;
+                    }
+                    case 'activePageNotFound': {
+                        console.warn('Active page not found:', message.message);
+                        //window.alert('Warning: ' + message.message);
+                        break;
+                    }
+                    case 'activeSessionNotFound': {
+                        console.error('Active session not found:', message.message);
+                        //window.alert('Error: ' + message.message + "\nPlease try to reconnect");
+                        wsRef.current?.close();
+                        break;
+                    }
+                    case 'locatorSaved': {
+                        console.log('Locator saved:', message.message);
+                        break;
+                    }
+                    case 'locatorNotSaved': {
+                        console.error('Locator not saved:', message.message);
+                        break;
+                    }
+                }
             } catch (error) {
                 console.error('Error parsing message:', error);
             }
@@ -312,12 +391,6 @@ export function Browser({
                     height: height
                 });
 
-                // Request fresh screenshot after resize
-                setTimeout(() => {
-                    if (wsRef.current?.readyState === WebSocket.OPEN) {
-                        sendMessage({ type: 'takeScreenshot' });
-                    }
-                }, 100);
             }
         }
 
@@ -536,7 +609,7 @@ export function Browser({
                     <FormControl size="small" sx={{ minWidth: 120 }}>
                         <InputLabel sx={{ fontSize: '0.75rem' }}>Size</InputLabel>
                         <Select
-                            value=""
+                            value={presetSizes.find(p => p.width === canvasWidth && p.height === canvasHeight)?.label || ''}
                             onChange={(e) => {
                                 const preset = presetSizes.find(p => p.label === e.target.value);
                                 if (preset) handlePresetResize(preset);
@@ -557,7 +630,7 @@ export function Browser({
                         value={canvasWidth}
                         onChange={(e) => setCanvasWidth(parseInt(e.target.value) || 1280)}
                         size="small"
-                        sx={{ width: 60, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
+                        sx={{ width: 70, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
                         inputProps={{ min: 320, max: 1920 }}
                     />
                     <TextField
@@ -566,7 +639,7 @@ export function Browser({
                         value={canvasHeight}
                         onChange={(e) => setCanvasHeight(parseInt(e.target.value) || 800)}
                         size="small"
-                        sx={{ width: 60, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
+                        sx={{ width: 70, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
                         inputProps={{ min: 240, max: 1080 }}
                     />
                     <Button
@@ -595,6 +668,11 @@ export function Browser({
                         <Tooltip title="Take Screenshot">
                             <IconButton size="small" onClick={handleScreenshot} disabled={connectionStatus !== 'connected'}>
                                 <ScreenshotIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Disconnect">
+                            <IconButton size="small" onClick={disconnectWebSocket} disabled={connectionStatus !== 'connected'}>
+                                <PowerSettingsNewIcon fontSize="small" color={`${connectionStatus === 'connected' ? 'error' : 'disabled'}`}/>
                             </IconButton>
                         </Tooltip>
                     </Box>
@@ -675,9 +753,6 @@ export function Browser({
             }}>
                 <Box>
                     {canvasWidth}×{canvasHeight} • {fps}fps
-                </Box>
-                <Box>
-                    ↑{messagesSent} ↓{messagesReceived}
                 </Box>
             </Box>
         </Paper>

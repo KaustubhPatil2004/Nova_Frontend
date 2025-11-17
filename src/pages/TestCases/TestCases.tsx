@@ -1,69 +1,62 @@
-import { Box, Typography, Chip, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Paper } from '@mui/material';
-import { Assessment, CheckCircle, Cancel, Schedule } from '@mui/icons-material';
-
-const testCases = [
-  { id: 'TC001', name: 'Login Functionality Test', status: 'Passed', lastRun: '2024-11-12' },
-  { id: 'TC002', name: 'User Registration Test', status: 'Failed', lastRun: '2024-11-12' },
-  { id: 'TC003', name: 'Password Reset Test', status: 'Pending', lastRun: '2024-11-11' },
-  { id: 'TC004', name: 'Dashboard Navigation Test', status: 'Passed', lastRun: '2024-11-12' },
-  { id: 'TC005', name: 'Data Export Test', status: 'Failed', lastRun: '2024-11-11' },
-];
-
-const getStatusIcon = (status: string) => {
-  switch (status) {
-    case 'Passed': return <CheckCircle color="success" />;
-    case 'Failed': return <Cancel color="error" />;
-    case 'Pending': return <Schedule color="warning" />;
-    default: return <CheckCircle />;
-  }
-};
-
-const getStatusColor = (status: string) => {
-  switch (status) {
-    case 'Passed': return 'success';
-    case 'Failed': return 'error';
-    case 'Pending': return 'warning';
-    default: return 'default';
-  }
-};
+import { Box, Typography } from '@mui/material';
+import { Assessment } from '@mui/icons-material';
+import PaginationTable from '@/components/common/PaginationTable';
+import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { headers, hyperLinkHeaders } from '@/config/testCase.config';
+import { toast } from 'react-toastify';
+import { getAllTestCases } from '@/api/testCase.api';
+import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 
 export default function TestCases() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [oldData, setOldData] = useState<any[]>([]);
+  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const searchTerm = event.target.value.toLowerCase();
+    const filteredRows = oldData.filter(row =>
+      row['Test Case Name'].toLowerCase().includes(searchTerm) ||
+      row['Status'].toLowerCase().includes(searchTerm)
+    );
+    setRows(filteredRows);
+  }
+
+  useEffect(() => {
+    async function fetchActions() {
+      // Fetch action data from API
+      try {
+        const response = await getAllTestCases();
+        const actions = response.data;
+        const formattedRows = actions.map((action) => ({
+          Id: action._id,
+          'Test Case Name': action.testName,
+          Status: action.status,
+          'Created At': new Date(action.createdAt).toLocaleDateString(),
+          'Modified At': new Date(action.modifiedAt).toLocaleDateString(),
+          'Last Run At': action.lastRunAt ? new Date(action.lastRunAt).toLocaleDateString() : 'N/A',
+          'Last Run Status': action.lastRunStatus || 'N/A',
+        }));
+        setOldData(formattedRows);
+        setRows(formattedRows);
+      } catch (error) {
+        console.error("Error fetching actions:", error);
+        toast.error("Failed to fetch actions. Please try again later.");
+      }
+    }
+    fetchActions();
+  }, []);
+
+  const navigate = useNavigate();
+  const onRowClick = (rowData: any) => {
+    navigate(`/test-cases/${rowData.Id}`);
+  }
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+    <Box sx={{ p: 2 }}>
+      <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Assessment color="primary" />
         Test Cases
       </Typography>
-      
-      <TableContainer component={Paper} sx={{ mt: 3 }}>
-        <Table>
-          <TableHead>
-            <TableRow>
-              <TableCell>Test Case ID</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>Last Run</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {testCases.map((testCase) => (
-              <TableRow key={testCase.id} hover>
-                <TableCell>{testCase.id}</TableCell>
-                <TableCell>{testCase.name}</TableCell>
-                <TableCell>
-                  <Chip
-                    icon={getStatusIcon(testCase.status)}
-                    label={testCase.status}
-                    color={getStatusColor(testCase.status) as any}
-                    size="small"
-                  />
-                </TableCell>
-                <TableCell>{testCase.lastRun}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      <TestCaseHeader searchOnchange={handleSearchOnChange} />
+      <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onRowClick={onRowClick} />
     </Box>
   );
 }

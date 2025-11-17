@@ -48,7 +48,6 @@ export function Browser({
     context = '',
     wsUrl = 'ws://localhost:3000',
     onConnectionChange,
-    onScreenshot,
     autoConnect = false
 }: BrowserProps) {
     // Canvas and WebSocket refs
@@ -68,7 +67,6 @@ export function Browser({
     const [error, setError] = useState<string | null>(null);
 
     // Performance tracking and optimization
-    const [messagesSent, setMessagesSent] = useState(0);
     const [fps, setFps] = useState(0);
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
@@ -366,7 +364,6 @@ export function Browser({
                 data: message
             };
             wsRef.current.send(JSON.stringify(wrappedMessage));
-            setMessagesSent(prev => prev + 1);
         }
     }, []);
 

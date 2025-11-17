@@ -2,17 +2,14 @@ import { getActionById } from "@/api/testAction.api";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { 
-    Paper, 
-    Typography, 
-    Box, 
-    TextField, 
-    Button, 
-    Alert, 
+import {
+    Box,
+    Alert,
     CircularProgress,
-    Divider
 } from "@mui/material";
 import { Browser } from "@/components/browser/browser";
+import Editor from "@/components/TestAction/Editor";
+import { actionSteps, Locators, TestCommands } from "@/types/testAction.types";
 
 interface TestAction {
     _id: string;
@@ -24,12 +21,12 @@ interface TestAction {
 export default function EditTestAction() {
     const { actionId } = useParams<{ actionId: string }>();
     const [searchParams] = useSearchParams();
-    
+
     // State management
     const [action, setAction] = useState<TestAction | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    
+
     // Browser configuration state
     const [browserUrl, setBrowserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
@@ -49,7 +46,7 @@ export default function EditTestAction() {
 
             try {
                 const response = await getActionById(actionId);
-                
+
                 if (response.status !== 200) {
                     setError('Failed to fetch action details');
                     return;
@@ -57,11 +54,11 @@ export default function EditTestAction() {
 
                 const actionData = response.data;
                 setAction(actionData);
-                
+
                 // Set browser context from action or URL parameter
                 const context = contextFromUrl || actionData.context || '';
                 setBrowserContext(context);
-                
+
                 console.log('Action loaded:', actionData);
             } catch (err) {
                 console.error('Error fetching action:', err);
@@ -70,7 +67,7 @@ export default function EditTestAction() {
                 setIsLoading(false);
             }
         }
-        
+
         fetchAction();
     }, [actionId, contextFromUrl]);
 
@@ -98,11 +95,11 @@ export default function EditTestAction() {
 
     if (isLoading) {
         return (
-            <Box sx={{ 
-                height: "98vh", 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: 'center' 
+            <Box sx={{
+                height: "98vh",
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
             }}>
                 <CircularProgress />
             </Box>
@@ -117,115 +114,859 @@ export default function EditTestAction() {
         );
     }
 
+    const testCommands: TestCommands[] = [
+        {
+            "action": "Go to URL",
+            "actionId": "NAV_001",
+            "description": "Navigate the browser to a specific URL.",
+            "parameters": [
+                {
+                    "name": "url",
+                    "type": "string",
+                    "required": true,
+                    "description": "The web address to visit."
+                }
+            ]
+        },
+        {
+            "action": "Reload Page",
+            "actionId": "NAV_002",
+            "description": "Reload the current webpage.",
+            "parameters": null
+        },
+        {
+            "action": "Click Element",
+            "actionId": "MOU_001",
+            "description": "Simulate a mouse click on the chosen element.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to click."
+                }
+            ]
+        },
+        {
+            "action": "Double Click Element",
+            "actionId": "MOU_002",
+            "description": "Perform a double-click on the chosen element.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to double-click."
+                }
+            ]
+        },
+        {
+            "action": "Hover Over Element",
+            "actionId": "MOU_003",
+            "description": "Move the mouse over the chosen element without clicking.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to hover over."
+                }
+            ]
+        },
+        {
+            "action": "Press Key",
+            "actionId": "KEY_001",
+            "description": "Press a specific keyboard key.",
+            "parameters": [
+                {
+                    "name": "key",
+                    "type": "string",
+                    "required": true,
+                    "description": "The key to press, e.g., 'Enter' or 'ArrowDown'."
+                }
+            ]
+        },
+        {
+            "action": "Fill Input Field",
+            "actionId": "FOR_001",
+            "description": "Fill a text input with the given value.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the input field to fill."
+                },
+                {
+                    "name": "value",
+                    "type": "string",
+                    "required": true,
+                    "description": "The value to enter."
+                }
+            ]
+        },
+        {
+            "action": "Select Dropdown Option",
+            "actionId": "FOR_002",
+            "description": "Select an option from a dropdown menu.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the dropdown element."
+                },
+                {
+                    "name": "value",
+                    "type": "string",
+                    "required": true,
+                    "description": "The value or label to select."
+                }
+            ]
+        },
+        {
+            "action": "Check Checkbox",
+            "actionId": "FOR_003",
+            "description": "Check a checkbox element.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the checkbox element."
+                }
+            ]
+        },
+        {
+            "action": "Uncheck Checkbox",
+            "actionId": "FOR_004",
+            "description": "Uncheck a checkbox element if it is selected.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the checkbox element."
+                }
+            ]
+        },
+        {
+            "action": "Verify Element Visible",
+            "actionId": "ASSERT_001",
+            "description": "Check if the chosen element is visible on the page.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to verify."
+                }
+            ]
+        },
+        {
+            "action": "Verify Text Content",
+            "actionId": "ASSERT_002",
+            "description": "Assert that the chosen element contains specific text.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to verify."
+                },
+                {
+                    "name": "text",
+                    "type": "string",
+                    "required": true,
+                    "description": "Expected text content."
+                }
+            ]
+        },
+        {
+            "action": "Verify Page URL",
+            "actionId": "ASSERT_003",
+            "description": "Assert that the current page URL matches the expected value.",
+            "parameters": [
+                {
+                    "name": "url",
+                    "type": "string",
+                    "required": true,
+                    "description": "Expected URL."
+                }
+            ]
+        },
+        {
+            "action": "Verify Page Title",
+            "actionId": "ASSERT_004",
+            "description": "Assert that the current page title matches the expected text.",
+            "parameters": [
+                {
+                    "name": "title",
+                    "type": "string",
+                    "required": true,
+                    "description": "Expected page title."
+                }
+            ]
+        },
+        {
+            "action": "Wait for Element to Appear",
+            "actionId": "WAIT_001",
+            "description": "Pause execution until the chosen element appears.",
+            "parameters": [
+                {
+                    "name": "locator",
+                    "type": "string",
+                    "required": true,
+                    "description": "The selector of the element to wait for."
+                },
+                {
+                    "name": "timeout",
+                    "type": "number",
+                    "required": false,
+                    "description": "Maximum wait time in milliseconds (optional)."
+                }
+            ]
+        },
+        {
+            "action": "Wait for Timeout",
+            "actionId": "WAIT_002",
+            "description": "Pause the test for a specific time duration.",
+            "parameters": [
+                {
+                    "name": "duration",
+                    "type": "number",
+                    "required": true,
+                    "description": "Time to wait in milliseconds."
+                }
+            ]
+        },
+        {
+            "action": "Wait for API Response",
+            "actionId": "WAIT_003",
+            "description": "Pause the test until api response is received.",
+            "parameters": [
+                {
+                    "name": "api",
+                    "type": "string",
+                    "required": true,
+                    "description": "API endpoint to wait for."
+                }
+            ]
+        },
+        {
+            "action": "Take Page Screenshot",
+            "actionId": "SCR_001",
+            "description": "Capture a screenshot of the entire page.",
+            "parameters": []
+        }
+    ];
+
+    const locators: Locators = {
+        "locators": [
+            {
+                "locatorName": "data-testid=\"login-button\"",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "llllll",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "Login Button",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "kdkdk",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "loginButton",
+                "locators": [
+                    {
+                        "type": "id",
+                        "locator": "//*[@id='universalSearchBarInput']"
+                    },
+                    {
+                        "type": "placeholder",
+                        "locator": "//*[@placeholder='Search Symptoms, Doctors, Specialists, Clinics']"
+                    },
+                    {
+                        "type": "following-sibling",
+                        "locator": "(//*[@data-testid='SearchIcon'])[1]/preceding-sibling::*[name()='input'][1]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "//div[contains(@class, 'css-jiz7h')]//input"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//input[contains(@class, 'css-9vvidj')])[1]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"universalSearchBarInput\")"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "loginButton1",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "login button",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "phone number",
+                "locators": [
+                    {
+                        "type": "id",
+                        "locator": "//*[@id=':r1:']"
+                    },
+                    {
+                        "type": "placeholder",
+                        "locator": "//*[@placeholder='Enter your mobile number']"
+                    },
+                    {
+                        "type": "preceding-sibling",
+                        "locator": "//div[normalize-space(.)='​+91']/following-sibling::*[name()='input'][1]"
+                    },
+                    {
+                        "type": "following-sibling",
+                        "locator": "//fieldset[contains(@class, 'MuiOutlinedInput-notchedOutline')]/preceding-sibling::*[name()='input'][1]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='​+91​'])[3]//input"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//input[contains(@class, 'MuiInputBase-input')]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//input[contains(@class, 'MuiOutlinedInput-input')]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//input[contains(@class, 'MuiInputBase-inputAdornedStart')]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//input[contains(@class, 'css-1ixds2g')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\":r1:\")"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "global search",
+                "locators": [
+                    {
+                        "type": "id",
+                        "locator": "//*[@id='searchBarInput']"
+                    },
+                    {
+                        "type": "placeholder",
+                        "locator": "//*[@placeholder='Search Symptoms, Doctors, Specialists, Clinics']"
+                    },
+                    {
+                        "type": "following-sibling",
+                        "locator": "//*[@data-testid='SearchIcon']/preceding-sibling::*[name()='input'][1]"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[1])[12]//input"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//input[contains(@class, 'css-9vvidj')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"searchBarInput\")"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "clinic booking",
+                "locators": [
+                    {
+                        "type": "text",
+                        "locator": "//a[contains(text(),'In-Clinic')]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//a[contains(@class, 'MuiButtonBase-root')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//a[contains(@class, 'MuiMenuItem-root')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//a[contains(@class, 'MuiMenuItem-gutters')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//a[contains(@class, 'css-1lcsai2')])[1]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"menu-list-grow\")/a[1]/a[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "otp input 1",
+                "locators": [
+                    {
+                        "type": "parent",
+                        "locator": "(//div[1])[413]//input"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"loginForm\")/div[1]/div[2]/div[1]/div[1]/div[1]/div[1]/input[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            },
+            {
+                "locatorName": "login button new",
+                "locators": [
+                    {
+                        "type": "data-testid",
+                        "locator": "//*[@data-testid='login-button']"
+                    },
+                    {
+                        "type": "text",
+                        "locator": "//button[text()='Login/Sign up']"
+                    },
+                    {
+                        "type": "parent",
+                        "locator": "(//div[normalize-space(.)='Login/Sign up'])[2]//button"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButtonBase-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-root')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-contained')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedPrimary')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-sizeMedium')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-containedSizeMedium')])[1]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "(//button[contains(@class, 'MuiButton-colorPrimary')])[3]"
+                    },
+                    {
+                        "type": "class",
+                        "locator": "//button[contains(@class, 'css-rsm92s')]"
+                    },
+                    {
+                        "type": "tag",
+                        "locator": "id(\"header\")/div[1]/div[1]/div[3]/div[3]/div[1]/button[1]"
+                    }
+                ],
+                "isFromIframe": false,
+                "iframeSource": "main-document",
+                "iframeId": null,
+                "iframeSrc": null
+            }
+        ]
+    };
+
+    const existingSteps:actionSteps[] = [
+        {
+            stepOrder: 1,
+            action: 'Go to URL',
+            actionId: 'NAV_001',
+            parameters: [{name: "url", value: 'gingn' }],
+            modifiedAt: '2025-11-07T11:01:45.985Z'
+        },
+        {
+            stepOrder: 2,
+            action: 'Fill Input Field',
+            actionId: 'FOR_001',
+            parameters: [{ name: "locator", value: 'data-testid="login-button"' }],
+            modifiedAt: '2025-11-07T11:01:45.985Z'
+        }
+    ];
+
     return (
         <div style={{ height: "98vh" }}>
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={40} minSize={30}>
-                    <Paper sx={{ height: "100%", p: 2, display: 'flex', flexDirection: 'column' }}>
-                        <Typography variant="h6" sx={{ mb: 2 }}>
-                            Test Action Editor
-                        </Typography>
-                        
-                        {action && (
-                            <Box sx={{ mb: 3 }}>
-                                <Typography variant="subtitle2" color="text.secondary">
-                                    Action Details
-                                </Typography>
-                                <Typography variant="body1" sx={{ fontWeight: 500 }}>
-                                    {action.actionName}
-                                </Typography>
-                                <Typography variant="body2" color="text.secondary">
-                                    Context: {action.context}
-                                </Typography>
-                                <Typography variant="body2" sx={{ mt: 1 }}>
-                                    {action.description || 'No description provided'}
-                                </Typography>
-                            </Box>
-                        )}
-
-                        <Divider sx={{ my: 2 }} />
-
-                        {/* Browser Configuration */}
-                        <Typography variant="subtitle2" sx={{ mb: 2 }}>
-                            Browser Configuration
-                        </Typography>
-                        
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                            <TextField
-                                label="Target URL"
-                                value={browserUrl}
-                                onChange={(e) => setBrowserUrl(e.target.value)}
-                                fullWidth
-                                size="small"
-                                placeholder="https://example.com"
-                                helperText="Enter the URL to load in the browser"
-                            />
-                            
-                            <TextField
-                                label="Context"
-                                value={browserContext}
-                                onChange={(e) => setBrowserContext(e.target.value)}
-                                fullWidth
-                                size="small"
-                                placeholder="page_context"
-                                helperText="Context identifier for this browser session"
-                            />
-                            
-                            <Button
-                                variant="contained"
-                                onClick={connectBrowser}
-                                disabled={!browserUrl.trim() || connectionStatus === 'connecting'}
-                                sx={{
-                                    background: connectionStatus === 'connected' 
-                                        ? 'linear-gradient(135deg, #4caf50 0%, #45a049 100%)'
-                                        : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                }}
-                            >
-                                {connectionStatus === 'connected' 
-                                    ? 'Connected' 
-                                    : connectionStatus === 'connecting' 
-                                        ? 'Connecting...' 
-                                        : 'Connect Browser'
-                                }
-                            </Button>
-
-                            {error && (
-                                <Alert severity="error">
-                                    {error}
-                                </Alert>
-                            )}
-                        </Box>
-
-                        {/* Connection Status */}
-                        <Box sx={{ mt: 2, p: 1, backgroundColor: '#f5f5f5', borderRadius: 1 }}>
-                            <Typography variant="caption" color="text.secondary">
-                                Status: {connectionStatus.toUpperCase()}
-                            </Typography>
-                        </Box>
-
-                        {/* Future: Test Steps Editor */}
-                        <Box sx={{ mt: 'auto', pt: 2 }}>
-                            <Typography variant="caption" color="text.secondary">
-                                Test steps editor will be added here
-                            </Typography>
-                        </Box>
-                    </Paper>
+                    <Editor testCommands={testCommands} locators={locators} existingSteps={existingSteps}/>
                 </Panel>
-                
-                <PanelResizeHandle style={{ 
-                    width: "4px", 
-                    background: "#e0e0e0", 
+
+                <PanelResizeHandle style={{
+                    width: "4px",
+                    background: "#e0e0e0",
                     cursor: "col-resize",
                     transition: 'background-color 0.2s'
                 }} />
-                
+
                 <Panel minSize={40}>
                     <Browser
                         url={browserUrl}
                         context={browserContext}
                         wsUrl="ws://localhost:3000"
                         onConnectionChange={handleConnectionChange}
-                        onScreenshot={handleScreenshot}
                         autoConnect={autoConnectBrowser}
                     />
                 </Panel>

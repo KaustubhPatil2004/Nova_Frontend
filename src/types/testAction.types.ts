@@ -9,11 +9,13 @@ export interface CreateActionResponse {
     message?: string;
 }
 
-export interface actionSteps{
-    "stepOrder":number,
-    "action":string,
-    "parameters":any[],
-    "modifiedAt":string
+export interface actionSteps {
+    "stepOrder": number,
+    "action": string,
+    "parameters": any[],
+    "actionId"?:string,
+    "modifiedAt"?: string,
+    "timestamp"?: string
 }
 export interface ActionsData {
     "_id": string,
@@ -29,4 +31,33 @@ export interface ActionsData {
 }
 export interface GetAllActionsResponse {
     data: ActionsData[];
+}
+
+export interface Parameter {
+    "name": string,
+    "type": string,
+    "required": boolean,
+    "description": string
+}
+export interface TestCommands {
+    "action": string,
+    "actionId": string,
+    "description": string,
+    "parameters": Parameter[] | null
+}
+
+
+
+export interface Locators{
+    "locators":{
+        locatorName: string,
+        locators:{
+            type:string,
+            locator:string
+        }[],
+        isFromIframe:boolean,
+        iframeSource:string,
+        iframeId:string | null,
+        iframeSrc:string | null
+    }[]
 }

@@ -1,73 +1,121 @@
-# React + TypeScript + Vite
+# NOVA - No-Code Visual Automation
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+NOVA is a cloud-based, low-code/no-code test automation platform for web applications. It empowers QA engineers and teams to visually author, manage, and execute automated tests without writing code. NOVA features an interactive editor, smart locator selection, and cloud streaming for browser automation—no local browser installation required.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **No-Code Visual Editor:**  
+  Create, edit, and repair test cases using a drag-and-drop or step-by-step interface.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Cloud-Based Streaming Engine:**  
+  Run tests in the cloud with live browser streaming. No need to install browsers or drivers locally.
 
-## Expanding the ESLint configuration
+- **Smart Locator Selection:**  
+  Automatically selects the best locators for UI elements, reducing flaky tests and manual maintenance.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+- **Easy Test Case Management:**  
+  Add, edit, and repair test cases interactively. Manage test actions, cases, and suites with intuitive UI.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- **Interactive Suggestions:**  
+  Get smart suggestions for commands and locators as you build your tests.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- **No Local Setup Required:**  
+  Access all features via your browser—just log in and start automating.
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+---
+
+## Project Structure
+
+- **Frontend:**  
+  - Built with React, TypeScript, Vite, and MUI.
+  - Visual test authoring, management, and execution.
+  - Resizable panels, rich UX, and cloud streaming integration.
+
+- **Backend:**  
+  - REST API for test actions, locators, and execution.
+  - Manages browser automation, data storage, and cloud streaming.
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Node.js (v18+ recommended)
+- npm or yarn
+
+### Installation
+
+```bash
+git clone https://github.com/your-org/nova_frontend.git
+cd nova_frontend
+npm install
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Running the Frontend
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run dev
 ```
+
+The app will be available at [http://localhost:5173](http://localhost:5173) (default Vite port).
+
+---
+
+## Usage
+
+1. **Login to NOVA.**
+2. **Create or import test actions and cases.**
+3. **Use the visual editor to build and repair test steps.**
+4. **Run tests in the cloud—see live browser feedback.**
+5. **Export, share, and manage your test suites.**
+
+---
+
+## Technologies Used
+
+- React
+- TypeScript
+- Vite
+- Material UI (MUI)
+- Cloud streaming (WebSocket integration)
+- REST API
+
+---
+
+## Folder Structure
+
+```
+src/
+  components/      # UI components (Editor, Browser, TestAction, etc.)
+  pages/           # App pages (Dashboard, TestActions, TestCases, etc.)
+  api/             # API calls and integrations
+  types/           # TypeScript types and interfaces
+  config/          # App configuration
+  routes/          # Routing setup
+public/
+  index.html       # App entry point
+```
+
+---
+
+## Contributing
+
+We welcome contributions! Please open issues or submit pull requests for improvements, bug fixes, or new features.
+
+---
+
+## License
+
+MIT
+
+---
+
+## About NOVA
+
+NOVA stands for **No-Code Visual Automation**.  
+It is designed to make test automation accessible, scalable, and reliable for modern QA teams—no coding required.
+
+---

@@ -50,7 +50,7 @@ export default function SidebarHeader({ isExpanded = false }: SidebarHeaderProps
             overflow: 'hidden',
           }}
         >
-          ACCELQ
+          NOVA
         </Typography>
       </Box>
       <Typography 
@@ -63,7 +63,7 @@ export default function SidebarHeader({ isExpanded = false }: SidebarHeaderProps
           overflow: 'hidden',
         }}
       >
-        Test Automation Platform
+        No-Code Visual Automation Platform
       </Typography>
     </Box>
   );

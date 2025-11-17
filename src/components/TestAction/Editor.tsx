@@ -1,13 +1,20 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { actionSteps, Locators, TestCommands } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
+import { updateAction } from "@/api/testAction.api";
+import { toast } from "react-toastify";
+import { ReplayRounded } from "@mui/icons-material";
 
 interface EditorProps {
     testCommands: TestCommands[];
     locators?: Locators;
     existingSteps?: actionSteps[];
+    actionId?: string;
+    context: string;
+    reloadLocators: () => Promise<void>;
+    actionName: string;
 }
 
 interface StepData {
@@ -19,7 +26,7 @@ interface StepData {
     parameters: Record<string, string>;
 }
 
-export default function Editor({ testCommands, locators, existingSteps }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName }: EditorProps) {
     const [steps, setSteps] = useState<StepData[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -27,6 +34,8 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
     const [highlightIndex, setHighlightIndex] = useState<number>(-1);
     const [activeInput, setActiveInput] = useState<{ stepIdx: number; paramName?: string } | null>(null);
     const [suggestionBoxPosition, setSuggestionBoxPosition] = useState<"bottom" | "top">("bottom");
+    const [actionNameValue, setActionNameValue] = useState<string>("");
+
 
     const getTextWidth = (text: string, font: string = "13px monospace") => {
         const span = document.createElement("span");
@@ -84,9 +93,16 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
 
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const hasInitialized = useRef(false);
+
 
     // Load existing steps or start with one empty step
     useEffect(() => {
+        if (hasInitialized.current) return;
+        if (!existingSteps || existingSteps.length === 0) return;
+        if (!testCommands || testCommands.length === 0) return;
+        hasInitialized.current = true;
+        console.log('existingSteps', existingSteps);
         if (existingSteps && existingSteps.length > 0) {
             setSteps(existingSteps.map((s, idx) => ({
                 id: `${Date.now()}-${idx}`,
@@ -99,6 +115,7 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
                     return acc;
                 }, {} as Record<string, string>)
             })));
+            setActionNameValue(actionName);
         } else {
             setSteps([{
                 id: `${Date.now()}-0`,
@@ -292,7 +309,7 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
     const cancelDelete = () => setDeleteIdx(null);
 
     // Export/save logic
-    const handleExport = () => {
+    const saveAction = async () => {
         const allSteps = steps.filter(s => s.text.trim());
         if (allSteps.length === 0) {
             alert('No test steps to export!');
@@ -300,8 +317,9 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
         }
         // Format as ise-controller.html
         const testData = {
-            actionName: `Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`,
-            context: "Default",
+            id: actionId || undefined,
+            actionName: actionNameValue,
+            context: context,
             description: "",
             steps: allSteps.map(s => {
                 const cleanParameters: Record<string, string> = {};
@@ -321,20 +339,16 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
                     timestamp: new Date().toISOString()
                 };
             }),
-            created: new Date().toISOString(),
+            modifiedAt: new Date().toISOString(),
             totalSteps: allSteps.length,
             parameters: []
         };
-        const blob = new Blob([JSON.stringify(testData, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${testData.actionName}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        alert(`✅ Test exported with ${allSteps.length} steps!`);
+        const response = await updateAction(testData);
+        if (response.status !== 200 && response.status !== 201) {
+            toast.error('Failed to save action!');
+        } else {
+            toast.success('Action saved successfully!');
+        }
     };
 
 
@@ -343,7 +357,20 @@ export default function Editor({ testCommands, locators, existingSteps }: Editor
         <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
             <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0, alignItems: "flex-start", alignContent: "center", flexWrap: "wrap" }}>
                 <Typography sx={{ mb: 2 }}>Test Action Editor</Typography>
-                <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={handleExport}>
+                <IconButton size="small" onClick={async () => { await reloadLocators() }}>
+                    <ReplayRounded sx={{ color: "black" }} />
+                </IconButton>
+                <TextField
+                    id="actionName"
+                    label="Action Name"
+                    variant="outlined"
+                    size="small"
+                    sx={{ width: "max-content", '& .MuiInputBase-root': { height: '32px', fontSize: '0.85rem' } }}
+                    defaultValue={actionNameValue}
+                    value={actionNameValue}
+                    onChange={(e) => { setActionNameValue(e.target.value) }}
+                />
+                <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
                     <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#ffffffff" }}>Save Action</Typography>
                 </Button>
             </Box>

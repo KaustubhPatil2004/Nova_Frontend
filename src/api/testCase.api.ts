@@ -1,4 +1,4 @@
-import { CreateTestCaseRequestBody, TestCaseData } from "@/types/testCase.types";
+import { CreateTestCaseRequestBody, executeTestCaseResponse, TestCaseData } from "@/types/testCase.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function getAllTestCases():Promise<ApiResponse<TestCaseData[]>> {
@@ -15,6 +15,14 @@ export async function createTestCase(testCaseData: { testName: string; descripti
         method: 'POST',
         url: `${import.meta.env.VITE_BASE_URL}/test-cases/create`,
         body: requestBody,
+    });
+    return response;
+}
+
+export async function executeTestCase(testCaseId: string):Promise<ApiResponse<executeTestCaseResponse>> {
+    const response = await ApiClient.request<executeTestCaseResponse>({
+        method: 'POST',
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/${testCaseId}/execute`,
     });
     return response;
 }

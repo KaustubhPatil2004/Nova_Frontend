@@ -5,8 +5,10 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { getAllTestCases } from '@/api/testCase.api';
+import { executeTestCase, getAllTestCases } from '@/api/testCase.api';
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
+import { ApiResponse } from '@/utils/api-client';
+import { executeTestCaseResponse } from '@/types/testCase.types';
 
 export default function TestCases() {
   const [rows, setRows] = useState<any[]>([]);
@@ -15,7 +17,8 @@ export default function TestCases() {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
       row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Status'].toLowerCase().includes(searchTerm)
+      row['Status'].toLowerCase().includes(searchTerm) || 
+      row['Id'].toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
   }
@@ -34,6 +37,7 @@ export default function TestCases() {
           'Modified At': new Date(action.modifiedAt).toLocaleDateString(),
           'Last Run At': action.lastRunAt ? new Date(action.lastRunAt).toLocaleDateString() : 'N/A',
           'Last Run Status': action.lastRunStatus || 'N/A',
+          'Run Test Case': <button style={{ backgroundColor: action.status.toUpperCase() === "ACTIVE" ? "#1bba5d" : "rgb(255 225 60)", color: 'white' }}>{action.status.toUpperCase() === "ACTIVE" ? "Run" : action.status}</button>,
         }));
         setOldData(formattedRows);
         setRows(formattedRows);
@@ -46,8 +50,25 @@ export default function TestCases() {
   }, []);
 
   const navigate = useNavigate();
-  const onRowClick = (rowData: any) => {
-    navigate(`/test-cases/${rowData.Id}`);
+  const onCellClick = async (rowData: any, cellName: string) => {
+    console.log("Cell clicked:", cellName, rowData);
+    if (cellName === 'Test Case Name' || cellName === 'Id')
+      navigate(`/test-cases/${rowData.Id}`);
+    else if (cellName === 'Run Test Case') {
+      const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
+      if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
+        if (executeTestCaseAPIResponse.data.success){
+          toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
+          setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { ...r, 'Last Run At': new Date().toLocaleDateString(), 'Last Run Status': 'IN_PROGRESS','Run Test Case': <button style={{ backgroundColor: "rgb(255 225 60)", color: 'white' }}>Running</button> } : r));
+        }
+        else{
+          toast.warn(`Test case execution could not be started for Test Case: ${rowData['Test Case Name']}. Reason: ${executeTestCaseAPIResponse.data.message}`);
+        }
+      }
+      else {
+        toast.error(`Error occurred while starting test case execution for Test Case: ${rowData['Test Case Name']}`);
+      }
+    }
   }
   return (
     <Box sx={{ p: 2 }}>
@@ -56,7 +77,7 @@ export default function TestCases() {
         Test Cases
       </Typography>
       <TestCaseHeader searchOnchange={handleSearchOnChange} />
-      <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onRowClick={onRowClick} />
+      <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onCellClick={onCellClick} />
     </Box>
   );
 }

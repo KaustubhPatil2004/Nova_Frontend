@@ -22,3 +22,8 @@ export interface CreateTestCaseRequestBody{
     description: string;
     actions:testAction[]|[];
 }
+
+export interface executeTestCaseResponse{
+    success: boolean;
+    message: string;
+}

@@ -18,7 +18,8 @@ export default function TestActions() {
             row['Action Name'].toLowerCase().includes(searchTerm) ||
             row['Context'].toLowerCase().includes(searchTerm) ||
             row['Description'].toLowerCase().includes(searchTerm) ||
-            row['Status'].toLowerCase().includes(searchTerm)
+            row['Status'].toLowerCase().includes(searchTerm) || 
+            row['Id'].toLowerCase().includes(searchTerm)
         );
         setRows(filteredRows);
     }

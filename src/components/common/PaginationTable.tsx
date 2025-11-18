@@ -17,9 +17,10 @@ interface props {
   rowsPerPageProp: number;
   hyperLinkHeaders?: hyperLinkHeader[];
   onRowClick?: (rowData: any) => void;
+  onCellClick?: (rowData:any,cellName:string) => void;
 }
 
-export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperLinkHeaders, onRowClick }: props) {
+export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperLinkHeaders, onRowClick, onCellClick }: props) {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(rowsPerPageProp);
 
@@ -57,7 +58,7 @@ export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperL
                       {headers.map((header) => {
                         const value = row[header.headerName];
                         return (
-                          <TableCell key={header.headerName} align="center" style={{...hyperLinkHeaders?.find(h => h.headerName === header.headerName)?.sxStyle}}>
+                          <TableCell key={header.headerName} align="center" style={{...hyperLinkHeaders?.find(h => h.headerName === header.headerName)?.sxStyle}} onClick={()=>onCellClick?onCellClick(row,header.headerName):{}}>
                             {value}
                           </TableCell>
                         );

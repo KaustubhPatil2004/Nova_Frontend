@@ -17,6 +17,16 @@ export interface actionSteps {
     "modifiedAt"?: string,
     "timestamp"?: string
 }
+export interface getActionResponse {
+    success: boolean,
+    message: string,
+    data: ActionsData,
+    totalSteps: number,
+    isActive: boolean,
+    parameters: any[],
+    ceratedAt: string,
+    modifiedAt: string
+}
 export interface ActionsData {
     "_id": string,
     "context": string,
@@ -49,6 +59,8 @@ export interface TestCommands {
 
 
 export interface Locators{
+    "_id":string,
+    "context":string,
     "locators":{
         locatorName: string,
         locators:{
@@ -60,4 +72,10 @@ export interface Locators{
         iframeId:string | null,
         iframeSrc:string | null
     }[]
+}
+
+export interface getLocatorsResponse{
+    success:boolean,
+    data:Locators,
+    message:string
 }

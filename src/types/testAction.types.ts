@@ -79,3 +79,24 @@ export interface getLocatorsResponse{
     data:Locators,
     message:string
 }
+
+export interface ActionParameters{
+    name:string,
+    value?:string,
+    type: string,
+    required: boolean,
+    description: string;
+}
+
+
+export interface ActionSummary{
+    _id:string,
+    actionName:string,
+    parameters:ActionParameters[] | [],
+}
+
+export interface getActionSummaryResponse{
+    success:boolean,
+    data:ActionSummary[],
+    message:string
+}

@@ -1,0 +1,135 @@
+import { useEffect, useState } from "react";
+import { DndContext, closestCenter, DragEndEvent } from "@dnd-kit/core";
+import {
+    SortableContext,
+    verticalListSortingStrategy,
+    arrayMove,
+} from "@dnd-kit/sortable";
+import { Box, Button, Stack } from "@mui/material";
+import AddStepModal from "./AddStepModal";
+import StepItem from "./StepItem";
+import { StepItemType, testAction } from "@/types/testCase.types";
+import { getActionDetailsFromActionIds, getAllActionDetails } from "@/api/testAction.api";
+import { ActionSummary } from "@/types/testAction.types";
+import { Add } from "@mui/icons-material";
+
+interface Props {
+    testActions?: testAction[];
+    onStepDataUpdate: (steps: StepItemType[]) => void;
+}
+
+export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props) {
+    const [steps, setSteps] = useState<StepItemType[]>([]);
+    const [open, setOpen] = useState(false);
+    const [allActions, setAllActions] = useState<ActionSummary[]>([]);
+
+    const handleDragEnd = (event: DragEndEvent) => {
+        const { active, over } = event;
+        if (!over || active.id === over.id) return;
+        const oldIndex = steps.findIndex((s) => s.id === active.id);
+        const newIndex = steps.findIndex((s) => s.id === over.id);
+
+        const reordered = arrayMove(steps, oldIndex, newIndex).map(
+            (step, idx) => ({
+                ...step,
+                position: idx + 1,
+            })
+        );
+        onStepDataUpdate(reordered);
+        setSteps(reordered);
+    };
+
+    const handleDeleteAction = (step: StepItemType) => {
+        const updatedSteps = steps.filter(s => s.id !== step.id)
+            .map((step, index) => ({
+                ...step,
+                position: index + 1,
+            }));
+        onStepDataUpdate(updatedSteps);
+        setSteps(updatedSteps);
+    };
+
+    const addStep = (data: { action: { _id: string, name: string }; parameters: any[] }) => {
+        const newStep: StepItemType = {
+            id: `${crypto.randomUUID()}_${data.action._id}`,
+            position: steps.length + 1,
+            action: data.action.name,
+            parameters: data.parameters,
+        };
+
+        onStepDataUpdate([...steps, newStep]);
+        setSteps((prev) => [...prev, newStep]);
+    };
+
+    useEffect(() => {
+        async function fetchActionDetails() {
+            if (testActions) {
+                const actionIds = testActions.map(t => t.actionId);
+
+                const actionDetails = await getActionDetailsFromActionIds(actionIds);
+
+                if (actionDetails.status === 200 || actionDetails.status === 304) {
+
+                    const actionSummaryMap = new Map(
+                        actionDetails.data.data.map(summary => [summary._id, summary])
+                    );
+
+                    const detailedSteps: StepItemType[] = testActions.map((ta, index) => {
+                        const summary = actionSummaryMap.get(ta.actionId);
+
+                        return {
+                            id: `${crypto.randomUUID()}_${ta.actionId}_${index}`,
+                            position: index + 1,
+                            action: summary?.actionName || "",
+                            parameters: ta.parameters || []
+                        };
+                    });
+
+                    onStepDataUpdate(detailedSteps);
+                    setSteps(detailedSteps);
+                }
+                else {
+                    setSteps([]);
+                }
+            }
+        }
+
+        async function fetchAllActions() {
+            const actionDetails = await getAllActionDetails();
+            setAllActions(actionDetails.data.data);
+        }
+        fetchActionDetails();
+        fetchAllActions();
+    }, [testActions, allActions.length]);
+
+    return (
+        <>
+            <Stack spacing={2} ml={2} mt={2}>
+                <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                    <SortableContext
+                        items={steps.map((s) => s.id)}
+                        strategy={verticalListSortingStrategy}
+                    >
+                        {steps.map((step) => (
+                            <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction}/>
+                        ))}
+                    </SortableContext>
+                </DndContext>
+            </Stack>
+            <Box display="flex" justifyContent="space-between" alignItems="center" mt={2} mb={2} ml={2} mr={2} sx={{ flexWrap: 'wrap', gap: 1 }}>
+                <Button variant="contained" onClick={() => setOpen(true)} startIcon={<Add />} sx={{
+                    backgroundColor: '#e8ebebff',
+                    fontFamily: 'Segoe UI',
+                    fontWeight: 'simple',
+                    color: '#555555ff',
+
+                }}>
+                    Add Step
+                </Button>
+
+            </Box>
+
+            <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} />
+        </>
+    );
+}

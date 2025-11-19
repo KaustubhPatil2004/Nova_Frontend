@@ -8,9 +8,10 @@ import { Delete } from "@mui/icons-material";
 interface Props {
     step: StepItemType;
     handleDeleteAction: (step: StepItemType) => void;
+    onUpdateStepHandler: (step: StepItemType) => void;
 }
 
-const StepItem: React.FC<Props> = ({ step, handleDeleteAction }) => {
+const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandler }) => {
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
     const [isDeleteIconVisible, setIsDeleteIconVisible] = React.useState(false);
 
@@ -137,6 +138,14 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction }) => {
                                         pb: "1px",
                                         mt: 1,
                                         borderRadius: "4px",
+                                        "&:hover": {
+                                            backgroundColor: "rgba(206, 206, 206, 1)",
+                                        }
+                                    }}
+                                    onPointerDown={(e) => e.stopPropagation()} 
+                                    onClick={(e) =>{
+                                        e.stopPropagation();
+                                        onUpdateStepHandler(step);
                                     }}
                                     display={"flex"}
                                     flexDirection={"row"}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DndContext, closestCenter, DragEndEvent } from "@dnd-kit/core";
 import {
     SortableContext,
@@ -10,8 +10,9 @@ import AddStepModal from "./AddStepModal";
 import StepItem from "./StepItem";
 import { StepItemType, testAction } from "@/types/testCase.types";
 import { getActionDetailsFromActionIds, getAllActionDetails } from "@/api/testAction.api";
-import { ActionSummary } from "@/types/testAction.types";
+import { ActionParameters, ActionSummary } from "@/types/testAction.types";
 import { Add } from "@mui/icons-material";
+import EditStepModal from "./EditStepModal";
 
 interface Props {
     testActions?: testAction[];
@@ -21,7 +22,10 @@ interface Props {
 export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props) {
     const [steps, setSteps] = useState<StepItemType[]>([]);
     const [open, setOpen] = useState(false);
+    const [openUpdate, setOpenUpdate] = useState(false);
     const [allActions, setAllActions] = useState<ActionSummary[]>([]);
+    const updateStepIndex = useRef<number>(-1);
+    const selectedStep = useRef<{ action: { _id: string; name: string }; parameters: ActionParameters[] }>({ action: { _id: "", name: "" }, parameters: [] });
 
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -48,6 +52,31 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
         onStepDataUpdate(updatedSteps);
         setSteps(updatedSteps);
     };
+
+    const onUpdateStepHandler = (step: StepItemType) => {
+        selectedStep.current = {
+            action: { _id: step.id.split('_')[1], name: step.action },
+            parameters: step.parameters
+        };
+        updateStepIndex.current = step.position;
+        setOpenUpdate(true);
+    };
+
+    const updateStep = (updated: {action: { _id: string; name: string };parameters: ActionParameters[];}) => {
+        const updatedSteps = steps.map(step => {
+            if (step.action === updated.action.name) {
+                return {
+                    ...step,
+                    position: updateStepIndex.current,
+                    parameters: updated.parameters,
+                };
+            }
+            return step;
+        });
+        onStepDataUpdate(updatedSteps);
+        setSteps(updatedSteps);
+        return;
+    }
 
     const addStep = (data: { action: { _id: string, name: string }; parameters: any[] }) => {
         const newStep: StepItemType = {
@@ -111,7 +140,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
                         strategy={verticalListSortingStrategy}
                     >
                         {steps.map((step) => (
-                            <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction}/>
+                            <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction} onUpdateStepHandler={onUpdateStepHandler} />
                         ))}
                     </SortableContext>
                 </DndContext>
@@ -130,6 +159,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
             </Box>
 
             <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} />
+            <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current}/>
         </>
     );
 }

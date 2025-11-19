@@ -8,6 +8,7 @@ interface Props {
     onSelect: (option: contextOption | null) => void;
     allowCustomValue?: boolean;
     onCustomInput?: (inputValue: string) => void; // New prop to track custom input
+    selectedValue?: contextOption | null;
 }
 
 export default function SearchableDropdown({ 
@@ -15,7 +16,8 @@ export default function SearchableDropdown({
     data, 
     onSelect, 
     allowCustomValue = false,
-    onCustomInput
+    onCustomInput,
+    selectedValue,
 }: Props) {
     const [inputValue, setInputValue] = useState('');
     const options = data || [{ label: 'No Options Available', id: '' }];
@@ -24,6 +26,7 @@ export default function SearchableDropdown({
         <Autocomplete
             freeSolo={allowCustomValue}
             options={options}
+            value={selectedValue}
             getOptionLabel={(option) => {
                 if (typeof option === 'string') {
                     return option;

@@ -99,7 +99,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     // Load existing steps or start with one empty step
     useEffect(() => {
         if (hasInitialized.current) return;
-        if (!existingSteps || existingSteps.length === 0) return;
+        // if (!existingSteps || existingSteps.length === 0) return;
         if (!testCommands || testCommands.length === 0) return;
         hasInitialized.current = true;
         console.log('existingSteps', existingSteps);
@@ -115,7 +115,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     return acc;
                 }, {} as Record<string, string>)
             })));
-            setActionNameValue(actionName);
         } else {
             setSteps([{
                 id: `${Date.now()}-0`,
@@ -126,6 +125,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 parameters: {}
             }]);
         }
+        setActionNameValue(actionName);
     }, [existingSteps, testCommands]);
 
     // Suggestion logic

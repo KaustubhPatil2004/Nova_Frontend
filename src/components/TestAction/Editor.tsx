@@ -1,11 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { actionSteps, Locators, TestCommands } from "@/types/testAction.types";
+import { actionSteps, Locators, Parameter, TestCommands } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
-import { ReplayRounded } from "@mui/icons-material";
+import { ReplayRounded, Settings } from "@mui/icons-material";
+import ActionParameterModal from "./ActionParameterModal";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -15,6 +16,13 @@ interface EditorProps {
     context: string;
     reloadLocators: () => Promise<void>;
     actionName: string;
+    actionParameters?: Parameter[] | [];
+}
+
+interface StepParameter {
+    name: string;
+    type: "CUSTOM" | "PARAMETER" | "DEFAULT";
+    value: string;
 }
 
 interface StepData {
@@ -23,10 +31,11 @@ interface StepData {
     text: string;
     completed: boolean;
     action: TestCommands | null;
-    parameters: Record<string, string>;
+    parameters: StepParameter[];
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName }: EditorProps) {
+
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters }: EditorProps) {
     const [steps, setSteps] = useState<StepData[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -35,6 +44,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [activeInput, setActiveInput] = useState<{ stepIdx: number; paramName?: string } | null>(null);
     const [suggestionBoxPosition, setSuggestionBoxPosition] = useState<"bottom" | "top">("bottom");
     const [actionNameValue, setActionNameValue] = useState<string>("");
+    const [actionParameterModalOpen, setActionParameterModalOpen] = useState<boolean>(false);
+    const [actionParametersState, setActionParameters] = useState<Parameter[] | []>(actionParameters || []);
+    const [customParamModalOpen, setCustomParamModalOpen] = useState(false);
+    const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
+    const [selectedActionParameterName, setSelectedActionParameterName] = useState<string>("");
+    const [currentParamName, setCurrentParamName] = useState<string | null>(null);
 
 
     const getTextWidth = (text: string, font: string = "13px monospace") => {
@@ -110,10 +125,11 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 text: s.action,
                 completed: true,
                 action: testCommands.find(cmd => cmd.action === s.action) || null,
-                parameters: (s.parameters ?? []).reduce((acc, p) => {
-                    acc[p.name] = p.value || "";
-                    return acc;
-                }, {} as Record<string, string>)
+                parameters: (s.parameters ?? []).map(p => ({
+                    name: p.value.name,
+                    type: p.value.type || "CUSTOM",
+                    value: p.value.value || ""
+                }))
             })));
         } else {
             setSteps([{
@@ -122,12 +138,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 text: "",
                 completed: false,
                 action: null,
-                parameters: {}
+                parameters: []
             }]);
         }
         setActionNameValue(actionName);
     }, [existingSteps, testCommands]);
 
+    useEffect(() => {
+        console.log("Existing steps with param", steps);
+    }, [steps])
     // Suggestion logic
     const getActionSuggestions = (query: string) =>
         testCommands.filter(cmd =>
@@ -147,7 +166,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             updated[idx].text = value;
             updated[idx].action = null;
             updated[idx].completed = false;
-            updated[idx].parameters = {};
+            updated[idx].parameters = [];
             return updated;
         });
         setActiveInput({ stepIdx: idx });
@@ -162,7 +181,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             updated[idx].text = action.action;
             updated[idx].action = action;
             updated[idx].completed = false;
-            updated[idx].parameters = {};
+            updated[idx].parameters = [];
             return updated;
         });
         setShowSuggestions(false);
@@ -180,7 +199,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const handleParamInput = (idx: number, paramName: string, value: string) => {
         setSteps(prev => {
             const updated = [...prev];
-            updated[idx].parameters[paramName] = value;
+            const parameters = updated[idx].parameters || [];
+            const paramIndex = parameters.findIndex(p => p.name === paramName);
+            if (paramIndex === -1) {
+                // Add new parameter
+                parameters.push({ name: paramName, type: "CUSTOM", value });
+            } else {
+                // Update existing parameter
+                parameters[paramIndex].value = value;
+                parameters[paramIndex].type = "CUSTOM"; // Mark as custom on input
+            }
+            updated[idx].parameters = parameters;
             return updated;
         });
         setActiveInput({ stepIdx: idx, paramName });
@@ -202,7 +231,18 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const handleLocatorSelect = (idx: number, paramName: string, locator: string) => {
         setSteps(prev => {
             const updated = [...prev];
-            updated[idx].parameters[paramName] = locator;
+            const parameters = updated[idx].parameters || [];
+            const paramIndex = parameters.findIndex(p => p.name === paramName);
+            if (paramIndex === -1) {
+                // Add new parameter
+                parameters.push({ name: paramName, type: "CUSTOM", value: locator });
+            }
+            else {
+                // Update existing parameter
+                parameters[paramIndex].value = locator;
+                parameters[paramIndex].type = "CUSTOM"; // Mark as custom on selection
+            }
+            updated[idx].parameters = parameters;
             return updated;
         });
         setShowSuggestions(false);
@@ -239,7 +279,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                 text: "",
                                 completed: false,
                                 action: null,
-                                parameters: {}
+                                parameters: []
                             };
                             const updated = [
                                 ...prev.slice(0, idx + 1),
@@ -278,7 +318,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     text: "",
                     completed: false,
                     action: null,
-                    parameters: {}
+                    parameters: []
                 };
                 // Insert new step after current index
                 const updated = [
@@ -315,34 +355,27 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             alert('No test steps to export!');
             return;
         }
-        // Format as ise-controller.html
+        console.log('Saving action with steps:', allSteps);
         const testData = {
             id: actionId || undefined,
             actionName: actionNameValue,
             context: context,
             description: "",
             steps: allSteps.map(s => {
-                const cleanParameters: Record<string, string> = {};
-                if (s.parameters && Object.keys(s.parameters).length > 0) {
-                    Object.keys(s.parameters).forEach(paramName => {
-                        const paramValue = s.parameters[paramName];
-                        if (paramValue && paramValue.trim()) {
-                            cleanParameters[paramName] = paramValue.trim();
-                        }
-                    });
-                }
+                const cleanedParameters: { name: string; type?: string; value: string }[] = s.parameters;
                 return {
                     stepOrder: s.number,
                     action: s.action?.action || s.text.trim(),
                     actionId: s.action?.actionId,
-                    parameters: cleanParameters,
+                    parameters: cleanedParameters,
                     timestamp: new Date().toISOString()
                 };
             }),
             modifiedAt: new Date().toISOString(),
             totalSteps: allSteps.length,
-            parameters: []
+            parameters: actionParametersState
         };
+        console.log('Prepared test data for saving:', testData);
         const response = await updateAction(testData);
         if (response.status !== 200 && response.status !== 201) {
             toast.error('Failed to save action!');
@@ -351,15 +384,27 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     };
 
+    const updateParameters = (newParams: Parameter[]) => {
+        console.log('Updated parameters:', newParams);
+        setActionParameters(newParams);
+    }
+
 
     // Render
     return (
         <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
-            <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0, alignItems: "flex-start", alignContent: "center", flexWrap: "wrap" }}>
-                <Typography sx={{ mb: 2 }}>Test Action Editor</Typography>
-                <IconButton size="small" onClick={async () => { await reloadLocators() }}>
-                    <ReplayRounded sx={{ color: "black" }} />
-                </IconButton>
+            <Box
+                sx={{
+                    display: "flex",
+                    mb: 0,
+                    alignItems: "center",
+                    alignContent: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 1,
+                    pb: 1
+                }}
+            >
                 <TextField
                     id="actionName"
                     label="Action Name"
@@ -370,10 +415,42 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     value={actionNameValue}
                     onChange={(e) => { setActionNameValue(e.target.value) }}
                 />
-                <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
-                    <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#ffffffff" }}>Save Action</Typography>
-                </Button>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <Button
+                        variant="outlined"
+                        startIcon={<Settings />}
+                        sx={{
+                            textTransform: "none",
+                            color: "#7C3AED",
+                            "&:hover": {
+                                backgroundColor: "rgba(124, 58, 237, 0.1)"
+                            },
+                            height: "32px",
+                        }}
+                        onClick={() => setActionParameterModalOpen(!actionParameterModalOpen)}
+                    >
+                        Parameters
+                    </Button>
+                    <Tooltip title="Reload Locators">
+                        <IconButton size="small" onClick={async () => { await reloadLocators() }}>
+                            <ReplayRounded sx={{ color: "black" }} />
+                        </IconButton>
+                    </Tooltip>
+                    <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
+                        <Typography
+                            sx={{
+                                fontWeight: 600,
+                                fontSize: "13px",
+                                color: "#ffffffff",
+                                textTransform: "none"
+                            }}
+                        >
+                            Save Action
+                        </Typography>
+                    </Button>
+                </Box>
             </Box>
+            <Divider sx={{ border: "1px solid #eee" }} />
             <Box ref={containerRef}>
                 {steps.map((step, idx) => (
                     <Box
@@ -463,13 +540,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             {/* Parameter inputs */}
                             {step.action && step.action.parameters && (
                                 // <Box sx={{ display: "flex", gap: 1, mt: 0, flexWrap: "wrap"}}>
+                                // Double click on non locator param to open Step parameter selector modal
+                                // Single click and type to edit locator param with suggestions
                                 <>
                                     {step.action.parameters.map((param, pIdx) => {
                                         const isLocator = param.name === "locator";
-                                        const value = step.parameters[param.name] || "";
+                                        const value = step.parameters.find(p => p.name === param.name)?.value || "";
+                                        const isCustom = step.parameters.find(p => p.name === param.name)?.type === "CUSTOM";
+                                        console.log('Rendering param input',param);
+                                        console.log('Custom Parameter', isCustom);
                                         return (
                                             <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
-                                                {/* <pre>“</pre> */}
                                                 <AutoWidthInput
                                                     id={`param-input-${idx}-${pIdx}`}
                                                     className="step-input parameter-input locator-input"
@@ -480,11 +561,23 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                                         setActiveInput({ stepIdx: idx, paramName: param.name });
                                                         if (isLocator) setSuggestions(getLocatorSuggestions(value));
                                                     }}
+                                                    onDoubleClick={() => {
+                                                        setActiveInput({ stepIdx: idx, paramName: param.name });
+                                                        if (isLocator) {
+                                                            setSuggestions(getLocatorSuggestions(value));
+                                                        } else {
+                                                            setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
+                                                            setCurrentParamName(param.name); // <-- store param name
+                                                            setCustomParamModalOpen(true);
+                                                            // After closing modal in Save and Cancel handlers
+                                                            document.activeElement instanceof HTMLElement && document.activeElement.blur();
+                                                        }
+                                                    }}
                                                     style={{
                                                         background: isLocator ? "rgba(33, 149, 243, 0)" : "rgba(76, 175, 79, 0)",
                                                         border: isLocator ? "0px solid rgba(33,150,243,0.3)" : "0px solid rgba(76,175,80,0.3)",
                                                         borderRadius: "4px",
-                                                        color: isLocator ? "#90caf9" : "#a5d6a7",
+                                                        color: isLocator ? "#90caf9" : isCustom ?  "#a5d6a7" : "#d6a5a5ff",
                                                         fontSize: "13px",
                                                         fontFamily: "monospace",
                                                         marginRight: "4px",
@@ -499,7 +592,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                                     }}
                                                     autoComplete="off"
                                                 />
-                                                {/* <pre>”</pre> */}
 
                                                 {/* Locator suggestions */}
                                                 {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
@@ -555,6 +647,91 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 <DialogActions>
                     <Button onClick={cancelDelete}>No</Button>
                     <Button color="error" onClick={confirmDelete}>Yes</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Action Parameter Modal */}
+            <ActionParameterModal
+                open={actionParameterModalOpen}
+                onClose={() => setActionParameterModalOpen(false)}
+                ariaLabelledby="action-parameter-modal-title"
+                ariaDescribedby="action-parameter-modal-description"
+                onAddNewParameter={() => { console.log("Add new parameter") }}
+                existingParameters={actionParametersState || []}
+                onParameterSave={updateParameters}
+            />
+
+            {/* Step parameter selector */}
+
+            <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
+                <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
+                <Box sx={{ px: 3, py: 2 }}>
+                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter or enter a custom value:</Typography>
+                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                        {/* Radio buttons for existing parameters */}
+                        {actionParametersState.map((ap) => (
+                            <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                <input
+                                    type="radio"
+                                    id={`param-radio-${ap.name}`}
+                                    name="paramChoice"
+                                    checked={selectedActionParameterName === ap.name}
+                                    onChange={() => setSelectedActionParameterName(ap.name)}
+                                    style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
+                                />
+                                <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                    {ap.name}
+                                </label>
+                            </Box>
+                        ))}
+                    </Box>
+                </Box>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button
+                        variant="contained"
+                        size="small"
+                        sx={{ textTransform: "none", background: "#7C3AED", color: "#fff", minWidth: 80 }}
+                        onClick={() => {
+                            if (currentParamIdx && currentParamName) {
+                                setSteps(prev => {
+                                    const updated = [...prev];
+                                    const paramArr = updated[currentParamIdx.stepIdx].parameters;
+                                    const paramIdx = paramArr.findIndex(p => p.name === currentParamName);
+
+                                    if (paramIdx !== -1) {
+                                        // Update existing parameter
+                                        paramArr[paramIdx].value = selectedActionParameterName;
+                                        paramArr[paramIdx].type = "PARAMETER";
+                                    } else {
+                                        // Add new parameter
+                                        paramArr.push({
+                                            name: currentParamName,
+                                            value: selectedActionParameterName,
+                                            type: "PARAMETER"
+                                        });
+                                    }
+                                    updated[currentParamIdx.stepIdx].parameters = paramArr;
+                                    return updated;
+                                });
+                                console.log('Saved Steps', steps);
+                            }
+                            setCustomParamModalOpen(false);
+                            setSelectedActionParameterName("");
+                        }}
+                    >
+                        Save
+                    </Button>
+                    <Button
+                        variant="text"
+                        size="small"
+                        sx={{ textTransform: "none", minWidth: 60 }}
+                        onClick={() => {
+                            setCustomParamModalOpen(false);
+                            setSelectedActionParameterName("");
+                        }}
+                    >
+                        Cancel
+                    </Button>
                 </DialogActions>
             </Dialog>
         </Paper>

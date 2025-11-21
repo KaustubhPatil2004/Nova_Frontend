@@ -167,7 +167,8 @@ export default function EditTestAction() {
                         context={browserContext} 
                         reloadLocators={fetchLocators}
                         actionName={action?.actionName ||`Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
-                        />
+                        actionParameters={action?.parameters || []}
+                    />
                 </Panel>
 
                 <PanelResizeHandle style={{

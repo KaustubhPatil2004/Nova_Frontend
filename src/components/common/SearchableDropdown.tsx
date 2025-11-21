@@ -9,6 +9,7 @@ interface Props {
     allowCustomValue?: boolean;
     onCustomInput?: (inputValue: string) => void; // New prop to track custom input
     selectedValue?: contextOption | null;
+    sx?: object;
 }
 
 export default function SearchableDropdown({ 
@@ -18,6 +19,7 @@ export default function SearchableDropdown({
     allowCustomValue = false,
     onCustomInput,
     selectedValue,
+    sx = {}
 }: Props) {
     const [inputValue, setInputValue] = useState('');
     const options = data || [{ label: 'No Options Available', id: '' }];
@@ -101,6 +103,7 @@ export default function SearchableDropdown({
                 '& .MuiAutocomplete-clearIndicator': {
                     padding: '2px',
                 },
+                ...sx
             }}
             slotProps={{
                 paper: {

@@ -35,7 +35,7 @@ export interface ActionsData {
     "steps"?: actionSteps[],
     "totalSteps"?: number,
     "isActive": boolean,
-    "parameters": any[],
+    "parameters": Parameter[]|[],
     "createdAt": string,
     "modifiedAt": string
 }
@@ -47,7 +47,8 @@ export interface Parameter {
     "name": string,
     "type": string,
     "required": boolean,
-    "description": string
+    "description": string,
+    "value"?: string
 }
 export interface TestCommands {
     "action": string,

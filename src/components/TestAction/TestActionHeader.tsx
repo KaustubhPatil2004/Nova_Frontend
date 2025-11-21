@@ -8,6 +8,7 @@ import { Add as AddIcon } from '@mui/icons-material';
 import CreateActionModal, { ActionFormData } from "./CreateActionModal";
 import { createAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
 
 interface props{
     searchOnchange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -22,6 +23,7 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }:pro
     );
     const [actionContext, setActionContext] = useState<contextOption>(); // Raw context data for modal
     const [isModalOpen, setIsModalOpen] = useState(false); // Modal state
+    const navigate = useNavigate();
     useEffect(() => {
         // Fetch context data from API
         async function fetchContexts() {
@@ -83,6 +85,7 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }:pro
         // Add your save logic here
         toast.success('Action created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
+        navigate(`/test-actions/${response.data.id}`);
     }
 
     const handleAddNewContext = async (contextName:string) => {

@@ -5,6 +5,7 @@ import { Add as AddIcon } from '@mui/icons-material';
 import { toast } from "react-toastify";
 import CreateTestCaseModal, { TestCaseFormData } from "./CreateTestCaseModal";
 import { createTestCase } from "@/api/testCase.api";
+import { useNavigate } from "react-router-dom";
 
 interface props{
     searchOnchange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -12,6 +13,7 @@ interface props{
 
 export default function TestCaseHeader({ searchOnchange }:props) {
     const [isModalOpen, setIsModalOpen] = useState(false); // Modal state
+    const navigate = useNavigate();
 
     const searchFieldStyle = {
         minWidth: '150px',
@@ -42,12 +44,13 @@ export default function TestCaseHeader({ searchOnchange }:props) {
         console.log('API response:', response);
         if(response.status !== 201){
             console.error("Error creating action:", response);
-            toast.error('Failed to create action: '+response.data);
+            toast.error('Failed to create action: '+response.data.message);
             return;
         }
         // Add your save logic here
         toast.success('Action created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
+        navigate(`/test-cases/${response.data.id}`);
     }
 
 

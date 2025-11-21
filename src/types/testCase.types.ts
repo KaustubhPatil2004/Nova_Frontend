@@ -14,6 +14,11 @@ export interface TestCaseData {
     lastRunStatus?: string;
 }
 
+export interface CreateTestcaseResponse{
+    id: string;
+    message?: string;
+}
+
 export interface testAction{
     actionId:string,
     parameters:ActionParameters[]|null

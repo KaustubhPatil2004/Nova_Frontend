@@ -1,3 +1,5 @@
+import { ActionParameters } from "./testAction.types";
+
 export interface TestCaseData {
     _id: string;
     testName: string;
@@ -12,9 +14,14 @@ export interface TestCaseData {
     lastRunStatus?: string;
 }
 
+export interface CreateTestcaseResponse{
+    id: string;
+    message?: string;
+}
+
 export interface testAction{
     actionId:string,
-    parameter:any[]|null
+    parameters:ActionParameters[]|null
 }
 
 export interface CreateTestCaseRequestBody{
@@ -26,4 +33,21 @@ export interface CreateTestCaseRequestBody{
 export interface executeTestCaseResponse{
     success: boolean;
     message: string;
+}
+
+export interface StepParameter {
+  name: string;
+  value: string;
+}
+
+export interface StepItemType {
+  id: string;
+  position: number;
+  action: string;
+  parameters: ActionParameters[];
+}
+
+export interface UpdatedTestCaseData {
+    testName: string;
+    actions: testAction[];
 }

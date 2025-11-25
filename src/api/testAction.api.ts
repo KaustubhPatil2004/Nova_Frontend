@@ -1,4 +1,4 @@
-import { CreateActionRequest, CreateActionResponse, getActionResponse, GetAllActionsResponse, TestCommands } from "@/types/testAction.types";
+import { CreateActionRequest, CreateActionResponse, getActionResponse, getActionSummaryResponse, GetAllActionsResponse, TestCommands } from "@/types/testAction.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function createAction(createActionData:CreateActionRequest): Promise<ApiResponse<CreateActionResponse>>{
@@ -39,6 +39,23 @@ export async function updateAction(actionData:any): Promise<ApiResponse<CreateAc
         url:`${import.meta.env.VITE_BASE_URL}/test-actions/update/${actionData.id}`,
         method:'POST',
         body:actionData
+    });
+    return response;
+}
+
+export async function getActionDetailsFromActionIds(actionIds:string[]): Promise<ApiResponse<getActionSummaryResponse>>{
+    const response = await ApiClient.request<getActionSummaryResponse>({
+        url:`${import.meta.env.VITE_BASE_URL}/test-actions/summary`,
+        method:'POST',
+        body:{actionIds}
+    });
+    return response;
+}
+
+export async function getAllActionDetails(): Promise<ApiResponse<getActionSummaryResponse>>{
+    const response = await ApiClient.request<getActionSummaryResponse>({
+        url:`${import.meta.env.VITE_BASE_URL}/test-actions/summary/all`,
+        method:'POST',
     });
     return response;
 }

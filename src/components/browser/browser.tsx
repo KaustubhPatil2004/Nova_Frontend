@@ -55,7 +55,7 @@ export function Browser({
     const wsRef = useRef<WebSocket | null>(null);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
     const defaultCanvasWidth = 1280;
-    const defaultCanvasHeight = 800;
+    const defaultCanvasHeight = 720;
 
     // State management
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
@@ -119,6 +119,12 @@ export function Browser({
         }
     }, [canvasWidth, canvasHeight]);
 
+    useEffect(() => {
+        if (canvasRef.current && ctxRef.current) {
+            resizeCanvas(canvasWidth, canvasHeight);
+        }
+    }, []);
+
     // Auto-connect if specified
     useEffect(() => {
         if (autoConnect && currentUrl && currentContext) {
@@ -156,7 +162,7 @@ export function Browser({
 
             // Disconnect existing connection
             disconnectWebSocket();
-
+            resizeCanvas(canvasWidth, canvasHeight);
             // Create WebSocket connection like ISE controller
             const params = new URLSearchParams({
                 url: currentUrl,
@@ -173,8 +179,17 @@ export function Browser({
                 setIsLoading(false);
                 console.log('WebSocket connected');
                 // Set canvas size immediately
-                console.log('XYZ Canvas resize:', presetSizes[0]);
-                resizeCanvas(presetSizes[0].width,presetSizes[0].height);
+                setTimeout(() => {
+                    resizeCanvas(canvasWidth, canvasHeight);
+                    console.log('Canvas resized on connection: ', canvasWidth, canvasHeight);
+
+                    // also tell backend again to avoid missing initial resize event
+                    sendMessage({
+                        type: 'canvasResize',
+                        width: canvasWidth,
+                        height: canvasHeight
+                    });
+                }, 100);
             };
 
             wsConnection.onclose = () => {
@@ -194,7 +209,7 @@ export function Browser({
 
             wsConnection.onmessage = handleWebSocketMessage;
             // console.log('XYZ WebSocket connecting...',presetSizes[0]); 
-            // handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height });
+            handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height });
 
         } catch (err) {
             setError(err instanceof Error ? err.message : 'Connection failed');
@@ -213,7 +228,7 @@ export function Browser({
     }, [updateConnectionStatus]);
 
     // Handle WebSocket messages
-    const  handleWebSocketMessage = useCallback((event: MessageEvent) => {
+    const handleWebSocketMessage = useCallback((event: MessageEvent) => {
 
         if (typeof event.data === 'string') {
             try {
@@ -669,7 +684,7 @@ export function Browser({
                         </Tooltip>
                         <Tooltip title="Disconnect">
                             <IconButton size="small" onClick={disconnectWebSocket} disabled={connectionStatus !== 'connected'}>
-                                <PowerSettingsNewIcon fontSize="small" color={`${connectionStatus === 'connected' ? 'error' : 'disabled'}`}/>
+                                <PowerSettingsNewIcon fontSize="small" color={`${connectionStatus === 'connected' ? 'error' : 'disabled'}`} />
                             </IconButton>
                         </Tooltip>
                     </Box>

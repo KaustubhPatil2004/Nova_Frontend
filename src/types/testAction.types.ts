@@ -35,7 +35,7 @@ export interface ActionsData {
     "steps"?: actionSteps[],
     "totalSteps"?: number,
     "isActive": boolean,
-    "parameters": any[],
+    "parameters": Parameter[]|[],
     "createdAt": string,
     "modifiedAt": string
 }
@@ -47,7 +47,8 @@ export interface Parameter {
     "name": string,
     "type": string,
     "required": boolean,
-    "description": string
+    "description": string,
+    "value"?: string
 }
 export interface TestCommands {
     "action": string,
@@ -77,5 +78,26 @@ export interface Locators{
 export interface getLocatorsResponse{
     success:boolean,
     data:Locators,
+    message:string
+}
+
+export interface ActionParameters{
+    name:string,
+    value?:string,
+    type: string,
+    required: boolean,
+    description: string;
+}
+
+
+export interface ActionSummary{
+    _id:string,
+    actionName:string,
+    parameters:ActionParameters[] | [],
+}
+
+export interface getActionSummaryResponse{
+    success:boolean,
+    data:ActionSummary[],
     message:string
 }

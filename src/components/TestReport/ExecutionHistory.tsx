@@ -1,12 +1,11 @@
-import { Box, Divider, IconButton, Paper, TextField, Typography } from "@mui/material";
+import { Box, Divider, Paper, Typography } from "@mui/material";
 import HistoryCard from "./HistoryCard";
 import { TestExecutionHistory } from "@/types/testReport.types";
 import { useState } from "react";
 import { useEffect } from "react";
-import { ClearIcon, DatePicker } from '@mui/x-date-pickers';
+import { DatePicker } from '@mui/x-date-pickers';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { PickerValue } from "@mui/x-date-pickers/internals";
 
 
 interface ExecutionHistoryProps {
@@ -16,12 +15,10 @@ interface ExecutionHistoryProps {
 export default function ExecutionHistory({ testExecutionHistory }: ExecutionHistoryProps) {
   const [selectedHistoryId, setSelectedHistoryId] = useState<string>(testExecutionHistory.length > 0 ? testExecutionHistory[0].id : "");
   const [filteredHistory, setFilteredHistory] = useState<TestExecutionHistory[]>(testExecutionHistory);
-  const [selectedDate, setSelectedDate] = useState<PickerValue | null>(null);
 
   const handleDateChange = (date: any) => {
     if(date === null){
       setFilteredHistory(testExecutionHistory);
-      setSelectedDate(null);
       return;
     }
     if (!date || !date.$d) return;
@@ -38,7 +35,6 @@ export default function ExecutionHistory({ testExecutionHistory }: ExecutionHist
         itemDate.getFullYear() === selectedYear
       );
     });
-    setSelectedDate(date);
     setFilteredHistory(filtered);
   };
   const handleCardClick = (id: string) => {
@@ -79,28 +75,6 @@ export default function ExecutionHistory({ testExecutionHistory }: ExecutionHist
           label="Select date"
           format="DD/MM/YYYY"
           onChange={(e) => { handleDateChange(e) }}
-          enableAccessibleFieldDOMStructure={false}
-          value={selectedDate}
-          slots={{
-              textField: (params) => (
-              <TextField
-                {...params}
-                InputProps={{
-                  ...params.InputProps,
-                  endAdornment: (
-                    <>
-                      {selectedDate && (
-                        <IconButton onClick={() => handleDateChange(null)} size="small">
-                          <ClearIcon />
-                        </IconButton>
-                      )}
-                      {params.InputProps.endAdornment}
-                    </>
-                  ),
-                }}
-              />
-            ),
-          }}
           slotProps={{
             textField: {
               sx: {

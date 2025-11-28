@@ -51,3 +51,10 @@ export interface UpdatedTestCaseData {
     testName: string;
     actions: testAction[];
 }
+
+export interface ExecutedTestCases{
+    testId: string;
+    testCaseName: string;
+    lastExecutionStatus: string;
+    lastExecutionDate: string;
+}

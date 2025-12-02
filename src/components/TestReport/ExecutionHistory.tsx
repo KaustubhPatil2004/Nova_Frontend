@@ -10,9 +10,10 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 
 interface ExecutionHistoryProps {
   testExecutionHistory: TestExecutionHistory[];
+  setSelectedHistory: (id: string) => void;
 }
 
-export default function ExecutionHistory({ testExecutionHistory }: ExecutionHistoryProps) {
+export default function ExecutionHistory({ testExecutionHistory, setSelectedHistory }: ExecutionHistoryProps) {
   const [selectedHistoryId, setSelectedHistoryId] = useState<string>(testExecutionHistory.length > 0 ? testExecutionHistory[0].id : "");
   const [filteredHistory, setFilteredHistory] = useState<TestExecutionHistory[]>(testExecutionHistory);
 
@@ -39,6 +40,7 @@ export default function ExecutionHistory({ testExecutionHistory }: ExecutionHist
   };
   const handleCardClick = (id: string) => {
     setSelectedHistoryId(id);
+    setSelectedHistory(id);
   };
   useEffect(() => {
     if (testExecutionHistory.length > 0) {

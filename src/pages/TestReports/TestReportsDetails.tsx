@@ -1,5 +1,9 @@
+import { getTestCaseById } from "@/api/testCase.api";
 import { getExecutionHistoryByTestCaseId } from "@/api/testReport.api";
+import DetailedReportPanel from "@/components/TestReport/DetailedReportPanel";
 import ExecutionHistory from "@/components/TestReport/ExecutionHistory";
+import { TestCaseData } from "@/types/testCase.types";
+import { TestExecutionHistory } from "@/types/testReport.types";
 import { Box } from "@mui/material";
 import { useEffect, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -8,7 +12,10 @@ import { toast } from "react-toastify";
 
 export default function TestReportsDetails() {
     const { testCaseId } = useParams<{ testCaseId: string }>();
-    const [testExecutionHistory, setTestExecutionHistory] = useState<any[]>([]);
+    const [testExecutionHistory, setTestExecutionHistory] = useState<TestExecutionHistory[]>([]);
+    const [selectedHistoryId, setSelectedHistoryId] = useState<string>("");
+    const [testCaseData, setTestCaseData] = useState<TestCaseData>({} as TestCaseData);
+
 
     useEffect(() => {
         // Fetch test execution history based on testCaseId
@@ -17,17 +24,30 @@ export default function TestReportsDetails() {
                 const response = await getExecutionHistoryByTestCaseId(testCaseId);
                 if (response.status === 200 || response.status === 304) {
                     setTestExecutionHistory(response.data);
+                    if (response.data.length > 0) {
+                        setSelectedHistoryId(response.data[0].id);
+                    }
                 } else {
                     toast.error("Failed to fetch test execution history. Please try again later.");
                     return;
                 }
             }
-            else{    
+            else {
                 toast.error("Invalid Test Case ID.");
                 return;
             }
         };
+        const fetchTestCaseDetails = async () => {
+            const response = await getTestCaseById(testCaseId as string);
+            if (response.status === 200 || response.status === 304) {
+                setTestCaseData(response.data);
+            } else {
+                toast.error("Failed to fetch test case details. Please try again later.");
+            }
+            console.log("Test Case Data: ", response.data);
+        };
         fetchTestExecutionHistory();
+        fetchTestCaseDetails();
     }, [testCaseId]);
 
     return (
@@ -38,7 +58,7 @@ export default function TestReportsDetails() {
                     minSize={30}
                     maxSize={50}
                 >
-                    <ExecutionHistory testExecutionHistory={testExecutionHistory}/>
+                    <ExecutionHistory testExecutionHistory={testExecutionHistory} setSelectedHistory={setSelectedHistoryId} />
                 </Panel>
                 <PanelResizeHandle style={{
                     width: "4px",
@@ -49,7 +69,11 @@ export default function TestReportsDetails() {
                 <Panel
                     defaultSize={68}
                     minSize={30}
-                > B
+                >
+                    <DetailedReportPanel
+                        headerDetails={testExecutionHistory.find(history => history.id === selectedHistoryId)}
+                        testCaseData={testCaseData}
+                    />
                 </Panel>
             </PanelGroup>
 

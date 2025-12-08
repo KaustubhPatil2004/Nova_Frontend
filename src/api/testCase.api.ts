@@ -1,3 +1,4 @@
+import { ActionsData } from "@/types/testAction.types";
 import { CreateTestCaseRequestBody, CreateTestcaseResponse, ExecutedTestCases, executeTestCaseResponse, TestCaseData, UpdatedTestCaseData } from "@/types/testCase.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
@@ -48,6 +49,14 @@ export async function getExecutedTestCases():Promise<ApiResponse<ExecutedTestCas
     const response = await ApiClient.request<ExecutedTestCases[]>({
         method: 'GET',
         url: `${import.meta.env.VITE_BASE_URL}/test-cases/executed`,
+    });
+    return response;
+}
+
+export async function getTestCaseActionSteps(testCaseId: string):Promise<ApiResponse<ActionsData[]>> {
+    const response = await ApiClient.request<ActionsData[]>({
+        method: 'GET',
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/${testCaseId}/actions/steps`,
     });
     return response;
 }

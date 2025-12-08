@@ -58,6 +58,7 @@ export default function ExecutionHistory({ testExecutionHistory, setSelectedHist
       borderRight: "1px solid #E3E7EE",
       position: "static",
       height: "99vh",
+      pb:2.5,
       boxShadow: "0 2px 6px rgba(0,0,0,0.05)",
     }}
     >

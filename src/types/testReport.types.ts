@@ -13,5 +13,5 @@ export interface ErrorDetails{
     failedAction:string;
     failedStepNo: number;
     errorMessage:string;
-    screenShotBase64?:string;
+    screenshotBase64?:string;
 }

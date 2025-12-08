@@ -1,4 +1,4 @@
-import { ActionParameters } from "./testAction.types";
+import { ActionParameters, actionSteps } from "./testAction.types";
 
 export interface TestCaseData {
     _id: string;
@@ -50,4 +50,26 @@ export interface StepItemType {
 export interface UpdatedTestCaseData {
     testName: string;
     actions: testAction[];
+}
+
+export interface ExecutedTestCases{
+    testId: string;
+    testCaseName: string;
+    lastExecutionStatus: string;
+    lastExecutionDate: string;
+}
+
+export interface GetAllTestCasesResponse {
+    id: string;
+    context: string;
+    actionName: string;
+    description: string;
+    steps: actionSteps[];
+    totalSteps: number;
+    isActive: boolean;
+    createdAt: Date;
+    createdBy: string;
+    modifiedBy: string;
+    modifiedAt: Date;
+    parameters: ActionParameters[];
 }

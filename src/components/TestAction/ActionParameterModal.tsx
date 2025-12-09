@@ -24,7 +24,7 @@ interface CustomParameter {
     type: string;
     value: string;
     description: string;
-    required: boolean;
+    paramType: "input" | "output" | "inputoutput" | "local";
     isNew?: boolean;       // if created newly
     editing?: boolean;     // for edit mode
 }
@@ -60,7 +60,7 @@ export default function ActionParameterModal({
 
     // Load existing parameters into local state
     useEffect(() => {
-        setRows(existingParameters.map(p => ({ id: crypto.randomUUID(), name: p.name, type: p.type, value: p.value||"", description: p.description, required: p.required, isNew: false, editing: false })));
+        setRows(existingParameters.map(p => ({ id: crypto.randomUUID(), name: p.name, type: p.type, value: p.value||"", description: p.description, paramType: p.paramType, isNew: false, editing: false })));
     }, [existingParameters]);
 
     // Add New Parameter
@@ -71,7 +71,7 @@ export default function ActionParameterModal({
             type: "",
             value: "",
             description: "",
-            required: false,
+            paramType: "input",
             isNew: true,
             editing: true
         };
@@ -109,7 +109,7 @@ export default function ActionParameterModal({
             type: r.type,
             value: r.value,
             description: r.description,
-            required: r.required
+            paramType: r.paramType
         }));
         onParameterSave(formattedParams);
         onClose();
@@ -158,7 +158,7 @@ export default function ActionParameterModal({
                                 <TableCell sx={{ fontWeight: "bold" }}>Type</TableCell>
                                 <TableCell sx={{ fontWeight: "bold" }}>Default Value</TableCell>
                                 <TableCell sx={{ fontWeight: "bold" }}>Description</TableCell>
-                                <TableCell sx={{ fontWeight: "bold" }}>Required</TableCell>
+                                <TableCell sx={{ fontWeight: "bold" }}>Param Type</TableCell>
                                 <TableCell align="center" sx={{ fontWeight: "bold" }}>Actions</TableCell>
                             </TableRow>
                         </TableHead>
@@ -224,13 +224,15 @@ export default function ActionParameterModal({
                                             <TableCell>
                                                 <select
                                                     style={inputStyle}
-                                                    value={param.required ? "Yes" : "No"}
+                                                    value={param.paramType}
                                                     onChange={(e) =>
-                                                        handleFieldChange(param.id, "required", e.target.value === "Yes")
+                                                        handleFieldChange(param.id, "paramType", e.target.value)
                                                     }
                                                 >
-                                                    <option value="Yes">Yes</option>
-                                                    <option value="No">No</option>
+                                                    <option value="input">Input</option>
+                                                    <option value="output">Output</option>
+                                                    <option value="inputoutput">Input/Output</option>
+                                                    <option value="local">Local</option>
                                                 </select>
                                             </TableCell>
 

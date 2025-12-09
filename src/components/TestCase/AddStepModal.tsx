@@ -16,13 +16,13 @@ import { contextOption } from "@/types/context.types";
 interface Props {
   open: boolean;
   onClose: () => void;
-  onAdd: (data: { action: {_id:string, name:string}; parameters: ActionParameters[] }) => void;
+  onAdd: (data: { action: { _id: string, name: string }; parameters: ActionParameters[] }) => void;
   allActions: ActionSummary[];
 }
 
 const AddStepModal: React.FC<Props> = ({ open, onClose, onAdd, allActions }) => {
-  const [action, setAction] = useState<{_id:string, name:string}>({ _id: "", name: "" });
-  const [parameters, setParameters] = useState<ActionParameters[]>([ ]);
+  const [action, setAction] = useState<{ _id: string, name: string }>({ _id: "", name: "" });
+  const [parameters, setParameters] = useState<ActionParameters[]>([]);
 
 
   const handleSubmit = () => {
@@ -67,22 +67,25 @@ const AddStepModal: React.FC<Props> = ({ open, onClose, onAdd, allActions }) => 
 
           <Typography variant="subtitle2">Parameters:</Typography>
 
-          {parameters.map((p, idx) => (
-            <Stack direction="row" spacing={1} key={idx}>
-              <TextField
-                label="Name"
-                value={p.name}
-                disabled
-                fullWidth
-              />
-              <TextField
-                label="Value"
-                value={p.value}
-                onChange={(e) => updateParam(idx, "value", e.target.value)}
-                fullWidth
-              />
-            </Stack>
-          ))}
+          {parameters.map((p, idx) => {
+            if (p.paramType === "input" || p.paramType === "inputoutput")
+              return (
+                <Stack direction="row" spacing={1} key={idx}>
+                  <TextField
+                    label="Name"
+                    value={p.name}
+                    disabled
+                    fullWidth
+                  />
+                  <TextField
+                    label="Value"
+                    value={p.value}
+                    onChange={(e) => updateParam(idx, "value", e.target.value)}
+                    fullWidth
+                  />
+                </Stack>
+              )
+          })}
         </Stack>
       </DialogContent>
 

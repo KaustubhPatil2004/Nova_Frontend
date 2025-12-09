@@ -46,7 +46,7 @@ export interface GetAllActionsResponse {
 export interface Parameter {
     "name": string,
     "type": string,
-    "required": boolean,
+    "paramType": "input" | "output" | "inputoutput" | "local",
     "description": string,
     "value"?: string
 }
@@ -87,6 +87,7 @@ export interface ActionParameters{
     type: string,
     required: boolean,
     description: string;
+    paramType: "input" | "output" | "inputoutput" | "local";
 }
 
 

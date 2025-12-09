@@ -16,8 +16,8 @@ import { contextOption } from "@/types/context.types";
 interface Props {
   open: boolean;
   onClose: () => void;
-  selectedStep: {action: { _id: string; name: string };parameters: ActionParameters[];};
-  onUpdate: (updated: {action: { _id: string; name: string };parameters: ActionParameters[];}) => void;
+  selectedStep: { action: { _id: string; name: string }; parameters: ActionParameters[]; };
+  onUpdate: (updated: { action: { _id: string; name: string }; parameters: ActionParameters[]; }) => void;
   allActions: ActionSummary[];
 }
 
@@ -78,22 +78,25 @@ const EditStepModal: React.FC<Props> = ({
               id: a._id,
             }))}
             onSelect={onActionSelect}
-            selectedValue={{label:action.name, id:action._id}}
+            selectedValue={{ label: action.name, id: action._id }}
           />
 
           <Typography variant="subtitle2">Parameters:</Typography>
 
-          {parameters.map((p, idx) => (
-            <Stack key={idx} direction="row" spacing={1}>
-              <TextField label="Name" value={p.name} disabled fullWidth />
-              <TextField
-                label="Value"
-                value={p.value}
-                onChange={(e) => updateParam(idx, "value", e.target.value)}
-                fullWidth
-              />
-            </Stack>
-          ))}
+          {parameters.map((p, idx) => {
+            if(p.paramType === "input" || p.paramType === "inputoutput")
+            return (
+              <Stack key={idx} direction="row" spacing={1}>
+                <TextField label="Name" value={p.name} disabled fullWidth />
+                <TextField
+                  label="Value"
+                  value={p.value}
+                  onChange={(e) => updateParam(idx, "value", e.target.value)}
+                  fullWidth
+                />
+              </Stack>
+            )
+          })}
         </Stack>
       </DialogContent>
 

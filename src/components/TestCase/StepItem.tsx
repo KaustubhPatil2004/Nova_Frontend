@@ -85,7 +85,7 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandl
                                 fontSize: "18px",
                                 color: '#2a2a2aff',
                                 "&:hover": {
-                                    textDecoration: 'underline', 
+                                    textDecoration: 'underline',
                                 }
                             }}
                             onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
@@ -125,58 +125,61 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandl
                                 marginLeft: 8
                             }}
                         >
-                            {step.parameters.map((p, idx) => (
-                                <Box
-                                    key={idx}
-                                    sx={{
-                                        fontFamily: 'Segoe UI',
-                                        fontSize: "14px",
-                                        backgroundColor: "#f5f5f5ff",
-                                        pt: "1px",
-                                        pl: "4px",
-                                        pr: "4px",
-                                        pb: "1px",
-                                        mt: 1,
-                                        borderRadius: "4px",
-                                        "&:hover": {
-                                            backgroundColor: "rgba(206, 206, 206, 1)",
-                                        }
-                                    }}
-                                    onPointerDown={(e) => e.stopPropagation()} 
-                                    onClick={(e) =>{
-                                        e.stopPropagation();
-                                        onUpdateStepHandler(step);
-                                    }}
-                                    display={"flex"}
-                                    flexDirection={"row"}
-                                    gap={1}
-                                >
-                                    <Typography
-                                        component="span"
+                            {step.parameters.map((p, idx) => {
+                                if(p.paramType === "input" || p.paramType === "inputoutput")
+                                return (
+                                    <Box
+                                        key={idx}
                                         sx={{
-                                            fontStyle: 'simple',
-                                            marginRight: 1,
-                                            color: '#0f0bddff',
-                                            fontSize: "14px",
                                             fontFamily: 'Segoe UI',
+                                            fontSize: "14px",
+                                            backgroundColor: "#f5f5f5ff",
+                                            pt: "1px",
+                                            pl: "4px",
+                                            pr: "4px",
+                                            pb: "1px",
+                                            mt: 1,
+                                            borderRadius: "4px",
+                                            "&:hover": {
+                                                backgroundColor: "rgba(206, 206, 206, 1)",
+                                            }
+                                        }}
+                                        onPointerDown={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            onUpdateStepHandler(step);
+                                        }}
+                                        display={"flex"}
+                                        flexDirection={"row"}
+                                        gap={1}
+                                    >
+                                        <Typography
+                                            component="span"
+                                            sx={{
+                                                fontStyle: 'simple',
+                                                marginRight: 1,
+                                                color: '#0f0bddff',
+                                                fontSize: "14px",
+                                                fontFamily: 'Segoe UI',
 
-                                        }}
-                                    >
-                                        {p.name}
-                                    </Typography>
-                                    <Typography
-                                        component="span"
-                                        sx={{
-                                            fontStyle: 'italic',
-                                            fontSize: "14px",
-                                            fontFamily: 'Segoe UI',
-                                            color: '#434343ff',
-                                        }}
-                                    >
-                                        {p.value?.toString()}
-                                    </Typography>
-                                </Box>
-                            ))}
+                                            }}
+                                        >
+                                            {p.name}
+                                        </Typography>
+                                        <Typography
+                                            component="span"
+                                            sx={{
+                                                fontStyle: 'italic',
+                                                fontSize: "14px",
+                                                fontFamily: 'Segoe UI',
+                                                color: '#434343ff',
+                                            }}
+                                        >
+                                            {p.value?.toString()}
+                                        </Typography>
+                                    </Box>
+                                )
+                            })}
                         </div>
                     )}
                 </Box>

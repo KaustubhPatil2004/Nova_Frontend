@@ -547,8 +547,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                         const isLocator = param.name === "locator";
                                         const value = step.parameters.find(p => p.name === param.name)?.value || "";
                                         const isCustom = step.parameters.find(p => p.name === param.name)?.type === "CUSTOM";
-                                        console.log('Rendering param input',param);
-                                        console.log('Custom Parameter', isCustom);
                                         return (
                                             <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
                                                 <AutoWidthInput
@@ -577,7 +575,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                                         background: isLocator ? "rgba(33, 149, 243, 0)" : "rgba(76, 175, 79, 0)",
                                                         border: isLocator ? "0px solid rgba(33,150,243,0.3)" : "0px solid rgba(76,175,80,0.3)",
                                                         borderRadius: "4px",
-                                                        color: isLocator ? "#90caf9" : isCustom ?  "#a5d6a7" : "#d6a5a5ff",
+                                                        color: isLocator ? "#90caf9" : isCustom ? "#a5d6a7" : "#d6a5a5ff",
                                                         fontSize: "13px",
                                                         fontFamily: "monospace",
                                                         marginRight: "4px",
@@ -669,21 +667,23 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter or enter a custom value:</Typography>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
                         {/* Radio buttons for existing parameters */}
-                        {actionParametersState.map((ap) => (
-                            <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <input
-                                    type="radio"
-                                    id={`param-radio-${ap.name}`}
-                                    name="paramChoice"
-                                    checked={selectedActionParameterName === ap.name}
-                                    onChange={() => setSelectedActionParameterName(ap.name)}
-                                    style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
-                                />
-                                <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
-                                    {ap.name}
-                                </label>
-                            </Box>
-                        ))}
+                        {actionParametersState.map((ap) => {
+                            if((currentParamName==="variableName" && ap.paramType!=="input") || (currentParamName!=="variableName"))return (
+                                <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <input
+                                        type="radio"
+                                        id={`param-radio-${ap.name}`}
+                                        name="paramChoice"
+                                        checked={selectedActionParameterName === ap.name}
+                                        onChange={() => setSelectedActionParameterName(ap.name)}
+                                        style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
+                                    />
+                                    <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                        {ap.name} | <b>{ap.paramType}</b>
+                                    </label>
+                                </Box>
+                            )
+                        })}
                     </Box>
                 </Box>
                 <DialogActions sx={{ px: 3, pb: 2 }}>

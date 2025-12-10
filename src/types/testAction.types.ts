@@ -102,3 +102,80 @@ export interface getActionSummaryResponse{
     data:ActionSummary[],
     message:string
 }
+
+
+export type StepType = "ACTION" | "STATEMENT";
+
+export type StatementType = 
+    | "IF" 
+    | "ELSE_IF" 
+    | "ELSE" 
+    | "FOR_LOOP" 
+    | "WHILE_LOOP" 
+    | "FOR_EACH";
+    // | "TRY_CATCH"
+    // | "SWITCH";
+
+export interface StatementCondition {
+    type: "SIMPLE" | "COMPOUND";
+    operator?: "AND" | "OR";
+    conditions: ConditionItem[];
+}
+
+export interface ConditionItem {
+    conditionType: "EXPRESSION" | "ACTION";
+    // For EXPRESSION type
+    leftOperand?: string;
+    leftOperandType?: "PARAMETER" | "CONSTANT";
+    comparison?: "==" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "exists" | "not_exists";
+    rightOperand?: string;
+    rightOperandType?: "PARAMETER" | "CONSTANT";
+    // For ACTION type
+    action?: string;
+    actionId?: string;
+    parameters?: { name: string; value: string }[];
+    negate?: boolean; // For "is not visible", etc.
+}
+
+export interface LoopConfig {
+    loopType: "FOR" | "WHILE" | "FOR_EACH";
+    iterator?: string;
+    start?: number;
+    end?: number;
+    step?: number;
+    condition?: StatementCondition;
+    collection?: string;
+    itemVariable?: string;
+}
+export interface StatementBlock {
+    statementType: StatementType;
+    condition?: StatementCondition;
+    loopConfig?: LoopConfig;
+    caseValue?: string;
+    body: EditorStep[];
+    elseIfBlocks?: StatementBlock[];
+    elseBlock?: StatementBlock;
+    catchBlock?: StatementBlock;
+    expanded?: boolean;
+}
+
+export interface StepParameter {
+    name: string;
+    type: "CUSTOM" | "PARAMETER" | "DEFAULT";
+    value: string;
+}
+export interface EditorStep {
+    id: string;
+    number: number;
+    stepType: StepType;
+    depth: number;
+    
+    // For ACTION type
+    text?: string;
+    completed?: boolean;
+    action?: TestCommands | null;
+    parameters?: StepParameter[];
+    
+    // For STATEMENT type
+    statement?: StatementBlock;
+}

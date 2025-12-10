@@ -1,12 +1,16 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback } from "react";
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { actionSteps, Locators, Parameter, TestCommands } from "@/types/testAction.types";
+import { ExpandMore, ExpandLess } from "@mui/icons-material";
+import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StepType, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
 import { ReplayRounded, Settings } from "@mui/icons-material";
 import ActionParameterModal from "./ActionParameterModal";
+import { STATEMENT_CONFIGS } from "@/config/statementConfig";
+import ConditionBuilderModal from "./ConditionBuilderModal";
+import LoopConfigModal from "./LoopConfigModal";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -19,24 +23,8 @@ interface EditorProps {
     actionParameters?: Parameter[] | [];
 }
 
-interface StepParameter {
-    name: string;
-    type: "CUSTOM" | "PARAMETER" | "DEFAULT";
-    value: string;
-}
-
-interface StepData {
-    id: string;
-    number: number;
-    text: string;
-    completed: boolean;
-    action: TestCommands | null;
-    parameters: StepParameter[];
-}
-
-
 export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters }: EditorProps) {
-    const [steps, setSteps] = useState<StepData[]>([]);
+    const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
     const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
@@ -50,7 +38,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
     const [selectedActionParameterName, setSelectedActionParameterName] = useState<string>("");
     const [currentParamName, setCurrentParamName] = useState<string | null>(null);
+    
+    // New state for statements
+    const [statementModalOpen, setStatementModalOpen] = useState(false);
+    const [conditionBuilderOpen, setConditionBuilderOpen] = useState(false);
+    const [activeStatementConfig, setActiveStatementConfig] = useState<{
+        stepIdx: number;
+        statementType: StatementType;
+    } | null>(null);
 
+    const containerRef = useRef<HTMLDivElement>(null);
+    const hasInitialized = useRef(false);
 
     const getTextWidth = (text: string, font: string = "13px monospace") => {
         const span = document.createElement("span");
@@ -59,12 +57,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         span.style.font = font;
         span.textContent = text || " ";
         document.body.appendChild(span);
-        const width = span.offsetWidth + 16; // add padding
+        const width = span.offsetWidth + 16;
         document.body.removeChild(span);
         return width;
     }
 
-
+    // Position suggestion box
     useLayoutEffect(() => {
         if (showSuggestions && activeInput) {
             const currentStep = steps[activeInput.stepIdx];
@@ -75,53 +73,27 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             if (inputElem) {
                 const rect = inputElem.getBoundingClientRect();
                 const spaceBelow = window.innerHeight - rect.bottom;
-                const spaceAbove = rect.top;
-                const boxHeight = 200; // maxHeight of suggestion box
-                if (spaceBelow < boxHeight && spaceAbove > boxHeight) {
-                    setSuggestionBoxPosition("top");
-                    // setSuggestionBoxOffset(rect.height + 8); // 8px gap
-                } else {
-                    setSuggestionBoxPosition("bottom");
-                    // setSuggestionBoxOffset(rect.height + 8); // 8px gap
-                }
+                const boxHeight = 200;
+                setSuggestionBoxPosition(spaceBelow < boxHeight ? "top" : "bottom");
             }
         }
     }, [showSuggestions, activeInput, suggestions.length, steps]);
 
-
-    useLayoutEffect(() => {
-        if (showSuggestions && activeInput) {
-            const currentStep = steps[activeInput.stepIdx];
-            const inputId = activeInput.paramName
-                ? `param-input-${activeInput.stepIdx}-${currentStep?.action?.parameters?.findIndex(p => p.name === activeInput.paramName)}`
-                : `step-input-${activeInput.stepIdx}`;
-            const inputElem = document.getElementById(inputId);
-            if (inputElem) {
-                const rect = inputElem.getBoundingClientRect();
-                const spaceBelow = window.innerHeight - rect.bottom;
-                const boxHeight = 200; // maxHeight of suggestion box
-                setSuggestionBoxPosition(spaceBelow < boxHeight ? "top" : "bottom");
-            }
-        }
-    }, [showSuggestions, activeInput, suggestions.length]);
-
-
-
-    const containerRef = useRef<HTMLDivElement>(null);
-    const hasInitialized = useRef(false);
-
-
     // Load existing steps or start with one empty step
     useEffect(() => {
         if (hasInitialized.current) return;
-        // if (!existingSteps || existingSteps.length === 0) return;
         if (!testCommands || testCommands.length === 0) return;
         hasInitialized.current = true;
+        
         console.log('existingSteps', existingSteps);
+        
         if (existingSteps && existingSteps.length > 0) {
+            // TODO: Parse existing steps to support both old format and new format with statements
             setSteps(existingSteps.map((s, idx) => ({
                 id: `${Date.now()}-${idx}`,
                 number: idx + 1,
+                stepType: "ACTION" as StepType,
+                depth: 0,
                 text: s.action,
                 completed: true,
                 action: testCommands.find(cmd => cmd.action === s.action) || null,
@@ -135,6 +107,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             setSteps([{
                 id: `${Date.now()}-0`,
                 number: 1,
+                stepType: "ACTION",
+                depth: 0,
                 text: "",
                 completed: false,
                 action: null,
@@ -144,81 +118,243 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         setActionNameValue(actionName);
     }, [existingSteps, testCommands]);
 
-    useEffect(() => {
-        console.log("Existing steps with param", steps);
-    }, [steps])
-    // Suggestion logic
-    const getActionSuggestions = (query: string) =>
-        testCommands.filter(cmd =>
-            cmd.action.toLowerCase().includes(query.toLowerCase()) ||
-            (cmd.description && cmd.description.toLowerCase().includes(query.toLowerCase()))
-        );
+    // Enhanced suggestion logic - includes both actions and statements
+    const getSuggestions = (query: string, depth: number) => {
+        const actionSuggestions = testCommands
+            .filter(cmd =>
+                cmd.action.toLowerCase().includes(query.toLowerCase()) ||
+                (cmd.description && cmd.description.toLowerCase().includes(query.toLowerCase()))
+            )
+            .map(cmd => ({ ...cmd, isStatement: false }));
+        
+        const statementSuggestions = Object.values(STATEMENT_CONFIGS)
+            .filter(stmt =>
+                stmt.displayName.toLowerCase().includes(query.toLowerCase()) ||
+                stmt.description.toLowerCase().includes(query.toLowerCase())
+            )
+            .map(stmt => ({ ...stmt, isStatement: true }));
+        
+        return [...statementSuggestions, ...actionSuggestions];
+    };
 
     const getLocatorSuggestions = (query: string) =>
         locators?.locators?.filter(l =>
             l.locatorName.toLowerCase().includes(query.toLowerCase())
         ) || [];
 
-    // Step input handlers
-    const handleStepInput = (idx: number, value: string) => {
+    // Step input handlers - optimized with useCallback
+    const handleStepInput = useCallback((idx: number, value: string, depth: number = 0) => {
         setSteps(prev => {
             const updated = [...prev];
-            updated[idx].text = value;
-            updated[idx].action = null;
-            updated[idx].completed = false;
-            updated[idx].parameters = [];
+            updated[idx] = {
+                ...updated[idx],
+                text: value,
+                action: null,
+                completed: false,
+                parameters: []
+            };
             return updated;
         });
         setActiveInput({ stepIdx: idx });
-        setSuggestions(getActionSuggestions(value));
+        setSuggestions(getSuggestions(value, depth));
         setShowSuggestions(!!value.trim());
         setHighlightIndex(-1);
-    };
+    }, [testCommands]);
 
     const handleActionSelect = (idx: number, action: TestCommands) => {
         setSteps(prev => {
             const updated = [...prev];
             updated[idx].text = action.action;
             updated[idx].action = action;
+            updated[idx].stepType = "ACTION";
             updated[idx].completed = false;
             updated[idx].parameters = [];
             return updated;
         });
         setShowSuggestions(false);
         setHighlightIndex(-1);
+        
         // Focus first parameter if any
         if (action.parameters && action.parameters.length > 0) {
             setTimeout(() => {
                 const paramInput = document.getElementById(`param-input-${idx}-0`) as HTMLInputElement;
                 paramInput?.focus();
-                setActiveInput({ stepIdx: idx, paramName: action.parameters ? Object.keys(action.parameters[0])[0] : undefined });
+                setActiveInput({ stepIdx: idx, paramName: action.parameters?.[0]?.name });
             }, 0);
+        } else {
+            // Insert new step after action with no parameters
+            insertNewStep(idx + 1, steps[idx].depth);
         }
     };
 
-    const handleParamInput = (idx: number, paramName: string, value: string) => {
+    const handleStatementSelect = (idx: number, statementType: StatementType) => {
+        console.log('Statement selected:', statementType, 'at index:', idx);
+        setActiveStatementConfig({ stepIdx: idx, statementType });
+        const config = STATEMENT_CONFIGS[statementType];
+        
+        setShowSuggestions(false);
+        setHighlightIndex(-1);
+        
+        if (config.requiresCondition) {
+            setConditionBuilderOpen(true);
+        } else if (config.requiresLoopConfig) {
+            setStatementModalOpen(true);
+        } else {
+            // Simple statements like ELSE
+            insertStatement(idx, statementType, null);
+        }
+    };
+
+    const handleEditStatement = (idx: number, statementType: StatementType) => {
+        const config = STATEMENT_CONFIGS[statementType];
+        setActiveStatementConfig({ stepIdx: idx, statementType });
+        
+        if (config.requiresCondition) {
+            setConditionBuilderOpen(true);
+        } else if (config.requiresLoopConfig) {
+            setStatementModalOpen(true);
+        } else {
+            toast.info('This statement type has no editable configuration.');
+        }
+    };
+
+    const handleConditionSave = (condition: StatementCondition) => {
+        if (activeStatementConfig) {
+            const { stepIdx, statementType } = activeStatementConfig;
+            
+            // Check if we're editing or creating
+            const existingStep = steps[stepIdx];
+            if (existingStep.stepType === "STATEMENT") {
+                // Editing existing statement
+                setSteps(prev => {
+                    const updated = [...prev];
+                    updated[stepIdx].statement!.condition = condition;
+                    return updated;
+                });
+            } else {
+                // Creating new statement
+                insertStatement(stepIdx, statementType, { condition });
+            }
+        }
+        setConditionBuilderOpen(false);
+    };
+
+    const handleLoopConfigSave = (loopConfig: LoopConfig) => {
+        if (activeStatementConfig) {
+            const { stepIdx, statementType } = activeStatementConfig;
+            
+            // Check if we're editing or creating
+            const existingStep = steps[stepIdx];
+            if (existingStep.stepType === "STATEMENT") {
+                // Editing existing statement
+                setSteps(prev => {
+                    const updated = [...prev];
+                    updated[stepIdx].statement!.loopConfig = loopConfig;
+                    return updated;
+                });
+            } else {
+                // Creating new statement
+                insertStatement(stepIdx, statementType, { loopConfig });
+            }
+        }
+        setStatementModalOpen(false);
+    };
+
+    const insertStatement = (idx: number, statementType: StatementType, config: any) => {
         setSteps(prev => {
             const updated = [...prev];
-            const parameters = updated[idx].parameters || [];
-            const paramIndex = parameters.findIndex(p => p.name === paramName);
-            if (paramIndex === -1) {
-                // Add new parameter
-                parameters.push({ name: paramName, type: "CUSTOM", value });
-            } else {
-                // Update existing parameter
-                parameters[paramIndex].value = value;
-                parameters[paramIndex].type = "CUSTOM"; // Mark as custom on input
-            }
-            updated[idx].parameters = parameters;
+            const currentDepth = updated[idx].depth || 0;
+            
+            updated[idx] = {
+                id: updated[idx].id,
+                number: updated[idx].number,
+                stepType: "STATEMENT",
+                depth: currentDepth,
+                statement: {
+                    statementType,
+                    condition: config?.condition,
+                    loopConfig: config?.loopConfig,
+                    body: [],
+                    expanded: true
+                }
+            };
+            
+            // Insert empty action step inside the statement body
+            const newBodyStep: EditorStep = {
+                id: `${Date.now()}-body-${idx}`,
+                number: updated[idx].number + 1,
+                stepType: "ACTION",
+                depth: currentDepth + 1,
+                text: "",
+                completed: false,
+                action: null,
+                parameters: []
+            };
+            
+            // Insert the body step after the statement
+            updated.splice(idx + 1, 0, newBodyStep);
+            
+            // Re-number all steps
+            return updated.map((step, i) => ({ ...step, number: i + 1 }));
+        });
+        
+        setShowSuggestions(false);
+        
+        // Focus the new body step
+        setTimeout(() => {
+            const input = document.getElementById(`step-input-${idx + 1}`) as HTMLInputElement;
+            input?.focus();
+        }, 0);
+    };
+
+    const insertNewStep = (afterIdx: number, depth: number) => {
+        setSteps(prev => {
+            const newStep: EditorStep = {
+                id: `${Date.now()}-${prev.length}`,
+                number: 0,
+                stepType: "ACTION",
+                depth: depth,
+                text: "",
+                completed: false,
+                action: null,
+                parameters: []
+            };
+            
+            const updated = [
+                ...prev.slice(0, afterIdx),
+                newStep,
+                ...prev.slice(afterIdx)
+            ].map((step, i) => ({ ...step, number: i + 1 }));
+            
             return updated;
         });
+        
+        setTimeout(() => {
+            const input = document.getElementById(`step-input-${afterIdx}`) as HTMLInputElement;
+            input?.focus();
+        }, 0);
+    };
+
+    const handleParamInput = useCallback((idx: number, paramName: string, value: string) => {
+        setSteps(prev => {
+            const updated = [...prev];
+            const parameters = [...(updated[idx].parameters || [])];
+            const paramIndex = parameters.findIndex(p => p.name === paramName);
+            
+            if (paramIndex === -1) {
+                parameters.push({ name: paramName, type: "CUSTOM", value });
+            } else {
+                parameters[paramIndex] = { ...parameters[paramIndex], value, type: "CUSTOM" };
+            }
+            updated[idx] = { ...updated[idx], parameters };
+            return updated;
+        });
+        
         setActiveInput({ stepIdx: idx, paramName });
-        // Show locator suggestions if param is locator
+        
         const action = steps[idx].action;
         const paramDef = action?.parameters?.find(p => p.name === paramName);
-        console.log('value', paramDef);
-        console.log('paramDef', paramDef?.name === "locator");
-        console.log('paramDef value', value);
+        
         if (paramDef?.name === "locator") {
             setSuggestions(getLocatorSuggestions(value));
             setShowSuggestions(!!value.trim());
@@ -226,36 +362,47 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         } else {
             setShowSuggestions(false);
         }
-    };
+    }, [steps]);
 
     const handleLocatorSelect = (idx: number, paramName: string, locator: string) => {
         setSteps(prev => {
             const updated = [...prev];
             const parameters = updated[idx].parameters || [];
             const paramIndex = parameters.findIndex(p => p.name === paramName);
+            
             if (paramIndex === -1) {
-                // Add new parameter
                 parameters.push({ name: paramName, type: "CUSTOM", value: locator });
-            }
-            else {
-                // Update existing parameter
+            } else {
                 parameters[paramIndex].value = locator;
-                parameters[paramIndex].type = "CUSTOM"; // Mark as custom on selection
+                parameters[paramIndex].type = "CUSTOM";
             }
             updated[idx].parameters = parameters;
             return updated;
         });
+        
         setShowSuggestions(false);
         setHighlightIndex(-1);
     };
 
-    // Keyboard navigation for suggestions
     const handleKeyDown = (
         e: React.KeyboardEvent<HTMLInputElement>,
         idx: number,
         paramName?: string
     ) => {
-        if (!showSuggestions || suggestions.length === 0) return;
+        if (!showSuggestions || suggestions.length === 0) {
+            // Handle Enter on empty line to exit statement body
+            if (e.key === "Enter" && !paramName) {
+                const currentStep = steps[idx];
+                if (!currentStep.text?.trim() && currentStep.depth > 0) {
+                    e.preventDefault();
+                    // Exit from statement body - create new step at parent level
+                    insertNewStep(idx + 1, currentStep.depth - 1);
+                    return;
+                }
+            }
+            return;
+        }
+        
         if (e.key === "ArrowDown") {
             e.preventDefault();
             setHighlightIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : 0));
@@ -267,34 +414,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         if (e.key === "Enter") {
             e.preventDefault();
             if (highlightIndex >= 0) {
+                const selected = suggestions[highlightIndex];
                 if (!paramName) {
-                    const selectedAction = suggestions[highlightIndex];
-                    handleActionSelect(idx, selectedAction);
-                    // If action has no parameters, insert new step after current
-                    if (!selectedAction.parameters || selectedAction.parameters.length === 0) {
-                        setSteps(prev => {
-                            const newStep = {
-                                id: `${Date.now()}-${prev.length}`,
-                                number: 0, // will be re-indexed below
-                                text: "",
-                                completed: false,
-                                action: null,
-                                parameters: []
-                            };
-                            const updated = [
-                                ...prev.slice(0, idx + 1),
-                                newStep,
-                                ...prev.slice(idx + 1)
-                            ].map((step, i) => ({ ...step, number: i + 1 }));
-                            return updated;
-                        });
-                        setTimeout(() => {
-                            const input = document.getElementById(`step-input-${idx + 1}`) as HTMLInputElement;
-                            input?.focus();
-                        }, 0);
+                    if (selected.isStatement) {
+                        handleStatementSelect(idx, selected.type);
+                    } else {
+                        handleActionSelect(idx, selected);
                     }
                 } else {
-                    handleLocatorSelect(idx, paramName, suggestions[highlightIndex].locatorName);
+                    handleLocatorSelect(idx, paramName, selected.locatorName);
                 }
             }
         }
@@ -304,39 +432,62 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     };
 
-    // Add new step when last param is entered
     const handleParamEnter = (idx: number, paramIdx: number) => {
         const action = steps[idx].action;
-        console.log('handleParamEnter', { action, paramIdx, idx, steps });
-        console.log('action parameters', action?.parameters);
-        console.log('action parameters length', action?.parameters?.length);
         if (action && paramIdx === (action.parameters?.length || 1) - 1) {
-            setSteps(prev => {
-                const newStep = {
-                    id: `${Date.now()}-${prev.length}`,
-                    number: 0, // will be re-indexed below
-                    text: "",
-                    completed: false,
-                    action: null,
-                    parameters: []
-                };
-                // Insert new step after current index
-                const updated = [
-                    ...prev.slice(0, idx + 1),
-                    newStep,
-                    ...prev.slice(idx + 1)
-                ].map((step, i) => ({ ...step, number: i + 1 }));
-                return updated;
-            });
-            setTimeout(() => {
-                const input = document.getElementById(`step-input-${idx + 1}`) as HTMLInputElement;
-                input?.focus();
-            }, 0);
+            insertNewStep(idx + 1, steps[idx].depth);
         }
     };
 
-    // Delete logic
+    const toggleStatementBlock = useCallback((idx: number) => {
+        setSteps(prev => {
+            const updated = prev.map((step, i) => {
+                if (i === idx && step.statement) {
+                    return {
+                        ...step,
+                        statement: {
+                            ...step.statement,
+                            expanded: !step.statement.expanded
+                        }
+                    };
+                }
+                return step;
+            });
+            return updated;
+        });
+    }, []);
+
+    const isStepVisible = (stepIdx: number): boolean => {
+        const step = steps[stepIdx];
+        if (!step) return false;
+        if (step.depth === 0) return true;
+        
+        // Find parent statement by looking backwards for a statement at parent depth
+        const parentDepth = step.depth - 1;
+        
+        for (let i = stepIdx - 1; i >= 0; i--) {
+            const prevStep = steps[i];
+            
+            // Found a statement at the immediate parent depth
+            if (prevStep.stepType === "STATEMENT" && prevStep.depth === parentDepth) {
+                // Check if this parent is expanded
+                if (!prevStep.statement?.expanded) {
+                    return false;
+                }
+                // Parent is expanded, recursively check if parent is visible
+                if (prevStep.depth > 0) {
+                    return isStepVisible(i);
+                }
+                return true;
+            }
+        }
+        
+        // No parent statement found, should be visible
+        return true;
+    };
+
     const handleDeleteStep = (idx: number) => setDeleteIdx(idx);
+    
     const confirmDelete = () => {
         if (deleteIdx !== null) {
             setSteps(prev =>
@@ -346,36 +497,100 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             setDeleteIdx(null);
         }
     };
+    
     const cancelDelete = () => setDeleteIdx(null);
 
-    // Export/save logic
+    // Serialize steps for saving (nest statements properly)
+    const serializeSteps = (steps: EditorStep[]): any[] => {
+        const result: any[] = [];
+        let i = 0;
+        
+        const serializeStep = (step: EditorStep, currentIndex: number): { serialized: any; nextIndex: number } => {
+            if (step.stepType === "ACTION") {
+                return {
+                    serialized: {
+                        stepOrder: step.number,
+                        stepType: "ACTION",
+                        action: step.action?.action || step.text?.trim(),
+                        actionId: step.action?.actionId,
+                        parameters: step.parameters || [],
+                        timestamp: new Date().toISOString()
+                    },
+                    nextIndex: currentIndex + 1
+                };
+            } else if (step.stepType === "STATEMENT") {
+                // Collect all body steps (children with depth = current depth + 1)
+                const bodySteps: any[] = [];
+                const currentDepth = step.depth;
+                let j = currentIndex + 1;
+                
+                // Collect all steps that belong to this statement's body
+                while (j < steps.length && steps[j].depth > currentDepth) {
+                    if (steps[j].depth === currentDepth + 1) {
+                        // Direct child of this statement
+                        const { serialized, nextIndex } = serializeStep(steps[j], j);
+                        bodySteps.push(serialized);
+                        j = nextIndex;
+                    } else {
+                        // Nested deeper, will be handled recursively
+                        j++;
+                    }
+                }
+                
+                return {
+                    serialized: {
+                        stepOrder: step.number,
+                        stepType: "STATEMENT",
+                        statementType: step.statement!.statementType,
+                        condition: step.statement!.condition,
+                        loopConfig: step.statement!.loopConfig,
+                        body: bodySteps
+                    },
+                    nextIndex: j
+                };
+            }
+            
+            return { serialized: null, nextIndex: currentIndex + 1 };
+        };
+        
+        while (i < steps.length) {
+            if (steps[i].depth === 0) {
+                const { serialized, nextIndex } = serializeStep(steps[i], i);
+                if (serialized) {
+                    result.push(serialized);
+                }
+                i = nextIndex;
+            } else {
+                // Skip nested steps as they will be handled by their parent
+                i++;
+            }
+        }
+        
+        return result;
+    };
+
     const saveAction = async () => {
-        const allSteps = steps.filter(s => s.text.trim());
+        const allSteps = steps.filter(s => s.text?.trim() || s.stepType === "STATEMENT");
         if (allSteps.length === 0) {
-            alert('No test steps to export!');
+            toast.error('No test steps to export!');
             return;
         }
+        
         console.log('Saving action with steps:', allSteps);
+        
         const testData = {
             id: actionId || undefined,
             actionName: actionNameValue,
             context: context,
             description: "",
-            steps: allSteps.map(s => {
-                const cleanedParameters: { name: string; type?: string; value: string }[] = s.parameters;
-                return {
-                    stepOrder: s.number,
-                    action: s.action?.action || s.text.trim(),
-                    actionId: s.action?.actionId,
-                    parameters: cleanedParameters,
-                    timestamp: new Date().toISOString()
-                };
-            }),
+            steps: serializeSteps(allSteps),
             modifiedAt: new Date().toISOString(),
             totalSteps: allSteps.length,
             parameters: actionParametersState
         };
+        
         console.log('Prepared test data for saving:', testData);
+        
         const response = await updateAction(testData);
         if (response.status !== 200 && response.status !== 201) {
             toast.error('Failed to save action!');
@@ -387,34 +602,349 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const updateParameters = (newParams: Parameter[]) => {
         console.log('Updated parameters:', newParams);
         setActionParameters(newParams);
-    }
+    };
 
+    const formatStatementHeader = (statement: StatementBlock): string => {
+        const config = STATEMENT_CONFIGS[statement.statementType];
+        
+        switch (statement.statementType) {
+            case "IF":
+                if (statement.condition) {
+                    return `if (${formatCondition(statement.condition)})`;
+                }
+                return `${config.displayName} (condition)`;
+            case "WHILE_LOOP":
+                if (statement.condition) {
+                    return `while (${formatCondition(statement.condition)})`;
+                }
+                return `while (condition)`;
+            case "FOR_LOOP":
+                if (statement.loopConfig) {
+                    const lc = statement.loopConfig;
+                    return `for ${lc.iterator} from ${lc.start} to ${lc.end}${lc.step !== 1 ? ` step ${lc.step}` : ''}`;
+                }
+                return `for i from 1 to 10`;
+            case "FOR_EACH":
+                if (statement.loopConfig) {
+                    return `for each ${statement.loopConfig.iterator} in ${statement.loopConfig.collection || 'collection'}`;
+                }
+                return `for each item in collection`;
+            default:
+                return config.displayName;
+        }
+    };
 
-    // Render
-    return (
-        <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
+    const formatCondition = (condition: StatementCondition): string => {
+        if (condition.conditions.length === 1) {
+            return formatConditionItem(condition.conditions[0]);
+        }
+        return condition.conditions
+            .map(c => formatConditionItem(c))
+            .join(` ${condition.operator} `);
+    };
+
+    const formatConditionItem = (item: any): string => {
+        if (item.conditionType === "ACTION") {
+            const params = item.parameters?.map((p: any) => p.value).join(", ") || "";
+            return `${item.negate ? "NOT " : ""}${item.action}(${params})`;
+        }
+        // Expression type
+        if (item.comparison === "exists" || item.comparison === "not_exists") {
+            return `${item.leftOperand} ${item.comparison}`;
+        }
+        return `${item.leftOperand} ${item.comparison} ${item.rightOperand || ""}`;
+    };
+
+    const renderStep = (step: EditorStep, idx: number) => {
+        if (step.stepType === "STATEMENT") {
+            return renderStatementStep(step, idx);
+        }
+        return renderActionStep(step, idx);
+    };
+
+    const renderStatementStep = (step: EditorStep, idx: number) => {
+        const config = STATEMENT_CONFIGS[step.statement!.statementType];
+        const indentPx = step.depth * 24;
+        
+        return (
             <Box
+                key={`statement-${step.id}-${idx}`}
                 sx={{
                     display: "flex",
-                    mb: 0,
                     alignItems: "center",
-                    alignContent: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 1,
-                    pb: 1
+                    p: 1,
+                    position: "relative",
+                    ml: `${indentPx}px`,
+                    borderLeft: `3px solid ${config.color}`,
+                    mt: "0.3rem",
+                    "&:hover": {
+                        backgroundColor: "#f5f5f5"
+                    }
                 }}
             >
+                <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
+                    {step.number}.
+                </Box>
+                
+                <Typography
+                    sx={{
+                        flex: 1,
+                        color: config.color,
+                        fontWeight: 600,
+                        fontSize: "13px",
+                        fontFamily: "monospace",
+                        cursor: "pointer",
+                        "&:hover": {
+                            textDecoration: "underline"
+                        }
+                    }}
+                    onClick={() => {
+                        handleEditStatement(idx, step.statement!.statementType);
+                    }}
+                >
+                    {formatStatementHeader(step.statement!)}
+                </Typography>
+                
+                <IconButton size="small" onClick={() => toggleStatementBlock(idx)}>
+                    {step.statement!.expanded ? <ExpandLess sx={{ fontSize: 18 }} /> : <ExpandMore sx={{ fontSize: 18 }} />}
+                </IconButton>
+                
+                <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
+                    <DeleteIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+            </Box>
+        );
+    };
+
+    const renderActionStep = (step: EditorStep, idx: number) => {
+        const indentPx = step.depth * 24;
+        
+        return (
+            <Box
+                key={`action-${step.id}-${idx}`}
+                className={`test-step${step.completed ? " completed" : ""}`}
+                sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    borderRadius: 1,
+                    p: 1,
+                    background: "transparent",
+                    transition: "background 0.2s",
+                    position: "relative",
+                    flexWrap: "wrap",
+                    alignContent: "flex-start",
+                    height: "2rem",
+                    mt: "0.3rem",
+                    pb: "0.4rem",
+                    ml: `${indentPx}px`,
+                    borderLeft: step.depth > 0 ? "3px solid #e0e0e0" : "none"
+                }}
+            >
+                <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
+                    {step.number}.
+                </Box>
+                
+                <Box
+                    sx={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 0 }}
+                    onMouseEnter={(e) => { e.currentTarget.style.background = "#c6e6f96c"; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+                >
+                    <input
+                        id={`step-input-${idx}`}
+                        className="step-input action-input"
+                        style={{
+                            background: "rgba(255, 255, 255, 0)",
+                            border: "1px solid rgba(255, 255, 255, 0)",
+                            color: "#000000ff",
+                            fontSize: "13px",
+                            outline: "none",
+                            width: getTextWidth(step.text || ""),
+                            fontFamily: "monospace",
+                            minWidth: step.text ? getTextWidth(step.text) : "200px"
+                        }}
+                        value={step.text || ""}
+                        placeholder="Start typing action or statement..."
+                        onChange={e => handleStepInput(idx, e.target.value, step.depth)}
+                        onFocus={() => setActiveInput({ stepIdx: idx })}
+                        onKeyDown={e => handleKeyDown(e, idx)}
+                        autoComplete="off"
+                    />
+                    
+                    {/* Suggestions */}
+                    {showSuggestions && activeInput?.stepIdx === idx && !activeInput?.paramName && suggestions.length > 0 && (
+                        <Box
+                            className="suggestion-box"
+                            sx={{
+                                position: "absolute",
+                                left: 100,
+                                ...(suggestionBoxPosition === "bottom" ? { mt: 5 } : { mb: 4 }),
+                                background: "#f3f3f3ff",
+                                border: "1px solid #9c9595ff",
+                                borderRadius: "6px",
+                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                                maxHeight: "200px",
+                                maxWidth: "500px",
+                                width: "300px",
+                                overflowY: "auto",
+                                zIndex: 1000,
+                            }}
+                        >
+                            {suggestions.map((s, i) => (
+                                <Box
+                                    key={s.isStatement ? s.type : s.action}
+                                    sx={{
+                                        px: 2,
+                                        py: 1,
+                                        fontSize: "13px",
+                                        cursor: "pointer",
+                                        fontFamily: "monospace",
+                                        background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                        borderLeft: s.isStatement ? `3px solid ${s.color}` : "none",
+                                        "&:hover": {
+                                            background: "rgba(33,150,243,0.1)"
+                                        }
+                                    }}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (s.isStatement) {
+                                            handleStatementSelect(idx, s.type);
+                                        } else {
+                                            handleActionSelect(idx, s);
+                                        }
+                                    }}
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                    }}
+                                    onMouseOver={() => setHighlightIndex(i)}
+                                >
+                                    {s.isStatement ? (
+                                        <>
+                                            <strong style={{ color: s.color }}>{s.displayName}</strong>
+                                            <span style={{ color: "#888", fontSize: "12px", marginLeft: 4 }}>- {s.description}</span>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {s.action}
+                                            <span style={{ color: "#888", fontSize: "12px" }}> - {s.description}</span>
+                                        </>
+                                    )}
+                                </Box>
+                            ))}
+                        </Box>
+                    )}
+                    
+                    {/* Parameter inputs */}
+                    {step.action && step.action.parameters && (
+                        <>
+                            {step.action.parameters.map((param, pIdx) => {
+                                const isLocator = param.name === "locator";
+                                const value = step.parameters?.find(p => p.name === param.name)?.value || "";
+                                const isCustom = step.parameters?.find(p => p.name === param.name)?.type === "CUSTOM";
+                                
+                                return (
+                                    <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
+                                        <AutoWidthInput
+                                            id={`param-input-${idx}-${pIdx}`}
+                                            className="step-input parameter-input"
+                                            placeholder={param.description || param.name}
+                                            value={value}
+                                            onChange={(e) => handleParamInput(idx, param.name, e.target.value)}
+                                            onFocus={() => {
+                                                setActiveInput({ stepIdx: idx, paramName: param.name });
+                                                if (isLocator) setSuggestions(getLocatorSuggestions(value));
+                                            }}
+                                            onDoubleClick={() => {
+                                                if (!isLocator) {
+                                                    setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
+                                                    setCurrentParamName(param.name);
+                                                    setCustomParamModalOpen(true);
+                                                }
+                                            }}
+                                            style={{
+                                                background: "rgba(255, 255, 255, 0)",
+                                                border: "0px solid rgba(255, 255, 255, 0)",
+                                                borderRadius: "4px",
+                                                color: isLocator ? "#90caf9" : isCustom ? "#a5d6a7" : "#d6a5a5ff",
+                                                fontSize: "13px",
+                                                fontFamily: "monospace",
+                                                marginRight: "4px",
+                                                width: "auto",
+                                                flex: "1 1 auto",
+                                                marginLeft: "1px",
+                                                padding: activeInput?.stepIdx === idx && activeInput?.paramName === param.name ? "4px 4px" : "0px 4px",
+                                            }}
+                                            onKeyDown={e => {
+                                                handleKeyDown(e, idx, param.name);
+                                                if (e.key === "Enter") handleParamEnter(idx, pIdx);
+                                            }}
+                                            autoComplete="off"
+                                        />
+                                        
+                                        {/* Locator suggestions */}
+                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
+                                            <Box className="suggestion-box" sx={{
+                                                position: "absolute",
+                                                mt: 1,
+                                                background: "#fafafaff",
+                                                border: "1px solid #444",
+                                                borderRadius: "6px",
+                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                                                maxHeight: "150px",
+                                                overflowY: "auto",
+                                                zIndex: 1000,
+                                            }}>
+                                                {suggestions.map((loc, i) => (
+                                                    <Box
+                                                        key={loc.locatorName}
+                                                        sx={{
+                                                            px: 2,
+                                                            py: 1,
+                                                            fontSize: "13px",
+                                                            cursor: "pointer",
+                                                            fontFamily: "monospace",
+                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff"
+                                                        }}
+                                                        onMouseDown={() => handleLocatorSelect(idx, param.name, loc.locatorName)}
+                                                        onMouseOver={() => setHighlightIndex(i)}
+                                                    >
+                                                        {loc.locatorName}
+                                                    </Box>
+                                                ))}
+                                            </Box>
+                                        )}
+                                    </Box>
+                                );
+                            })}
+                        </>
+                    )}
+                </Box>
+                
+                {/* Delete button */}
+                {steps.length > 1 && (
+                    <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
+                        <DeleteIcon sx={{ fontSize: 18 }} />
+                    </IconButton>
+                )}
+            </Box>
+        );
+    };
+
+    return (
+        <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
+            <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
                 <TextField
                     id="actionName"
                     label="Action Name"
                     variant="outlined"
                     size="small"
                     sx={{ width: "max-content", '& .MuiInputBase-root': { height: '32px', fontSize: '0.85rem' } }}
-                    defaultValue={actionNameValue}
                     value={actionNameValue}
-                    onChange={(e) => { setActionNameValue(e.target.value) }}
+                    onChange={(e) => setActionNameValue(e.target.value)}
                 />
+                
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                     <Button
                         variant="outlined"
@@ -422,225 +952,42 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         sx={{
                             textTransform: "none",
                             color: "#7C3AED",
-                            "&:hover": {
-                                backgroundColor: "rgba(124, 58, 237, 0.1)"
-                            },
+                            "&:hover": { backgroundColor: "rgba(124, 58, 237, 0.1)" },
                             height: "32px",
                         }}
                         onClick={() => setActionParameterModalOpen(!actionParameterModalOpen)}
                     >
                         Parameters
                     </Button>
+                    
                     <Tooltip title="Reload Locators">
                         <IconButton size="small" onClick={async () => { await reloadLocators() }}>
                             <ReplayRounded sx={{ color: "black" }} />
                         </IconButton>
                     </Tooltip>
+                    
                     <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
-                        <Typography
-                            sx={{
-                                fontWeight: 600,
-                                fontSize: "13px",
-                                color: "#ffffffff",
-                                textTransform: "none"
-                            }}
-                        >
+                        <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#fff", textTransform: "none" }}>
                             Save Action
                         </Typography>
                     </Button>
                 </Box>
             </Box>
+            
             <Divider sx={{ border: "1px solid #eee" }} />
+            
             <Box ref={containerRef}>
-                {steps.map((step, idx) => (
-                    <Box
-                        key={step.id}
-                        className={`test-step${step.completed ? " completed" : ""}`}
-                        sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            borderRadius: 1,
-                            p: 1,
-                            background: step.completed ? "transparent" : "transparent",
-                            transition: "background 0.2s",
-                            position: "relative",
-                            flexWrap: "wrap",
-                            alignContent: "flex-start",
-                            height: "2rem",
-                            mt: "0.3rem",
-                            pb: "0.4rem"
-                        }}
-                    >
-                        <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1, backgroundColor: "#ffffff00" }}>{step.number}.</Box>
-                        <Box sx={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 0 }} onMouseEnter={(e) => {
-                            e.currentTarget.style.background = "#c6e6f96c";
-                        }}
-                            onMouseLeave={(e) => {
-                                e.currentTarget.style.background = step.completed ? "transparent" : "transparent";
-                            }}>
-                            <input
-                                id={`step-input-${idx}`}
-                                className="step-input action-input"
-                                style={{
-                                    background: "rgba(255, 255, 255, 0)",
-                                    border: "1px solid rgba(255, 255, 255, 0)",
-                                    color: "#000000ff",
-                                    fontSize: "13px",
-                                    outline: "none",
-                                    width: getTextWidth(step.text),
-                                    fontFamily: "monospace",
-                                    minWidth: step.text ? getTextWidth(step.text) : "200px"
-                                }}
-                                value={step.text}
-                                placeholder="Start typing action name..."
-                                onChange={e => handleStepInput(idx, e.target.value)}
-                                onFocus={() => setActiveInput({ stepIdx: idx })}
-                                onKeyDown={e => handleKeyDown(e, idx)}
-                                autoComplete="off"
-                            />
-                            {/* Action suggestions */}
-                            {showSuggestions && activeInput?.stepIdx === idx && !activeInput?.paramName && suggestions.length > 0 && (
-                                <Box
-                                    className="suggestion-box"
-                                    sx={{
-                                        position: "absolute",
-                                        left: 100,
-                                        right: 0,
-                                        ...(suggestionBoxPosition === "bottom"
-                                            ? { mt: 5 }
-                                            : { mb: 4 }),
-                                        background: "#f3f3f3ff",
-                                        border: "1px solid #9c9595ff",
-                                        borderRadius: "6px",
-                                        boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                        maxHeight: "200px",
-                                        maxWidth: "500px",
-                                        width: "300px",
-                                        overflowY: "auto",
-                                        zIndex: 1000,
-                                    }}
-                                >
-                                    {suggestions.map((s, i) => (
-                                        <Box
-                                            key={s.action}
-                                            className={`suggestion-item${i === highlightIndex ? " highlighted" : ""}`}
-                                            sx={{
-                                                px: 2, py: 1, fontSize: "13px", cursor: "pointer", fontFamily: "monospace",
-                                                background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                color: i === highlightIndex ? "#000000ff" : "#000000ff"
-                                            }}
-                                            onMouseDown={() => handleActionSelect(idx, s)}
-                                            onMouseOver={() => setHighlightIndex(i)}
-                                        >
-                                            {s.action} <span style={{ color: "#888", fontSize: "13px" }}>- {s.description}</span>
-                                        </Box>
-                                    ))}
-                                </Box>
-                            )}
-                            {/* Parameter inputs */}
-                            {step.action && step.action.parameters && (
-                                // <Box sx={{ display: "flex", gap: 1, mt: 0, flexWrap: "wrap"}}>
-                                // Double click on non locator param to open Step parameter selector modal
-                                // Single click and type to edit locator param with suggestions
-                                <>
-                                    {step.action.parameters.map((param, pIdx) => {
-                                        const isLocator = param.name === "locator";
-                                        const value = step.parameters.find(p => p.name === param.name)?.value || "";
-                                        const isCustom = step.parameters.find(p => p.name === param.name)?.type === "CUSTOM";
-                                        return (
-                                            <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
-                                                <AutoWidthInput
-                                                    id={`param-input-${idx}-${pIdx}`}
-                                                    className="step-input parameter-input locator-input"
-                                                    placeholder={param.description || param.name}
-                                                    value={`${value}`}
-                                                    onChange={(e) => handleParamInput(idx, param.name, e.target.value)}
-                                                    onFocus={() => {
-                                                        setActiveInput({ stepIdx: idx, paramName: param.name });
-                                                        if (isLocator) setSuggestions(getLocatorSuggestions(value));
-                                                    }}
-                                                    onDoubleClick={() => {
-                                                        setActiveInput({ stepIdx: idx, paramName: param.name });
-                                                        if (isLocator) {
-                                                            setSuggestions(getLocatorSuggestions(value));
-                                                        } else {
-                                                            setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
-                                                            setCurrentParamName(param.name); // <-- store param name
-                                                            setCustomParamModalOpen(true);
-                                                            // After closing modal in Save and Cancel handlers
-                                                            document.activeElement instanceof HTMLElement && document.activeElement.blur();
-                                                        }
-                                                    }}
-                                                    style={{
-                                                        background: isLocator ? "rgba(33, 149, 243, 0)" : "rgba(76, 175, 79, 0)",
-                                                        border: isLocator ? "0px solid rgba(33,150,243,0.3)" : "0px solid rgba(76,175,80,0.3)",
-                                                        borderRadius: "4px",
-                                                        color: isLocator ? "#90caf9" : isCustom ? "#a5d6a7" : "#d6a5a5ff",
-                                                        fontSize: "13px",
-                                                        fontFamily: "monospace",
-                                                        marginRight: "4px",
-                                                        width: "auto",
-                                                        flex: "1 1 auto",
-                                                        marginLeft: "1px",
-                                                        padding: activeInput?.stepIdx === idx && activeInput?.paramName === param.name ? "4px 4px" : "0px 4px",
-                                                    }}
-                                                    onKeyDown={e => {
-                                                        handleKeyDown(e, idx, param.name);
-                                                        if (e.key === "Enter") handleParamEnter(idx, pIdx);
-                                                    }}
-                                                    autoComplete="off"
-                                                />
-
-                                                {/* Locator suggestions */}
-                                                {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
-                                                    <Box className="suggestion-box" sx={{
-                                                        position: "absolute",
-                                                        mt: 1,
-                                                        background: "#fafafaff",
-                                                        border: "1px solid #444",
-                                                        borderRadius: "6px",
-                                                        boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                                        maxHeight: "150px",
-                                                        overflowY: "auto",
-                                                        zIndex: 1000,
-                                                    }}>
-                                                        {suggestions.map((loc, i) => (
-                                                            <Box
-                                                                key={loc.locatorName}
-                                                                className={`suggestion-item${i === highlightIndex ? " highlighted" : ""}`}
-                                                                sx={{
-                                                                    px: 2, py: 1, fontSize: "13px", cursor: "pointer", fontFamily: "monospace",
-                                                                    background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                                    color: i === highlightIndex ? "#90caf9" : "#06790aff"
-                                                                }}
-                                                                onMouseDown={() => handleLocatorSelect(idx, param.name, loc.locatorName)}
-                                                                onMouseOver={() => setHighlightIndex(i)}
-                                                            >
-                                                                {loc.locatorName}
-                                                            </Box>
-                                                        ))}
-                                                    </Box>
-                                                )}
-                                            </Box>
-                                        );
-                                    })}
-                                    {/* // </Box> */}
-                                </>
-                            )}
-                        </Box>
-                        {/* Delete button */}
-                        {steps.length > 1 && (
-                            <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
-                                <DeleteIcon sx={{ fontSize: "18px", fontFamily: "monospace" }} />
-                            </IconButton>
-                        )}
-                    </Box>
-                ))}
+                {steps.map((step, idx) => {
+                    const visible = isStepVisible(idx);
+                    if (!visible) return null;
+                    return renderStep(step, idx);
+                })}
             </Box>
+            
             {/* Delete confirmation dialog */}
             <Dialog open={deleteIdx !== null} onClose={cancelDelete}>
                 <DialogTitle>
-                    {`Delete statement #${deleteIdx !== null ? steps[deleteIdx].number : ""}?`}
+                    {`Delete step #${deleteIdx !== null ? steps[deleteIdx]?.number : ""}?`}
                 </DialogTitle>
                 <DialogActions>
                     <Button onClick={cancelDelete}>No</Button>
@@ -654,35 +1001,34 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 onClose={() => setActionParameterModalOpen(false)}
                 ariaLabelledby="action-parameter-modal-title"
                 ariaDescribedby="action-parameter-modal-description"
-                onAddNewParameter={() => { console.log("Add new parameter") }}
+                onAddNewParameter={() => console.log("Add new parameter")}
                 existingParameters={actionParametersState || []}
                 onParameterSave={updateParameters}
             />
 
             {/* Step parameter selector */}
-
             <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
                 <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
                 <Box sx={{ px: 3, py: 2 }}>
-                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter or enter a custom value:</Typography>
+                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                        {/* Radio buttons for existing parameters */}
                         {actionParametersState.map((ap) => {
-                            if((currentParamName==="variableName" && ap.paramType!=="input") || (currentParamName!=="variableName"))return (
-                                <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                    <input
-                                        type="radio"
-                                        id={`param-radio-${ap.name}`}
-                                        name="paramChoice"
-                                        checked={selectedActionParameterName === ap.name}
-                                        onChange={() => setSelectedActionParameterName(ap.name)}
-                                        style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
-                                    />
-                                    <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
-                                        {ap.name} | <b>{ap.paramType}</b>
-                                    </label>
-                                </Box>
-                            )
+                            if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
+                                return (
+                                    <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                        <input
+                                            type="radio"
+                                            id={`param-radio-${ap.name}`}
+                                            name="paramChoice"
+                                            checked={selectedActionParameterName === ap.name}
+                                            onChange={() => setSelectedActionParameterName(ap.name)}
+                                            style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
+                                        />
+                                        <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                            {ap.name} | <b>{ap.paramType}</b>
+                                        </label>
+                                    </Box>
+                                )
                         })}
                     </Box>
                 </Box>
@@ -695,15 +1041,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             if (currentParamIdx && currentParamName) {
                                 setSteps(prev => {
                                     const updated = [...prev];
-                                    const paramArr = updated[currentParamIdx.stepIdx].parameters;
+                                    const paramArr = updated[currentParamIdx.stepIdx].parameters || [];
                                     const paramIdx = paramArr.findIndex(p => p.name === currentParamName);
 
                                     if (paramIdx !== -1) {
-                                        // Update existing parameter
                                         paramArr[paramIdx].value = selectedActionParameterName;
                                         paramArr[paramIdx].type = "PARAMETER";
                                     } else {
-                                        // Add new parameter
                                         paramArr.push({
                                             name: currentParamName,
                                             value: selectedActionParameterName,
@@ -713,7 +1057,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                     updated[currentParamIdx.stepIdx].parameters = paramArr;
                                     return updated;
                                 });
-                                console.log('Saved Steps', steps);
                             }
                             setCustomParamModalOpen(false);
                             setSelectedActionParameterName("");
@@ -734,6 +1077,30 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     </Button>
                 </DialogActions>
             </Dialog>
+            
+            {/* Condition Builder Modal */}
+            {activeStatementConfig && (
+                <ConditionBuilderModal
+                    open={conditionBuilderOpen}
+                    onClose={() => setConditionBuilderOpen(false)}
+                    onSave={handleConditionSave}
+                    statementType={activeStatementConfig.statementType}
+                    existingCondition={steps[activeStatementConfig.stepIdx]?.statement?.condition}
+                    parameters={actionParametersState}
+                    locators={locators}
+                />
+            )}
+
+            {/* Loop Configuration Modal */}
+            {activeStatementConfig && (
+                <LoopConfigModal
+                    open={statementModalOpen}
+                    onClose={() => setStatementModalOpen(false)}
+                    onSave={handleLoopConfigSave}
+                    statementType={activeStatementConfig.statementType}
+                    existingConfig={steps[activeStatementConfig.stepIdx]?.statement?.loopConfig}
+                />
+            )}
         </Paper>
     );
 }

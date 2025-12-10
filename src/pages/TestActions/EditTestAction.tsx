@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
-import { ActionsData, actionSteps, Locators, TestCommands } from "@/types/testAction.types";
+import { ActionsData, Locators, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
 
 

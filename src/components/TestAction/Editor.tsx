@@ -1,8 +1,8 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { ExpandMore, ExpandLess } from "@mui/icons-material";
-import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StepType, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig } from "@/types/testAction.types";
+import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";

@@ -62,6 +62,80 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         return width;
     }
 
+    // Parse existing steps from backend (supports both nested and flat formats)
+    const parseExistingSteps = (existingSteps: actionSteps[], testCommands: TestCommands[]): EditorStep[] => {
+        const result: EditorStep[] = [];
+        let stepCounter = 0;
+
+        const parseStep = (step: any, depth: number = 0): EditorStep[] => {
+            const parsed: EditorStep[] = [];
+            stepCounter++;
+
+            if (step.stepType === "STATEMENT") {
+                // Parse statement
+                const statementStep: EditorStep = {
+                    id: `${Date.now()}-${stepCounter}-${Math.random()}`,
+                    number: stepCounter,
+                    stepType: "STATEMENT",
+                    depth: depth,
+                    statement: {
+                        statementType: step.statementType,
+                        condition: step.condition,
+                        loopConfig: step.loopConfig,
+                        body: [],
+                        expanded: true
+                    }
+                };
+                
+                parsed.push(statementStep);
+
+                // Parse body steps (nested)
+                if (step.body && Array.isArray(step.body)) {
+                    step.body.forEach((bodyStep: any) => {
+                        const bodyParsed = parseStep(bodyStep, depth + 1);
+                        parsed.push(...bodyParsed);
+                    });
+                }
+            } else {
+                // Parse action step
+                const actionCmd = testCommands.find(cmd => cmd.action === step.action);
+                
+                // Parse parameters - the backend now returns direct format
+                let parsedParameters: StepParameter[] = [];
+                if (step.parameters && Array.isArray(step.parameters)) {
+                    parsedParameters = step.parameters.map((p: any) => ({
+                        name: p.name || "",
+                        type: p.type || "CUSTOM",
+                        value: typeof p.value === 'string' ? p.value : (p.value?.value || "")
+                    })).filter((p: StepParameter) => p.name); // Remove empty parameters
+                }
+                
+                const actionStep: EditorStep = {
+                    id: `${Date.now()}-${stepCounter}-${Math.random()}`,
+                    number: stepCounter,
+                    stepType: "ACTION",
+                    depth: depth,
+                    text: step.action || "",
+                    completed: true,
+                    action: actionCmd || null,
+                    parameters: parsedParameters
+                };
+                
+                parsed.push(actionStep);
+            }
+
+            return parsed;
+        };
+
+        existingSteps.forEach(step => {
+            const parsedSteps = parseStep(step, 0);
+            result.push(...parsedSteps);
+        });
+
+        // Re-number all steps sequentially
+        return result.map((step, idx) => ({ ...step, number: idx + 1 }));
+    };
+
     // Position suggestion box
     useLayoutEffect(() => {
         if (showSuggestions && activeInput) {
@@ -88,21 +162,9 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         console.log('existingSteps', existingSteps);
         
         if (existingSteps && existingSteps.length > 0) {
-            // TODO: Parse existing steps to support both old format and new format with statements
-            setSteps(existingSteps.map((s, idx) => ({
-                id: `${Date.now()}-${idx}`,
-                number: idx + 1,
-                stepType: "ACTION" as StepType,
-                depth: 0,
-                text: s.action,
-                completed: true,
-                action: testCommands.find(cmd => cmd.action === s.action) || null,
-                parameters: (s.parameters ?? []).map(p => ({
-                    name: p.value.name,
-                    type: p.value.type || "CUSTOM",
-                    value: p.value.value || ""
-                }))
-            })));
+            // Parse existing steps to support both old format and new format with statements
+            const parsedSteps = parseExistingSteps(existingSteps, testCommands);
+            setSteps(parsedSteps);
         } else {
             setSteps([{
                 id: `${Date.now()}-0`,

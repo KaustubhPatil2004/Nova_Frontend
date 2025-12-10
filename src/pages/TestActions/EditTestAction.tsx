@@ -34,22 +34,6 @@ export default function EditTestAction() {
     // TestEditor related state
     const [testCommands, setTestCommands] = useState<TestCommands[]>([]);
     const [locators, setLocators] = useState<Locators>({ "_id": "", "context": "", locators: [] });
-    const convertStepsFormat = (steps: actionSteps[]) => {
-        return steps.map(step => {
-            // Convert parameters object to array of { name, value }
-            let paramArr: any[] = [];
-            if (step.parameters && typeof step.parameters === "object") {
-                paramArr = Object.entries(step.parameters).map(([name, value]) => ({
-                    name,
-                    value
-                }));
-            }
-            return {
-                ...step,
-                parameters: paramArr
-            };
-        });
-    }
 
     const fetchLocators = async () => {
         try {
@@ -162,7 +146,7 @@ export default function EditTestAction() {
                     <Editor 
                         testCommands={testCommands} 
                         locators={locators} 
-                        existingSteps={convertStepsFormat(action?.steps || [])} 
+                        existingSteps={action?.steps || []} 
                         actionId={actionId} 
                         context={browserContext} 
                         reloadLocators={fetchLocators}

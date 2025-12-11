@@ -675,6 +675,11 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     return `if (${formatCondition(statement.condition)})`;
                 }
                 return `${config.displayName} (condition)`;
+            case "ELSE_IF":
+                if (statement.condition) {
+                    return `else if (${formatCondition(statement.condition)})`;
+                }
+                return `else if (condition)`;
             case "WHILE_LOOP":
                 if (statement.condition) {
                     return `while (${formatCondition(statement.condition)})`;

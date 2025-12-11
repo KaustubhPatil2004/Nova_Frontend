@@ -175,16 +175,24 @@ export default function ConditionBuilderModal({
             if (field === "action") {
                 const actionDef = CONDITION_ACTIONS.find(a => a.action === value);
                 condition.action = value as string;
-                condition.parameters = [{ name: "locator", value: "" }];
+                condition.parameters = [{ name: "locator", value: "", type: "CONSTANT" }];
                 if (actionDef?.hasValue) {
-                    condition.parameters.push({ name: "value", value: "" });
+                    condition.parameters.push({ name: "value", value: "", type: "CONSTANT" });
                 }
             } else if (field === "locator") {
                 const locatorParam = condition.parameters?.find(p => p.name === "locator");
-                if (locatorParam) locatorParam.value = value as string;
+                if (locatorParam) {
+                    locatorParam.value = value as string;
+                    // Locators are always constants (locator names)
+                    locatorParam.type = "CONSTANT";
+                }
             } else if (field === "value") {
                 const valueParam = condition.parameters?.find(p => p.name === "value");
-                if (valueParam) valueParam.value = value as string;
+                if (valueParam) {
+                    valueParam.value = value as string;
+                    // Auto-detect if value is a parameter or constant
+                    valueParam.type = parameterNames.includes(value as string) ? "PARAMETER" : "CONSTANT";
+                }
             } else if (field === "negate") {
                 condition.negate = value as boolean;
             }
@@ -466,21 +474,39 @@ export default function ConditionBuilderModal({
                                     />
 
                                     {CONDITION_ACTIONS.find(a => a.action === condition.action)?.hasValue && (
-                                        <Autocomplete
-                                            freeSolo
-                                            size="small"
-                                            options={parameterNames}
-                                            value={condition.parameters?.find(p => p.name === "value")?.value || ""}
-                                            onInputChange={(_, newValue) => handleActionChange(index, "value", newValue)}
-                                            renderInput={(params) => (
-                                                <TextField
-                                                    {...params}
-                                                    placeholder="Expected value"
-                                                    label="Value"
-                                                />
+                                        <Box sx={{ width: "100%" }}>
+                                            <Autocomplete
+                                                freeSolo
+                                                size="small"
+                                                options={parameterNames}
+                                                value={condition.parameters?.find(p => p.name === "value")?.value || ""}
+                                                onInputChange={(_, newValue) => handleActionChange(index, "value", newValue)}
+                                                renderInput={(params) => (
+                                                    <TextField
+                                                        {...params}
+                                                        placeholder="Expected value (parameter or constant)"
+                                                        label="Value"
+                                                    />
+                                                )}
+                                            />
+                                            {condition.parameters?.find(p => p.name === "value")?.value && (
+                                                <Typography
+                                                    sx={{
+                                                        fontSize: 10,
+                                                        mt: 0.5,
+                                                        px: 1,
+                                                        py: 0.25,
+                                                        borderRadius: 0.5,
+                                                        display: "inline-block",
+                                                        fontWeight: 600,
+                                                        backgroundColor: condition.parameters?.find(p => p.name === "value")?.type === "PARAMETER" ? "#e3f2fd" : "#fff3e0",
+                                                        color: condition.parameters?.find(p => p.name === "value")?.type === "PARAMETER" ? "#1976d2" : "#f57c00"
+                                                    }}
+                                                >
+                                                    {condition.parameters?.find(p => p.name === "value")?.type === "PARAMETER" ? "📊 PARAMETER" : "📝 CONSTANT"}
+                                                </Typography>
                                             )}
-                                            sx={{ width: "100%" }}
-                                        />
+                                        </Box>
                                     )}
                                 </Box>
                             )}

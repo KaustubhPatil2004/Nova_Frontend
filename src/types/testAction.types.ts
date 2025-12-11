@@ -133,7 +133,7 @@ export interface ConditionItem {
     // For ACTION type
     action?: string;
     actionId?: string;
-    parameters?: { name: string; value: string }[];
+    parameters?: { name: string; value: string; type?: "PARAMETER" | "CONSTANT" }[];
     negate?: boolean; // For "is not visible", etc.
 }
 

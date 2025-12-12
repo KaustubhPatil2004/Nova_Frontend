@@ -9,7 +9,7 @@ COPY package.json ./
 COPY package-lock.json* ./
 
 # Install dependencies
-RUN npm ci --only=production
+RUN npm ci
 
 ENV VITE_BASE_URL=http://localhost:3000
 ENV VITE_WS_URL=ws://localhost:3000

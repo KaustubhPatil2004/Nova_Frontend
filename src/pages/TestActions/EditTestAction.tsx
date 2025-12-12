@@ -23,10 +23,10 @@ export default function EditTestAction() {
     const [error, setError] = useState<string | null>(null);
 
     // Browser configuration state
-    const [browserUrl, setBrowserUrl] = useState('');
+    const [browserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
-    const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
-    const [autoConnectBrowser, setAutoConnectBrowser] = useState(false);
+    // const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
+    const [autoConnectBrowser] = useState(false);
 
     // Get context from URL params if available
     const contextFromUrl = searchParams.get('context');
@@ -113,25 +113,25 @@ export default function EditTestAction() {
 
     // Handle browser connection status changes
     const handleConnectionChange = (status: 'connecting' | 'connected' | 'disconnected') => {
-        setConnectionStatus(status);
+        // setConnectionStatus(status);
         console.log('Browser connection status:', status);
     };
 
     // Handle screenshot capture
-    const handleScreenshot = (imageData: string) => {
-        console.log('Screenshot captured:', imageData.length, 'bytes');
-        // Here you could save the screenshot or show it in the UI
-    };
+    // const handleScreenshot = (imageData: string) => {
+    //     console.log('Screenshot captured:', imageData.length, 'bytes');
+    //     // Here you could save the screenshot or show it in the UI
+    // };
 
     // Connect browser with current settings
-    const connectBrowser = () => {
-        if (!browserUrl.trim()) {
-            setError('Please enter a URL to connect');
-            return;
-        }
-        setAutoConnectBrowser(true);
-        setError(null);
-    };
+    // const connectBrowser = () => {
+    //     if (!browserUrl.trim()) {
+    //         setError('Please enter a URL to connect');
+    //         return;
+    //     }
+    //     setAutoConnectBrowser(true);
+    //     setError(null);
+    // };
 
     if (isLoading) {
         return (

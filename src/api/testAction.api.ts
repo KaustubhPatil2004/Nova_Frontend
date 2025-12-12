@@ -1,4 +1,4 @@
-import { CreateActionRequest, CreateActionResponse, getActionResponse, getActionSummaryResponse, GetAllActionsResponse, TestCommands } from "@/types/testAction.types";
+import { CreateActionRequest, CreateActionResponse, getActionResponse, getActionSummaryResponse, GetAllActionsResponse, getPlaywrightConditionResponse, TestCommands } from "@/types/testAction.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function createAction(createActionData:CreateActionRequest): Promise<ApiResponse<CreateActionResponse>>{
@@ -29,6 +29,13 @@ export async function getActionById(actionId:string): Promise<ApiResponse<getAct
 export async function getAllPlaywrightCommands():Promise<ApiResponse<TestCommands[]>>{
     const response = await ApiClient.request<TestCommands[]>({
         url:`${import.meta.env.VITE_BASE_URL}/test-actions/playwright/commands`,
+        method:'GET',
+    });
+    return response;
+}
+export async function getAllPlaywrightConditions():Promise<ApiResponse<getPlaywrightConditionResponse>>{
+    const response = await ApiClient.request<getPlaywrightConditionResponse>({
+        url:`${import.meta.env.VITE_BASE_URL}/test-actions/playwright/conditions`,
         method:'GET',
     });
     return response;

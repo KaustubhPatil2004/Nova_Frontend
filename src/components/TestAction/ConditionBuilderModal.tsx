@@ -20,7 +20,7 @@ import {
     Autocomplete
 } from "@mui/material";
 import { Add as AddIcon, Delete as DeleteIcon } from "@mui/icons-material";
-import { StatementCondition, StatementType, ConditionItem, Parameter, Locators } from "@/types/testAction.types";
+import { StatementCondition, StatementType, ConditionItem, Parameter, Locators, ComparisonOperator, ConditionAction } from "@/types/testAction.types";
 
 interface ConditionBuilderModalProps {
     open: boolean;
@@ -30,6 +30,8 @@ interface ConditionBuilderModalProps {
     existingCondition?: StatementCondition;
     parameters?: Parameter[];
     locators?: Locators;
+    comparisonOperators?: ComparisonOperator[];
+    conditionActions?: ConditionAction[];
 }
 
 const COMPARISON_OPERATORS = [
@@ -60,7 +62,9 @@ export default function ConditionBuilderModal({
     statementType,
     existingCondition,
     parameters = [],
-    locators
+    locators,
+    comparisonOperators = COMPARISON_OPERATORS,
+    conditionActions = CONDITION_ACTIONS
 }: ConditionBuilderModalProps) {
     const [conditionType, setConditionType] = useState<"SIMPLE" | "COMPOUND">("SIMPLE");
     const [operator, setOperator] = useState<"AND" | "OR">("AND");
@@ -173,7 +177,7 @@ export default function ConditionBuilderModal({
         const condition = updated[index];
         if (condition.conditionType === "ACTION") {
             if (field === "action") {
-                const actionDef = CONDITION_ACTIONS.find(a => a.action === value);
+                const actionDef = conditionActions.find(a => a.action === value);
                 condition.action = value as string;
                 condition.parameters = [{ name: "locator", value: "", type: "CONSTANT" }];
                 if (actionDef?.hasValue) {
@@ -382,7 +386,7 @@ export default function ConditionBuilderModal({
                                                 value={condition.comparison || "=="}
                                                 onChange={(e) => handleExpressionChange(index, "comparison", e.target.value)}
                                             >
-                                                {COMPARISON_OPERATORS.map(op => (
+                                                {comparisonOperators.map(op => (
                                                     <MenuItem key={op.value} value={op.value}>
                                                         {op.label}
                                                     </MenuItem>
@@ -437,7 +441,7 @@ export default function ConditionBuilderModal({
                                                 value={condition.action || "isVisible"}
                                                 onChange={(e) => handleActionChange(index, "action", e.target.value)}
                                             >
-                                                {CONDITION_ACTIONS.map(act => (
+                                                {conditionActions.map(act => (
                                                     <MenuItem key={act.action} value={act.action}>
                                                         {act.label}
                                                     </MenuItem>
@@ -473,7 +477,7 @@ export default function ConditionBuilderModal({
                                         sx={{ width: "100%" }}
                                     />
 
-                                    {CONDITION_ACTIONS.find(a => a.action === condition.action)?.hasValue && (
+                                    {conditionActions.find(a => a.action === condition.action)?.hasValue && (
                                         <Box sx={{ width: "100%" }}>
                                             <Autocomplete
                                                 freeSolo

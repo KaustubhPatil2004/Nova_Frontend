@@ -1,4 +1,4 @@
-import { getActionById, getAllPlaywrightCommands } from "@/api/testAction.api";
+import { getActionById, getAllPlaywrightCommands, getAllPlaywrightConditions } from "@/api/testAction.api";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
-import { ActionsData, Locators, TestCommands } from "@/types/testAction.types";
+import { ActionsData, ComparisonOperator, ConditionAction, Locators, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
 
 
@@ -34,6 +34,8 @@ export default function EditTestAction() {
     // TestEditor related state
     const [testCommands, setTestCommands] = useState<TestCommands[]>([]);
     const [locators, setLocators] = useState<Locators>({ "_id": "", "context": "", locators: [] });
+    const [conditionActions, setConditionActions] = useState<ConditionAction[]>([]);
+    const [comparisonOperators, setComparisonOperators] = useState<ComparisonOperator[]>([]);
 
     const fetchLocators = async () => {
         try {
@@ -86,10 +88,23 @@ export default function EditTestAction() {
             }
         }
 
+        async function fetchConditionDetails() {
+            try{
+                const response = await getAllPlaywrightConditions();
+                if (response.status === 200 || response.status === 304) {
+                    setConditionActions(response.data.conditionActions);
+                    setComparisonOperators(response.data.comparisonOperators);
+                }
+            }catch(err){
+                console.error('Error fetching condition details:', err);
+            }
+        }
+
         async function getRequiredData() {
             await fetchAction();
             await fetchTestCommands();
             await fetchLocators();
+            await fetchConditionDetails();
         }
 
         getRequiredData();
@@ -152,6 +167,8 @@ export default function EditTestAction() {
                         reloadLocators={fetchLocators}
                         actionName={action?.actionName ||`Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
                         actionParameters={action?.parameters || []}
+                        conditionActions={conditionActions}
+                        comparisonOperators={comparisonOperators}
                     />
                 </Panel>
 

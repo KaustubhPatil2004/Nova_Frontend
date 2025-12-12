@@ -179,3 +179,20 @@ export interface EditorStep {
     // For STATEMENT type
     statement?: StatementBlock;
 }
+
+export interface ComparisonOperator{
+    label: string;
+    value: string;
+}
+
+export interface ConditionAction{
+    action: string;
+    label: string;
+    hasLocator: boolean;
+    hasValue?: boolean;
+}
+
+export interface getPlaywrightConditionResponse{
+    comparisonOperators: ComparisonOperator[];
+    conditionActions: ConditionAction[];
+}

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
 import { ExpandMore, ExpandLess } from "@mui/icons-material";
-import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig } from "@/types/testAction.types";
+import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
@@ -21,9 +21,11 @@ interface EditorProps {
     reloadLocators: () => Promise<void>;
     actionName: string;
     actionParameters?: Parameter[] | [];
+    conditionActions: ConditionAction[];
+    comparisonOperators: ComparisonOperator[];
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -1155,6 +1157,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     existingCondition={steps[activeStatementConfig.stepIdx]?.statement?.condition}
                     parameters={actionParametersState}
                     locators={locators}
+                    conditionActions={conditionActions}
+                    comparisonOperators={comparisonOperators}
                 />
             )}
 

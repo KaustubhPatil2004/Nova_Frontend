@@ -8,28 +8,21 @@ import {
     Box,
     Typography,
     IconButton,
-    Divider,
-    Grid,
     FormControl,
     InputLabel,
     Select,
     MenuItem,
     Chip,
-    Paper,
     Card,
     CardContent,
-    Slide,
-    Fade
+    Slide
 } from "@mui/material";
+// Grid component removed - using Box for layout instead
 import {
     Close as CloseIcon,
     Add as AddIcon,
     Save as SaveIcon,
-    Code as CodeIcon,
-    PlayArrow as PlayIcon,
-    Settings as SettingsIcon,
-    Description as DescriptionIcon,
-    Label as LabelIcon
+    Code as CodeIcon
 } from "@mui/icons-material";
 import { useState, forwardRef } from "react";
 import { useTheme } from "@mui/material/styles";
@@ -196,9 +189,9 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
             </DialogTitle>
 
             <DialogContent sx={{ p: 4, backgroundColor: '#fafafa' }}>
-                <Grid container spacing={3}>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {/* Basic Information Section */}
-                    <Grid item xs={12}>
+                    <Box>
                         <Card sx={{ 
                             mb: 2, 
                             boxShadow: 'none', 
@@ -218,8 +211,8 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                     Basic Information
                                 </Typography>
                                 
-                                <Grid container spacing={2}>
-                                    <Grid item xs={12} sm={6}>
+                                <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
+                                    <Box sx={{ flex: 1 }}>
                                         <TextField
                                             label="Action Name"
                                             value={formData.name}
@@ -235,9 +228,9 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                                 }
                                             }}
                                         />
-                                    </Grid>
+                                    </Box>
 
-                                    <Grid item xs={12} sm={6}>
+                                    <Box sx={{ flex: 1 }}>
                                         <FormControl fullWidth>
                                             <InputLabel>Category</InputLabel>
                                             <Select
@@ -254,9 +247,10 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                                 ))}
                                             </Select>
                                         </FormControl>
-                                    </Grid>
+                                    </Box>
+                                </Box>
 
-                                    <Grid item xs={12} sm={6}>
+                                <Box>
                                         <FormControl fullWidth>
                                             <InputLabel>Action Type</InputLabel>
                                             <Select
@@ -273,9 +267,9 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                                 ))}
                                             </Select>
                                         </FormControl>
-                                    </Grid>
+                                    </Box>
 
-                                    <Grid item xs={12}>
+                                <Box sx={{ mt: 2 }}>
                                         <TextField
                                             label="Description"
                                             value={formData.description}
@@ -292,16 +286,15 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                                 }
                                             }}
                                         />
-                                    </Grid>
-                                </Grid>
+                                </Box>
                             </CardContent>
                         </Card>
-                    </Grid>
+                    </Box>
 
 
 
                     {/* Parameters Section */}
-                    <Grid item xs={12}>
+                    <Box>
                         <Card sx={{ 
                             mb: 2, 
                             boxShadow: 'none', 
@@ -415,10 +408,10 @@ export default function AddActionPopup({ open, onClose, onSave }: AddActionPopup
                                 </Box>
                             </CardContent>
                         </Card>
-                    </Grid>
+                    </Box>
 
                     {/* Implementation Code Section */}
-                    <Grid item xs={12}>
+                    <Box>
                         <Card sx={{ 
                             boxShadow: 'none', 
                             border: `1px solid ${theme.palette.divider}`,
@@ -475,8 +468,8 @@ function executeAction(${formData.parameters.length > 0 ? formData.parameters.jo
                                 />
                             </CardContent>
                         </Card>
-                    </Grid>
-                </Grid>
+                    </Box>
+                </Box>
             </DialogContent>
 
             {/* Enhanced Footer */}

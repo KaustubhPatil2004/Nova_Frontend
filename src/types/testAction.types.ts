@@ -145,6 +145,7 @@ export interface LoopConfig {
     step?: number;
     condition?: StatementCondition;
     collection?: string;
+    collectionType?: "PARAMETER" | "CUSTOM_LIST";
     itemVariable?: string;
 }
 export interface StatementBlock {

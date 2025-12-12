@@ -182,8 +182,63 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         setActionNameValue(actionName);
     }, [existingSteps, testCommands]);
 
+    // Function to collect iterator/item variables from parent loop statements
+    const getLoopIteratorParameters = useCallback((currentStepIdx: number): Parameter[] => {
+        const iteratorParams: Parameter[] = [];
+        const currentDepth = steps[currentStepIdx]?.depth || 0;
+        
+        // Look backwards through steps to find parent loop statements
+        // Track which depths we've found loops for to avoid duplicates and siblings
+        const foundLoopDepths = new Set<number>();
+        
+        for (let i = currentStepIdx - 1; i >= 0; i--) {
+            const step = steps[i];
+            
+            // Only consider steps that could be parents (depth < currentDepth)
+            // and that we haven't already found a loop for at this depth
+            if (step.depth < currentDepth && step.statement && !foundLoopDepths.has(step.depth)) {
+                const { statementType, loopConfig } = step.statement;
+                const loopStatements = ['FOR_LOOP', 'WHILE_LOOP', 'FOR_EACH'];
+                
+                if (loopStatements.includes(statementType)) {
+                    // Mark this depth as having a loop found
+                    foundLoopDepths.add(step.depth);
+                    
+                    if (statementType === 'FOR_LOOP' && loopConfig?.iterator) {
+                        iteratorParams.push({
+                            name: loopConfig.iterator,
+                            type: 'number',
+                            paramType: 'local',
+                            description: `FOR loop iterator variable`
+                        });
+                    }
+                    
+                    if (statementType === 'FOR_EACH' && loopConfig?.itemVariable) {
+                        iteratorParams.push({
+                            name: loopConfig.itemVariable,
+                            type: 'string',
+                            paramType: 'local',
+                            description: `FOR_EACH loop item variable`
+                        });
+                    }
+                    
+                    if (statementType === 'WHILE_LOOP' && loopConfig?.iterator) {
+                        iteratorParams.push({
+                            name: loopConfig.iterator,
+                            type: 'number',
+                            paramType: 'local',
+                            description: `WHILE loop iterator variable`
+                        });
+                    }
+                }
+            }
+        }
+        
+        return iteratorParams;
+    }, [steps]);
+
     // Enhanced suggestion logic - includes both actions and statements
-    const getSuggestions = (query: string, depth: number) => {
+    const getSuggestions = (query: string, _depth: number) => {
         const actionSuggestions = testCommands
             .filter(cmd =>
                 cmd.action.toLowerCase().includes(query.toLowerCase()) ||
@@ -695,7 +750,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 return `for i from 1 to 10`;
             case "FOR_EACH":
                 if (statement.loopConfig) {
-                    return `for each ${statement.loopConfig.iterator} in ${statement.loopConfig.collection || 'collection'}`;
+                    const itemVar = statement.loopConfig.itemVariable || "item";
+                    let collectionDisplay = statement.loopConfig.collection || "collection";
+                    
+                    // Show different display based on collection type
+                    if (statement.loopConfig.collectionType === "CUSTOM_LIST" && statement.loopConfig.collection) {
+                        collectionDisplay = `[${statement.loopConfig.collection}]`;
+                    } else if (statement.loopConfig.collectionType === "PARAMETER" && statement.loopConfig.collection) {
+                        collectionDisplay = `{{${statement.loopConfig.collection}}}`;
+                    }
+                    
+                    return `for each ${itemVar} in ${collectionDisplay}`;
                 }
                 return `for each item in collection`;
             default:
@@ -1081,6 +1146,23 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 <Box sx={{ px: 3, py: 2 }}>
                     <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                        {/* Loop iterator parameters first (if any) */}
+                        {currentParamIdx && getLoopIteratorParameters(currentParamIdx.stepIdx).map((lp) => (
+                            <Box key={`loop-${lp.name}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                <input
+                                    type="radio"
+                                    id={`param-radio-${lp.name}`}
+                                    name="paramChoice"
+                                    checked={selectedActionParameterName === lp.name}
+                                    onChange={() => setSelectedActionParameterName(lp.name)}
+                                    style={{ accentColor: "#7b1fa2", width: 16, height: 16 }}
+                                />
+                                <label htmlFor={`param-radio-${lp.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                    {lp.name} | <b style={{ color: "#7b1fa2" }}>LOOP</b>
+                                </label>
+                            </Box>
+                        ))}
+                        {/* Regular action parameters */}
                         {actionParametersState.map((ap) => {
                             if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
                                 return (
@@ -1155,7 +1237,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     onSave={handleConditionSave}
                     statementType={activeStatementConfig.statementType}
                     existingCondition={steps[activeStatementConfig.stepIdx]?.statement?.condition}
-                    parameters={actionParametersState}
+                    parameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
                     locators={locators}
                     conditionActions={conditionActions}
                     comparisonOperators={comparisonOperators}
@@ -1170,6 +1252,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     onSave={handleLoopConfigSave}
                     statementType={activeStatementConfig.statementType}
                     existingConfig={steps[activeStatementConfig.stepIdx]?.statement?.loopConfig}
+                    availableParameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
                 />
             )}
         </Paper>

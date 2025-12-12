@@ -8,9 +8,16 @@ import {
     Box,
     TextField,
     Typography,
-    Divider
+    Divider,
+    FormControl,
+    FormLabel,
+    RadioGroup,
+    FormControlLabel,
+    Radio,
+    Autocomplete,
+    Chip
 } from "@mui/material";
-import { LoopConfig, StatementType, StatementCondition } from "@/types/testAction.types";
+import { LoopConfig, StatementType, StatementCondition, Parameter } from "@/types/testAction.types";
 
 interface LoopConfigModalProps {
     open: boolean;
@@ -18,6 +25,7 @@ interface LoopConfigModalProps {
     onSave: (config: LoopConfig) => void;
     statementType: StatementType;
     existingConfig?: LoopConfig;
+    availableParameters?: Parameter[];
 }
 
 export default function LoopConfigModal({
@@ -25,7 +33,8 @@ export default function LoopConfigModal({
     onClose,
     onSave,
     statementType,
-    existingConfig
+    existingConfig,
+    availableParameters = []
 }: LoopConfigModalProps) {
     const [loopType, setLoopType] = useState<"FOR" | "WHILE" | "FOR_EACH">("FOR");
     const [iterator, setIterator] = useState<string>("i");
@@ -33,8 +42,20 @@ export default function LoopConfigModal({
     const [end, setEnd] = useState<number>(10);
     const [step, setStep] = useState<number>(1);
     const [collection, setCollection] = useState<string>("");
+    const [collectionType, setCollectionType] = useState<"PARAMETER" | "CUSTOM_LIST">("PARAMETER");
+    const [customListItems, setCustomListItems] = useState<string[]>([]);
     const [itemVariable, setItemVariable] = useState<string>("item");
     const [condition, setCondition] = useState<StatementCondition | undefined>(undefined);
+
+    // Filter parameters that could be collections (arrays, lists, etc.)
+    const collectionParameters = availableParameters.filter(param => 
+        param.type.toLowerCase().includes('array') || 
+        param.type.toLowerCase().includes('list') ||
+        param.type.toLowerCase().includes('collection') ||
+        param.paramType === 'input' || 
+        param.paramType === 'inputoutput' ||
+        param.paramType === 'local'
+    );
 
     useEffect(() => {
         if (existingConfig) {
@@ -44,8 +65,14 @@ export default function LoopConfigModal({
             setEnd(existingConfig.end || 10);
             setStep(existingConfig.step || 1);
             setCollection(existingConfig.collection || "");
+            setCollectionType(existingConfig.collectionType || "PARAMETER");
             setItemVariable(existingConfig.itemVariable || "item");
             setCondition(existingConfig.condition);
+            
+            // Parse custom list if it exists and is comma-separated
+            if (existingConfig.collectionType === "CUSTOM_LIST" && existingConfig.collection) {
+                setCustomListItems(existingConfig.collection.split(',').map(item => item.trim()));
+            }
         } else {
             // Set defaults based on statement type
             if (statementType === "FOR_LOOP") {
@@ -59,12 +86,21 @@ export default function LoopConfigModal({
             } else if (statementType === "FOR_EACH") {
                 setLoopType("FOR_EACH");
                 setCollection("");
+                setCollectionType("PARAMETER");
                 setItemVariable("item");
+                setCustomListItems([]);
             }
         }
     }, [existingConfig, statementType, open]);
 
     const handleSave = () => {
+        let finalCollection = collection;
+        
+        // If custom list, join the items with commas
+        if (collectionType === "CUSTOM_LIST" && customListItems.length > 0) {
+            finalCollection = customListItems.join(', ');
+        }
+
         const config: LoopConfig = {
             loopType,
             iterator: loopType === "FOR" ? iterator : undefined,
@@ -72,7 +108,8 @@ export default function LoopConfigModal({
             end: loopType === "FOR" ? end : undefined,
             step: loopType === "FOR" ? step : undefined,
             condition: loopType === "WHILE" ? condition : undefined,
-            collection: loopType === "FOR_EACH" ? collection : undefined,
+            collection: loopType === "FOR_EACH" ? finalCollection : undefined,
+            collectionType: loopType === "FOR_EACH" ? collectionType : undefined,
             itemVariable: loopType === "FOR_EACH" ? itemVariable : undefined
         };
         onSave(config);
@@ -81,13 +118,28 @@ export default function LoopConfigModal({
 
     const isValid = () => {
         if (loopType === "FOR") {
-            return iterator.trim() !== "" && start <= end;
+            return iterator.trim() !== "";
         } else if (loopType === "FOR_EACH") {
-            return collection.trim() !== "" && itemVariable.trim() !== "";
+            if (collectionType === "PARAMETER") {
+                return collection.trim() !== "" && itemVariable.trim() !== "";
+            } else {
+                return customListItems.length > 0 && itemVariable.trim() !== "";
+            }
         } else if (loopType === "WHILE") {
             return condition !== undefined;
         }
         return true;
+    };
+
+    // Handle adding custom list items
+    const addCustomListItem = (value: string) => {
+        if (value.trim() && !customListItems.includes(value.trim())) {
+            setCustomListItems([...customListItems, value.trim()]);
+        }
+    };
+
+    const removeCustomListItem = (index: number) => {
+        setCustomListItems(customListItems.filter((_, i) => i !== index));
     };
 
     const getTitle = () => {
@@ -107,7 +159,15 @@ export default function LoopConfigModal({
         if (loopType === "FOR") {
             return `for ${iterator} from ${start} to ${end}${step !== 1 ? ` step ${step}` : ''}`;
         } else if (loopType === "FOR_EACH") {
-            return `for each ${itemVariable} in ${collection || "collection"}`;
+            let collectionDisplay = "collection";
+            if (collectionType === "CUSTOM_LIST" && customListItems.length > 0) {
+                collectionDisplay = `[${customListItems.join(', ')}]`;
+            } else if (collectionType === "PARAMETER" && collection) {
+                collectionDisplay = `{{${collection}}}`;
+            } else if (collectionType === "PARAMETER") {
+                collectionDisplay = "parameter";
+            }
+            return `for each ${itemVariable} in ${collectionDisplay}`;
         } else if (loopType === "WHILE") {
             if (condition) {
                 const cond = condition.conditions[0];
@@ -135,6 +195,9 @@ export default function LoopConfigModal({
                             onChange={(e) => setIterator(e.target.value)}
                             placeholder="e.g., i, index, counter"
                             fullWidth
+                            sx={{
+                                mt:1
+                            }}
                         />
                         
                         <Box sx={{ display: "flex", gap: 2 }}>
@@ -182,19 +245,107 @@ export default function LoopConfigModal({
                             onChange={(e) => setItemVariable(e.target.value)}
                             placeholder="e.g., item, element, row"
                             fullWidth
-                        />
-                        
-                        <TextField
-                            label="Collection"
-                            size="small"
-                            value={collection}
-                            onChange={(e) => setCollection(e.target.value)}
-                            placeholder="e.g., items, users, data"
-                            fullWidth
+                            sx={{ mt: 1 }}
                         />
 
+                        <FormControl>
+                            <FormLabel sx={{ fontSize: 14, fontWeight: 600, mb: 1 }}>
+                                Collection Source
+                            </FormLabel>
+                            <RadioGroup
+                                row
+                                value={collectionType}
+                                onChange={(e) => setCollectionType(e.target.value as "PARAMETER" | "CUSTOM_LIST")}
+                            >
+                                <FormControlLabel 
+                                    value="PARAMETER" 
+                                    control={<Radio size="small" />} 
+                                    label="Parameter" 
+                                />
+                                <FormControlLabel 
+                                    value="CUSTOM_LIST" 
+                                    control={<Radio size="small" />} 
+                                    label="Custom List" 
+                                />
+                            </RadioGroup>
+                        </FormControl>
+
+                        {collectionType === "PARAMETER" ? (
+                            <Autocomplete
+                                size="small"
+                                options={collectionParameters}
+                                getOptionLabel={(option) => option.name}
+                                value={collectionParameters.find(p => p.name === collection) || null}
+                                onChange={(_, value) => setCollection(value?.name || "")}
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        label="Select Parameter"
+                                        placeholder="Choose a parameter that contains a collection"
+                                    />
+                                )}
+                                renderOption={(props, option) => (
+                                    <Box component="li" {...props}>
+                                        <Box>
+                                            <Typography sx={{ fontSize: 13, fontWeight: 500 }}>
+                                                {option.name}
+                                            </Typography>
+                                            <Typography sx={{ fontSize: 11, color: "#666" }}>
+                                                {option.type} • {option.paramType}
+                                            </Typography>
+                                        </Box>
+                                    </Box>
+                                )}
+                            />
+                        ) : (
+                            <Box>
+                                <TextField
+                                    size="small"
+                                    label="Add Items"
+                                    placeholder="Type items separated by commas or press Enter"
+                                    fullWidth
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            const target = e.target as HTMLInputElement;
+                                            const value = target.value.trim();
+                                            if (value) {
+                                                addCustomListItem(value);
+                                                target.value = '';
+                                            }
+                                        }
+                                    }}
+                                    onChange={(e) => {
+                                        const value = e.target.value;
+                                        if (value.includes(',')) {
+                                            const items = value.split(',').map(item => item.trim()).filter(Boolean);
+                                            items.forEach(addCustomListItem);
+                                            e.target.value = '';
+                                        }
+                                    }}
+                                />
+                                
+                                {customListItems.length > 0 && (
+                                    <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+                                        {customListItems.map((item, index) => (
+                                            <Chip
+                                                key={index}
+                                                label={item}
+                                                size="small"
+                                                onDelete={() => removeCustomListItem(index)}
+                                                sx={{ fontSize: 12 }}
+                                            />
+                                        ))}
+                                    </Box>
+                                )}
+                            </Box>
+                        )}
+
                         <Typography sx={{ fontSize: 12, color: "#666", mt: 1 }}>
-                            The loop will iterate over each <strong>{itemVariable || "item"}</strong> in <strong>{collection || "collection"}</strong>.
+                            {collectionType === "PARAMETER" ? (
+                                <>The loop will iterate over each <strong>{itemVariable || "item"}</strong> in parameter <strong>{collection || "[select parameter]"}</strong>.</>
+                            ) : (
+                                <>The loop will iterate over each <strong>{itemVariable || "item"}</strong> in the custom list: <strong>[{customListItems.length > 0 ? customListItems.join(', ') : 'add items above'}]</strong>.</>
+                            )}
                         </Typography>
                     </Box>
                 )}

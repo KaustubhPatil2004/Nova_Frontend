@@ -17,7 +17,8 @@ import {
     Divider,
     Checkbox,
     FormControlLabel,
-    Autocomplete
+    Autocomplete,
+    Chip
 } from "@mui/material";
 import { Add as AddIcon, Delete as DeleteIcon } from "@mui/icons-material";
 import { StatementCondition, StatementType, ConditionItem, Parameter, Locators, ComparisonOperator, ConditionAction } from "@/types/testAction.types";
@@ -80,6 +81,9 @@ export default function ConditionBuilderModal({
     // Get suggestions for autocomplete
     const parameterNames = parameters.map(p => p.name);
     const locatorNames = locators?.locators?.map(l => l.locatorName) || [];
+    
+    // Separate loop iterator parameters from regular parameters
+    const loopIteratorParams = parameters.filter(p => p.paramType === 'local');
 
     useEffect(() => {
         if (existingCondition && open) {
@@ -355,6 +359,26 @@ export default function ConditionBuilderModal({
                                                 options={parameterNames}
                                                 value={condition.leftOperand || ""}
                                                 onInputChange={(_, newValue) => handleExpressionChange(index, "leftOperand", newValue)}
+                                                renderOption={(props, option) => {
+                                                    const isLoopIterator = loopIteratorParams.some(p => p.name === option);
+                                                    return (
+                                                        <Box component="li" {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                            <span>{option}</span>
+                                                            {isLoopIterator && (
+                                                                <Chip 
+                                                                    size="small" 
+                                                                    label="LOOP" 
+                                                                    sx={{ 
+                                                                        fontSize: 10, 
+                                                                        height: 18,
+                                                                        backgroundColor: '#f3e5f5',
+                                                                        color: '#7b1fa2'
+                                                                    }} 
+                                                                />
+                                                            )}
+                                                        </Box>
+                                                    );
+                                                }}
                                                 renderInput={(params) => (
                                                     <TextField
                                                         {...params}
@@ -402,6 +426,26 @@ export default function ConditionBuilderModal({
                                                     options={parameterNames}
                                                     value={condition.rightOperand || ""}
                                                     onInputChange={(_, newValue) => handleExpressionChange(index, "rightOperand", newValue)}
+                                                    renderOption={(props, option) => {
+                                                        const isLoopIterator = loopIteratorParams.some(p => p.name === option);
+                                                        return (
+                                                            <Box component="li" {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                                <span>{option}</span>
+                                                                {isLoopIterator && (
+                                                                    <Chip 
+                                                                        size="small" 
+                                                                        label="LOOP" 
+                                                                        sx={{ 
+                                                                            fontSize: 10, 
+                                                                            height: 18,
+                                                                            backgroundColor: '#f3e5f5',
+                                                                            color: '#7b1fa2'
+                                                                        }} 
+                                                                    />
+                                                                )}
+                                                            </Box>
+                                                        );
+                                                    }}
                                                     renderInput={(params) => (
                                                         <TextField
                                                             {...params}
@@ -485,6 +529,26 @@ export default function ConditionBuilderModal({
                                                 options={parameterNames}
                                                 value={condition.parameters?.find(p => p.name === "value")?.value || ""}
                                                 onInputChange={(_, newValue) => handleActionChange(index, "value", newValue)}
+                                                renderOption={(props, option) => {
+                                                    const isLoopIterator = loopIteratorParams.some(p => p.name === option);
+                                                    return (
+                                                        <Box component="li" {...props} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                                                            <span>{option}</span>
+                                                            {isLoopIterator && (
+                                                                <Chip 
+                                                                    size="small" 
+                                                                    label="LOOP" 
+                                                                    sx={{ 
+                                                                        fontSize: 10, 
+                                                                        height: 18,
+                                                                        backgroundColor: '#f3e5f5',
+                                                                        color: '#7b1fa2'
+                                                                    }} 
+                                                                />
+                                                            )}
+                                                        </Box>
+                                                    );
+                                                }}
                                                 renderInput={(params) => (
                                                     <TextField
                                                         {...params}

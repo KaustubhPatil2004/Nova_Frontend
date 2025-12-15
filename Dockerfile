@@ -26,8 +26,8 @@ FROM nginx:alpine AS runner
 # Copy built files from builder stage to nginx html directory
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Copy custom nginx config if needed (optional)
-# COPY nginx.conf /etc/nginx/nginx.conf
+# Copy custom nginx config
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Expose port 80 for nginx
 EXPOSE 80

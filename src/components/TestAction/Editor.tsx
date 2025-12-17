@@ -11,6 +11,7 @@ import ActionParameterModal from "./ActionParameterModal";
 import { STATEMENT_CONFIGS } from "@/config/statementConfig";
 import ConditionBuilderModal from "./ConditionBuilderModal";
 import LoopConfigModal from "./LoopConfigModal";
+import AddApiModal from "./AddApiModal";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -35,6 +36,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [suggestionBoxPosition, setSuggestionBoxPosition] = useState<"bottom" | "top">("bottom");
     const [actionNameValue, setActionNameValue] = useState<string>("");
     const [actionParameterModalOpen, setActionParameterModalOpen] = useState<boolean>(false);
+    const [addApiModalOpen, setAddApiModalOpen] = useState<boolean>(false);
     const [actionParametersState, setActionParameters] = useState<Parameter[] | []>(actionParameters || []);
     const [customParamModalOpen, setCustomParamModalOpen] = useState(false);
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
@@ -1085,6 +1087,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         startIcon={<Settings />}
                         sx={{
                             textTransform: "none",
+                            color: "#c0c0c0ff",
+                            "&:hover": { backgroundColor: "rgba(114, 114, 114, 0.1)", borderColor: "#c0c0c0ff" },
+                            height: "32px",
+                            borderColor: "#c0c0c0ff"
+                        }}
+                        onClick={() => setAddApiModalOpen(!addApiModalOpen)}
+                    >
+                        Add API
+                    </Button>
+                    <Button
+                        variant="outlined"
+                        startIcon={<Settings />}
+                        sx={{
+                            textTransform: "none",
                             color: "#7C3AED",
                             "&:hover": { backgroundColor: "rgba(124, 58, 237, 0.1)" },
                             height: "32px",
@@ -1138,6 +1154,18 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 onAddNewParameter={() => console.log("Add new parameter")}
                 existingParameters={actionParametersState || []}
                 onParameterSave={updateParameters}
+            />
+            {/* Add API Modal */}
+            <AddApiModal
+                open={addApiModalOpen}
+                onClose={() => setAddApiModalOpen(false)}
+                ariaLabelledby="add-api-modal-title"
+                ariaDescribedby="add-api-modal-description"
+                parameters={actionParametersState || []}
+                onApiAdd={(api:any) => {
+                    console.log("API added:", api);
+                    setAddApiModalOpen(false);
+                }}
             />
 
             {/* Step parameter selector */}

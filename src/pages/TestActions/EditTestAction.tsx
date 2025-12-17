@@ -11,6 +11,9 @@ import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
 import { ActionsData, ComparisonOperator, ConditionAction, Locators, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
+import { TestApiResponse } from "@/types/testApi.types";
+import { getTestApisByContext } from "@/api/testApi.api";
+import { ApiResponse } from "@/utils/api-client";
 
 
 export default function EditTestAction() {
@@ -36,6 +39,7 @@ export default function EditTestAction() {
     const [locators, setLocators] = useState<Locators>({ "_id": "", "context": "", locators: [] });
     const [conditionActions, setConditionActions] = useState<ConditionAction[]>([]);
     const [comparisonOperators, setComparisonOperators] = useState<ComparisonOperator[]>([]);
+    const [testApis, setTestApis] = useState<TestApiResponse[]>([]);
 
     const fetchLocators = async () => {
         try {
@@ -100,11 +104,26 @@ export default function EditTestAction() {
             }
         }
 
+        async function fetchTestApis(){
+            try{
+                if(!browserContext && !contextFromUrl){
+                    return;
+                }
+                const response: ApiResponse<TestApiResponse[]> = await getTestApisByContext(contextFromUrl || browserContext);
+                if (response.status === 200 || response.status === 304) {
+                    setTestApis(response.data || []);
+                }
+            }catch(err){
+                console.error('Error fetching test APIs:', err);
+            }
+        }
+
         async function getRequiredData() {
             await fetchAction();
             await fetchTestCommands();
             await fetchLocators();
             await fetchConditionDetails();
+            await fetchTestApis();
         }
 
         getRequiredData();
@@ -169,6 +188,7 @@ export default function EditTestAction() {
                         actionParameters={action?.parameters || []}
                         conditionActions={conditionActions}
                         comparisonOperators={comparisonOperators}
+                        testApis={testApis}
                     />
                 </Panel>
 

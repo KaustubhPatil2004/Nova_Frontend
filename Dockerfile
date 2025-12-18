@@ -11,8 +11,8 @@ COPY package-lock.json* ./
 # Install dependencies
 RUN npm ci
 
-ENV VITE_BASE_URL=http://localhost:3000
-ENV VITE_WS_URL=ws://localhost:3000
+ENV VITE_BASE_URL=https://dev-api.healthrx.co.in/automation-nova-be
+ENV VITE_WS_URL=wss://dev-api.healthrx.co.in/automation-nova-be
 
 # Copy the entire project
 COPY . .

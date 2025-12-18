@@ -1174,7 +1174,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     }
 
     return (
-        <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
+        <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
             <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
                 <TextField
                     id="actionName"
@@ -1231,7 +1231,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             
             <Divider sx={{ border: "1px solid #eee" }} />
             
-            <Box ref={containerRef}>
+            <Box ref={containerRef} sx={{ mt: 2, mb: 4, flex: 1, overflowY: "auto", minHeight: 0 }}>
                 {steps.map((step, idx) => {
                     const visible = isStepVisible(idx);
                     if (!visible) return null;

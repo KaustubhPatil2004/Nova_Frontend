@@ -1,0 +1,52 @@
+trigger:
+  - main
+  - deploy
+
+resources:
+  repositories:
+    - repository: infra
+      type: git
+      name: eBH/infra
+      ref: main
+      
+
+pool: build-scaleset
+
+stages:
+  - stage: Build
+    displayName: Build
+    jobs:
+      - job: Build
+        displayName: Build
+        pool: build-scaleset
+        steps:
+          - task: Docker@2
+            inputs:
+              containerRegistry: "managedcare-acr01"
+              repository: "automation-nova-fe"
+              command: "buildAndPush"
+              Dockerfile: "**/Dockerfile"
+              tags: "$(Build.BuildId)"
+  - stage: Release
+    displayName: Deployment
+    jobs:
+      - job: Release
+        displayName: Release
+        pool: build-scaleset
+        steps:
+          - checkout: infra
+            fetchDepth: 1
+            persistCredentials: true
+
+          - task: BFHLReleaseTask@3
+            inputs:
+              root: "."
+              chartPath: "automation/automation-nova/fe"
+              argocdApplicationName: "automation-nova-fe"
+              valuesFilePath: "values-uat.yaml"
+              values: |
+                image.tag=$(Build.BuildId)
+              waitForSync: true
+              timeout: 1000
+              skipIfVersionMatches: false
+              argocdAppConfigPath: apps/automation/uat/automation-nova-fe.yaml

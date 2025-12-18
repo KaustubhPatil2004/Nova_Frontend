@@ -1,5 +1,5 @@
 import ApiClient, { ApiResponse } from "@/utils/api-client";
-import { Context, SaveContextResponse, SaveContextRequest, contextOption } from "@/types/context.types";
+import { Context, SaveContextResponse, contextOption } from "@/types/context.types";
 
 
 export async function getAllContexts(): Promise<ApiResponse<Context>> {

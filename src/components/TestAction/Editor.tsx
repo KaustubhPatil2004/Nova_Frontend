@@ -11,6 +11,10 @@ import ActionParameterModal from "./ActionParameterModal";
 import { STATEMENT_CONFIGS } from "@/config/statementConfig";
 import ConditionBuilderModal from "./ConditionBuilderModal";
 import LoopConfigModal from "./LoopConfigModal";
+import AddApiModal from "./AddApiModal";
+import { addTestApi } from "@/api/testApi.api";
+import { ApiResponse } from "@/utils/api-client";
+import { TestApiResponse } from "@/types/testApi.types";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -23,9 +27,10 @@ interface EditorProps {
     actionParameters?: Parameter[] | [];
     conditionActions: ConditionAction[];
     comparisonOperators: ComparisonOperator[];
+    testApis: TestApiResponse[];
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -35,6 +40,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [suggestionBoxPosition, setSuggestionBoxPosition] = useState<"bottom" | "top">("bottom");
     const [actionNameValue, setActionNameValue] = useState<string>("");
     const [actionParameterModalOpen, setActionParameterModalOpen] = useState<boolean>(false);
+    const [addApiModalOpen, setAddApiModalOpen] = useState<boolean>(false);
     const [actionParametersState, setActionParameters] = useState<Parameter[] | []>(actionParameters || []);
     const [customParamModalOpen, setCustomParamModalOpen] = useState(false);
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
@@ -478,10 +484,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             setSuggestions(getLocatorSuggestions(value));
             setShowSuggestions(!!value.trim());
             setHighlightIndex(-1);
+        } else if (action?.actionId === "API_001" && paramDef?.name === "apiName") {
+            const apiSuggestions = testApis?.filter(api =>
+                api.apiName.toLowerCase().includes(value.toLowerCase())
+            ).map(api => ({ ...api, isApi: true })) || [];
+            setSuggestions(apiSuggestions);
+            setShowSuggestions(!!value.trim());
+            setHighlightIndex(-1);
         } else {
             setShowSuggestions(false);
         }
-    }, [steps]);
+    }, [steps, testApis]);
 
     const handleLocatorSelect = (idx: number, paramName: string, locator: string) => {
         setSteps(prev => {
@@ -494,6 +507,26 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             } else {
                 parameters[paramIndex].value = locator;
                 parameters[paramIndex].type = "CUSTOM";
+            }
+            updated[idx].parameters = parameters;
+            return updated;
+        });
+        
+        setShowSuggestions(false);
+        setHighlightIndex(-1);
+    };
+
+    const handleApiSelect = (idx: number, paramName: string, apiName: string) => {
+        setSteps(prev => {
+            const updated = [...prev];
+            const parameters = updated[idx].parameters || [];
+            const paramIndex = parameters.findIndex(p => p.name === paramName);
+            
+            if (paramIndex === -1) {
+                parameters.push({ name: paramName, type: "API", value: apiName });
+            } else {
+                parameters[paramIndex].value = apiName;
+                parameters[paramIndex].type = "API";
             }
             updated[idx].parameters = parameters;
             return updated;
@@ -541,7 +574,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         handleActionSelect(idx, selected);
                     }
                 } else {
-                    handleLocatorSelect(idx, paramName, selected.locatorName);
+                    // Check if it's an API suggestion
+                    if (selected.isApi) {
+                        handleApiSelect(idx, paramName, selected.apiName);
+                    } else {
+                        handleLocatorSelect(idx, paramName, selected.locatorName);
+                    }
                 }
             }
         }
@@ -987,10 +1025,23 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                             onChange={(e) => handleParamInput(idx, param.name, e.target.value)}
                                             onFocus={() => {
                                                 setActiveInput({ stepIdx: idx, paramName: param.name });
-                                                if (isLocator) setSuggestions(getLocatorSuggestions(value));
+                                                if (isLocator) {
+                                                    setSuggestions(getLocatorSuggestions(value));
+                                                } else if (step.action?.actionId === "API_001" && param.name === "apiName") {
+                                                    const apiSuggestions = testApis?.filter(api =>
+                                                        api.apiName.toLowerCase().includes(value.toLowerCase())
+                                                    ).map(api => ({ ...api, isApi: true })) || [];
+                                                    setSuggestions(apiSuggestions);
+                                                }
                                             }}
                                             onDoubleClick={() => {
-                                                if (!isLocator) {
+                                                if (step.action?.actionId === "API_001" && param.name === "apiName") {
+                                                    // Show API suggestions
+                                                    const apiSuggestions = testApis?.map(api => ({ ...api, isApi: true })) || [];
+                                                    setSuggestions(apiSuggestions);
+                                                    setShowSuggestions(true);
+                                                    setHighlightIndex(-1);
+                                                } else if (!isLocator) {
                                                     setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
                                                     setCurrentParamName(param.name);
                                                     setCustomParamModalOpen(true);
@@ -1049,6 +1100,49 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                                 ))}
                                             </Box>
                                         )}
+                                        
+                                        {/* API suggestions */}
+                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && step.action?.actionId === "API_001" && param.name === "apiName" && suggestions.length > 0 && (
+                                            <Box className="suggestion-box" sx={{
+                                                position: "absolute",
+                                                mt: 1,
+                                                background: "#fafafaff",
+                                                border: "1px solid #444",
+                                                borderRadius: "6px",
+                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                                                maxHeight: "200px",
+                                                overflowY: "auto",
+                                                zIndex: 1000,
+                                                minWidth: "300px"
+                                            }}>
+                                                {suggestions.map((api: any, i) => (
+                                                    <Box
+                                                        key={api.apiName}
+                                                        sx={{
+                                                            px: 2,
+                                                            py: 1,
+                                                            fontSize: "13px",
+                                                            cursor: "pointer",
+                                                            fontFamily: "monospace",
+                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff",
+                                                            display: "flex",
+                                                            flexDirection: "column",
+                                                            gap: 0.5
+                                                        }}
+                                                        onMouseDown={() => handleApiSelect(idx, param.name, api.apiName)}
+                                                        onMouseOver={() => setHighlightIndex(i)}
+                                                    >
+                                                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
+                                                            {api.apiName}
+                                                        </Typography>
+                                                        <Typography variant="caption" sx={{ color: "#888", fontSize: "11px" }}>
+                                                            {api.method} - {api.url}
+                                                        </Typography>
+                                                    </Box>
+                                                ))}
+                                            </Box>
+                                        )}
                                     </Box>
                                 );
                             })}
@@ -1066,8 +1160,21 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         );
     };
 
+    const handleOnApiAdd = async (api:any)=>{
+        console.log('API add:', api);
+        const response:ApiResponse<TestApiResponse> = await addTestApi(api,context);
+        if (response.status === 200 || response.status === 201) {
+            toast.success('API added successfully!');
+            testApis.push(response.data);
+            setAddApiModalOpen(false);
+            // fetchApis();
+        } else {
+            toast.error('Failed to add API!\n'+response.statusText);
+        }
+    }
+
     return (
-        <Paper elevation={3} sx={{ height: '97.5vh', overflowY: 'auto', p: 2 }}>
+        <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
             <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
                 <TextField
                     id="actionName"
@@ -1080,6 +1187,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 />
                 
                 <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                    <Button
+                        variant="outlined"
+                        startIcon={<Settings />}
+                        sx={{
+                            textTransform: "none",
+                            color: "#c0c0c0ff",
+                            "&:hover": { backgroundColor: "rgba(114, 114, 114, 0.1)", borderColor: "#c0c0c0ff" },
+                            height: "32px",
+                            borderColor: "#c0c0c0ff"
+                        }}
+                        onClick={() => setAddApiModalOpen(!addApiModalOpen)}
+                    >
+                        Add API
+                    </Button>
                     <Button
                         variant="outlined"
                         startIcon={<Settings />}
@@ -1110,7 +1231,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             
             <Divider sx={{ border: "1px solid #eee" }} />
             
-            <Box ref={containerRef}>
+            <Box ref={containerRef} sx={{ mt: 2, mb: 4, flex: 1, overflowY: "auto", minHeight: 0 }}>
                 {steps.map((step, idx) => {
                     const visible = isStepVisible(idx);
                     if (!visible) return null;
@@ -1138,6 +1259,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 onAddNewParameter={() => console.log("Add new parameter")}
                 existingParameters={actionParametersState || []}
                 onParameterSave={updateParameters}
+            />
+            {/* Add API Modal */}
+            <AddApiModal
+                open={addApiModalOpen}
+                onClose={() => setAddApiModalOpen(false)}
+                ariaLabelledby="add-api-modal-title"
+                ariaDescribedby="add-api-modal-description"
+                parameters={actionParametersState || []}
+                onApiAdd={handleOnApiAdd}
             />
 
             {/* Step parameter selector */}

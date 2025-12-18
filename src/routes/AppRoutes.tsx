@@ -15,6 +15,7 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Dashboard />} />
       <Route path="/health-check" element={< div>OK</div>} />
+      <Route path="/health" element={< div>OK</div>} />
       <Route path="/dashboard" element={<Dashboard />} />
       <Route path="/test-actions" element={<TestActions />} />
       <Route path="/test-actions/:actionId" element={<EditTestAction />} />

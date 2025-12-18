@@ -11,6 +11,10 @@ import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
 import { ActionsData, ComparisonOperator, ConditionAction, Locators, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
+import { TestApiResponse } from "@/types/testApi.types";
+import { getTestApisByContext } from "@/api/testApi.api";
+import { ApiResponse } from "@/utils/api-client";
+import Toolbox from "@/components/TestAction/Toolbox";
 
 
 export default function EditTestAction() {
@@ -23,10 +27,10 @@ export default function EditTestAction() {
     const [error, setError] = useState<string | null>(null);
 
     // Browser configuration state
-    const [browserUrl, setBrowserUrl] = useState('');
+    const [browserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
-    const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
-    const [autoConnectBrowser, setAutoConnectBrowser] = useState(false);
+    // const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
+    const [autoConnectBrowser] = useState(false);
 
     // Get context from URL params if available
     const contextFromUrl = searchParams.get('context');
@@ -36,6 +40,7 @@ export default function EditTestAction() {
     const [locators, setLocators] = useState<Locators>({ "_id": "", "context": "", locators: [] });
     const [conditionActions, setConditionActions] = useState<ConditionAction[]>([]);
     const [comparisonOperators, setComparisonOperators] = useState<ComparisonOperator[]>([]);
+    const [testApis, setTestApis] = useState<TestApiResponse[]>([]);
 
     const fetchLocators = async () => {
         try {
@@ -89,14 +94,28 @@ export default function EditTestAction() {
         }
 
         async function fetchConditionDetails() {
-            try{
+            try {
                 const response = await getAllPlaywrightConditions();
                 if (response.status === 200 || response.status === 304) {
                     setConditionActions(response.data.conditionActions);
                     setComparisonOperators(response.data.comparisonOperators);
                 }
-            }catch(err){
+            } catch (err) {
                 console.error('Error fetching condition details:', err);
+            }
+        }
+
+        async function fetchTestApis() {
+            try {
+                if (!browserContext && !contextFromUrl) {
+                    return;
+                }
+                const response: ApiResponse<TestApiResponse[]> = await getTestApisByContext(contextFromUrl || browserContext);
+                if (response.status === 200 || response.status === 304) {
+                    setTestApis(response.data || []);
+                }
+            } catch (err) {
+                console.error('Error fetching test APIs:', err);
             }
         }
 
@@ -105,6 +124,7 @@ export default function EditTestAction() {
             await fetchTestCommands();
             await fetchLocators();
             await fetchConditionDetails();
+            await fetchTestApis();
         }
 
         getRequiredData();
@@ -113,25 +133,25 @@ export default function EditTestAction() {
 
     // Handle browser connection status changes
     const handleConnectionChange = (status: 'connecting' | 'connected' | 'disconnected') => {
-        setConnectionStatus(status);
+        // setConnectionStatus(status);
         console.log('Browser connection status:', status);
     };
 
     // Handle screenshot capture
-    const handleScreenshot = (imageData: string) => {
-        console.log('Screenshot captured:', imageData.length, 'bytes');
-        // Here you could save the screenshot or show it in the UI
-    };
+    // const handleScreenshot = (imageData: string) => {
+    //     console.log('Screenshot captured:', imageData.length, 'bytes');
+    //     // Here you could save the screenshot or show it in the UI
+    // };
 
     // Connect browser with current settings
-    const connectBrowser = () => {
-        if (!browserUrl.trim()) {
-            setError('Please enter a URL to connect');
-            return;
-        }
-        setAutoConnectBrowser(true);
-        setError(null);
-    };
+    // const connectBrowser = () => {
+    //     if (!browserUrl.trim()) {
+    //         setError('Please enter a URL to connect');
+    //         return;
+    //     }
+    //     setAutoConnectBrowser(true);
+    //     setError(null);
+    // };
 
     if (isLoading) {
         return (
@@ -158,18 +178,32 @@ export default function EditTestAction() {
         <div style={{ height: "98vh" }}>
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={60} minSize={30}>
-                    <Editor 
-                        testCommands={testCommands} 
-                        locators={locators} 
-                        existingSteps={action?.steps || []} 
-                        actionId={actionId} 
-                        context={browserContext} 
-                        reloadLocators={fetchLocators}
-                        actionName={action?.actionName ||`Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
-                        actionParameters={action?.parameters || []}
-                        conditionActions={conditionActions}
-                        comparisonOperators={comparisonOperators}
-                    />
+                    <PanelGroup direction="vertical">
+                        <Panel defaultSize={96} minSize={20}>
+                            <Editor
+                                testCommands={testCommands}
+                                locators={locators}
+                                existingSteps={action?.steps || []}
+                                actionId={actionId}
+                                context={browserContext}
+                                reloadLocators={fetchLocators}
+                                actionName={action?.actionName || `Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
+                                actionParameters={action?.parameters || []}
+                                conditionActions={conditionActions}
+                                comparisonOperators={comparisonOperators}
+                                testApis={testApis}
+                            />
+                        </Panel>
+                        <PanelResizeHandle style={{
+                            height: "4px",
+                            background: "#e0e0e0",
+                            cursor: "row-resize",
+                            transition: 'background-color 0.2s'
+                        }} />
+                        <Panel minSize={4} defaultSize={4}>
+                            <Toolbox />
+                        </Panel>
+                    </PanelGroup>
                 </Panel>
 
                 <PanelResizeHandle style={{
@@ -179,7 +213,7 @@ export default function EditTestAction() {
                     transition: 'background-color 0.2s'
                 }} />
 
-                <Panel minSize={40}>
+                <Panel minSize={15}>
                     <Browser
                         url={browserUrl}
                         context={browserContext}

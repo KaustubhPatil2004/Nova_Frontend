@@ -162,7 +162,7 @@ export interface StatementBlock {
 
 export interface StepParameter {
     name: string;
-    type: "CUSTOM" | "PARAMETER" | "DEFAULT";
+    type: "CUSTOM" | "PARAMETER" | "DEFAULT" | "API";
     value: string;
 }
 export interface EditorStep {

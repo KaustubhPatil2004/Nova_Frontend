@@ -155,7 +155,7 @@ export function Browser({
             updateConnectionStatus('connecting');
 
             // Check server availability first
-            const response = await fetch('http://localhost:3000/ise/status');
+            const response = await fetch(`${import.meta.env.VITE_BASE_URL}/ise/status`);
             if (!response.ok) {
                 throw new Error('Server not available');
             }

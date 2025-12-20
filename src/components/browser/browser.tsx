@@ -513,20 +513,53 @@ export function Browser({
     }, [sendMessage]);
 
     // Keyboard event handlers
-    const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLCanvasElement>) => {
+    const handlePaste = async () => {
+        try {
+            const text = await navigator.clipboard.readText();
+            console.log('Clipboard text:', text);
+            return text;
+        } catch (err) {
+            return null; // Fallback key
+        }
+    };
+    const handleKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLCanvasElement>) => {
         e.preventDefault();
-        sendMessage({
-            type: 'keydown',
-            key: e.key,
-            code: e.code,
-            keyCode: e.keyCode,
-            which: e.which,
-            ctrlKey: e.ctrlKey,
-            shiftKey: e.shiftKey,
-            altKey: e.altKey,
-            metaKey: e.metaKey,
-            repeat: e.repeat
-        });
+        let copiedValue: string | null = null;
+        if (e.ctrlKey && e.key.toLowerCase() === "v") {
+            copiedValue = await handlePaste();
+            console.log('Pasting from clipboard:', copiedValue);
+        }
+        if (copiedValue) {
+            console.log('Sending pasted value:', copiedValue);
+            for (const char of copiedValue) {
+                console.log('Sending char:', char);
+                sendMessage({
+                    type: 'keydown',
+                    key: char,
+                    code: e.code,
+                    keyCode: e.keyCode,
+                    which: e.which,
+                    ctrlKey: e.ctrlKey,
+                    shiftKey: e.shiftKey,
+                    altKey: e.altKey,
+                    metaKey: e.metaKey,
+                    repeat: e.repeat
+                });
+            }
+        } else {
+            sendMessage({
+                type: 'keydown',
+                key: e.key,
+                code: e.code,
+                keyCode: e.keyCode,
+                which: e.which,
+                ctrlKey: e.ctrlKey,
+                shiftKey: e.shiftKey,
+                altKey: e.altKey,
+                metaKey: e.metaKey,
+                repeat: e.repeat
+            });
+        }
     }, [sendMessage]);
 
     const handleKeyUp = useCallback((e: React.KeyboardEvent<HTMLCanvasElement>) => {

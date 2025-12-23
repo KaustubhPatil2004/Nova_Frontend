@@ -197,3 +197,9 @@ export interface getPlaywrightConditionResponse{
     comparisonOperators: ComparisonOperator[];
     conditionActions: ConditionAction[];
 }
+
+export interface StepExecutionResult{
+    stepOrder: number;
+    success: boolean;
+    error?: string;
+}

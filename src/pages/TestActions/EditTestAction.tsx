@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
-import { ActionsData, ComparisonOperator, ConditionAction, Locators, TestCommands } from "@/types/testAction.types";
+import { ActionsData, ComparisonOperator, ConditionAction, Locators, StepExecutionResult, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
 import { TestApiResponse } from "@/types/testApi.types";
 import { getTestApisByContext } from "@/api/testApi.api";
@@ -41,6 +41,9 @@ export default function EditTestAction() {
     const [conditionActions, setConditionActions] = useState<ConditionAction[]>([]);
     const [comparisonOperators, setComparisonOperators] = useState<ComparisonOperator[]>([]);
     const [testApis, setTestApis] = useState<TestApiResponse[]>([]);
+    const [stepToRun, setStepToRun] = useState<any>(null);
+    const [testCaseParameters, setTestCaseParameters] = useState<any[]>([]);
+    const [stepExecutionResult, setStepExecutionResult] = useState<StepExecutionResult | null>(null);
 
     const fetchLocators = async () => {
         try {
@@ -137,6 +140,18 @@ export default function EditTestAction() {
         console.log('Browser connection status:', status);
     };
 
+    const runStep = async (step: any, testActionParameter: any) => {
+        console.log('Running step:', step);
+        console.log('With action parameters:', testActionParameter);
+        setStepToRun(step);
+        setTestCaseParameters(testActionParameter);
+    }
+
+    const onStepExecuted = async (stepOrder: number, success: boolean, error?: string) => {
+        console.log(`Step ${stepOrder} executed. Success: ${success}. Error: ${error || 'None'}`);
+        setStepExecutionResult({ stepOrder, success, error });
+    }
+
     // Handle screenshot capture
     // const handleScreenshot = (imageData: string) => {
     //     console.log('Screenshot captured:', imageData.length, 'bytes');
@@ -192,6 +207,8 @@ export default function EditTestAction() {
                                 conditionActions={conditionActions}
                                 comparisonOperators={comparisonOperators}
                                 testApis={testApis}
+                                runStep={runStep}
+                                stepExecutionResult={stepExecutionResult}
                             />
                         </Panel>
                         <PanelResizeHandle style={{
@@ -220,6 +237,10 @@ export default function EditTestAction() {
                         wsUrl={import.meta.env.VITE_WS_URL}
                         onConnectionChange={handleConnectionChange}
                         autoConnect={autoConnectBrowser}
+                        stepToRun={stepToRun}
+                        onStepExecuted={onStepExecuted}
+                        actionId={actionId!}
+                        testCaseParameters={testCaseParameters}
                     />
                 </Panel>
             </PanelGroup>

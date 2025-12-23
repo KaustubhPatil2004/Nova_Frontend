@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress } from "@mui/material";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { ExpandMore, ExpandLess } from "@mui/icons-material";
-import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator } from "@/types/testAction.types";
+import { ExpandMore, ExpandLess, PlayCircleOutline } from "@mui/icons-material";
+import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
@@ -15,6 +15,7 @@ import AddApiModal from "./AddApiModal";
 import { addTestApi } from "@/api/testApi.api";
 import { ApiResponse } from "@/utils/api-client";
 import { TestApiResponse } from "@/types/testApi.types";
+import SetParameterModal from "./SetParameterModal";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -28,9 +29,11 @@ interface EditorProps {
     conditionActions: ConditionAction[];
     comparisonOperators: ComparisonOperator[];
     testApis: TestApiResponse[];
+    runStep: (step: any, testActionParameter: any) => void;
+    stepExecutionResult?: StepExecutionResult | null;
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -42,11 +45,33 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [actionParameterModalOpen, setActionParameterModalOpen] = useState<boolean>(false);
     const [addApiModalOpen, setAddApiModalOpen] = useState<boolean>(false);
     const [actionParametersState, setActionParameters] = useState<Parameter[] | []>(actionParameters || []);
+    const [actionParamterForStepRunner, setActionParamterForStepRunner] = useState<Parameter[] | []>([]);
     const [customParamModalOpen, setCustomParamModalOpen] = useState(false);
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
     const [selectedActionParameterName, setSelectedActionParameterName] = useState<string>("");
     const [currentParamName, setCurrentParamName] = useState<string | null>(null);
-    
+    const [addParameterModalOpen, setAddParameterModalOpen] = useState(false); // Add this state
+    const [runningStepId, setRunningStepId] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (stepExecutionResult) {
+            // Clear the running state when we receive execution results
+            setRunningStepId(null);
+
+            // Update the specific step's execution state
+            setSteps(prev => prev.map(step => {
+                if (step.number === stepExecutionResult.stepOrder) {
+                    return {
+                        ...step,
+                        executionStatus: stepExecutionResult.success ? 'success' : 'error',
+                        executionError: stepExecutionResult.error
+                    };
+                }
+                return step;
+            }));
+        }
+    }, [stepExecutionResult]);
+
     // New state for statements
     const [statementModalOpen, setStatementModalOpen] = useState(false);
     const [conditionBuilderOpen, setConditionBuilderOpen] = useState(false);
@@ -68,6 +93,66 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         const width = span.offsetWidth + 16;
         document.body.removeChild(span);
         return width;
+    }
+    const handleParameterAdd = (parameters: any[]) => {
+        console.log('New parameters added:', parameters);
+
+        // Update actionParameterData with the new parameters
+        let actionParameterData: any[] = [];
+
+        // Add existing parameters
+        if (actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
+            actionParameterData = actionParameters.filter(p => p.paramType === 'input').map(p => ({
+                name: p.name,
+                value: p.value || ''
+            }));
+        }
+
+        // Add the new parameters to the array
+        parameters.forEach(parameter => {
+            actionParameterData.push({
+                name: parameter.name,
+                value: parameter.value
+            });
+        });
+
+        // Update your action parameters state if needed
+        setActionParamterForStepRunner([...parameters]);
+
+        console.log('Updated actionParameterData:', parameters);
+    };
+
+    const getStepFromSerializedSteps = (stepOrder: number, serializedSteps: any[]): any | null => {
+        for (const serializedStep of serializedSteps) {
+            if (serializedStep.stepOrder === stepOrder) {
+                return serializedStep;
+            }
+            else if (serializedStep.stepType === "STATEMENT" && serializedStep.body) {
+                const foundInBody = getStepFromSerializedSteps(stepOrder, serializedStep.body);
+                if (foundInBody) {
+                    return foundInBody;
+                }
+            }
+        }
+        return null;
+    }
+    const sendStepToRunner = (step: EditorStep) => () => {
+        console.log('Preparing to run step from Editor:', step);
+        const serialisedSteps: any = serializeSteps(steps);
+        // Set this step as running
+        setRunningStepId(step.id);
+        const serialisedStep: any = getStepFromSerializedSteps(step.number, serialisedSteps);
+        console.log('Running step from Editor:', serialisedStep);
+        console.log('Action Parameters for Step Runner:', actionParamterForStepRunner);
+        console.log('Condition:', (actionParamterForStepRunner.length > 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')))
+        if (actionParamterForStepRunner.length === 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
+            setAddParameterModalOpen(true);
+            setRunningStepId(null);
+            return;
+        }
+        if ((actionParameters && actionParameters.length > 0 && actionParamterForStepRunner.length > 0) || (actionParameters && actionParameters.filter(p => p.paramType === 'input').length === 0)) {
+            runStep(serialisedStep, actionParamterForStepRunner);
+        }
     }
 
     // Parse existing steps from backend (supports both nested and flat formats)
@@ -94,7 +179,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         expanded: true
                     }
                 };
-                
+
                 parsed.push(statementStep);
 
                 // Parse body steps (nested)
@@ -107,7 +192,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             } else {
                 // Parse action step
                 const actionCmd = testCommands.find(cmd => cmd.action === step.action);
-                
+
                 // Parse parameters - the backend now returns direct format
                 let parsedParameters: StepParameter[] = [];
                 if (step.parameters && Array.isArray(step.parameters)) {
@@ -117,7 +202,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         value: typeof p.value === 'string' ? p.value : (p.value?.value || "")
                     })).filter((p: StepParameter) => p.name); // Remove empty parameters
                 }
-                
+
                 const actionStep: EditorStep = {
                     id: `${Date.now()}-${stepCounter}-${Math.random()}`,
                     number: stepCounter,
@@ -128,7 +213,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     action: actionCmd || null,
                     parameters: parsedParameters
                 };
-                
+
                 parsed.push(actionStep);
             }
 
@@ -166,9 +251,9 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         if (hasInitialized.current) return;
         if (!testCommands || testCommands.length === 0) return;
         hasInitialized.current = true;
-        
+
         console.log('existingSteps', existingSteps);
-        
+
         if (existingSteps && existingSteps.length > 0) {
             // Parse existing steps to support both old format and new format with statements
             const parsedSteps = parseExistingSteps(existingSteps, testCommands);
@@ -192,24 +277,24 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const getLoopIteratorParameters = useCallback((currentStepIdx: number): Parameter[] => {
         const iteratorParams: Parameter[] = [];
         const currentDepth = steps[currentStepIdx]?.depth || 0;
-        
+
         // Look backwards through steps to find parent loop statements
         // Track which depths we've found loops for to avoid duplicates and siblings
         const foundLoopDepths = new Set<number>();
-        
+
         for (let i = currentStepIdx - 1; i >= 0; i--) {
             const step = steps[i];
-            
+
             // Only consider steps that could be parents (depth < currentDepth)
             // and that we haven't already found a loop for at this depth
             if (step.depth < currentDepth && step.statement && !foundLoopDepths.has(step.depth)) {
                 const { statementType, loopConfig } = step.statement;
                 const loopStatements = ['FOR_LOOP', 'WHILE_LOOP', 'FOR_EACH'];
-                
+
                 if (loopStatements.includes(statementType)) {
                     // Mark this depth as having a loop found
                     foundLoopDepths.add(step.depth);
-                    
+
                     if (statementType === 'FOR_LOOP' && loopConfig?.iterator) {
                         iteratorParams.push({
                             name: loopConfig.iterator,
@@ -218,7 +303,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             description: `FOR loop iterator variable`
                         });
                     }
-                    
+
                     if (statementType === 'FOR_EACH' && loopConfig?.itemVariable) {
                         iteratorParams.push({
                             name: loopConfig.itemVariable,
@@ -227,7 +312,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             description: `FOR_EACH loop item variable`
                         });
                     }
-                    
+
                     if (statementType === 'WHILE_LOOP' && loopConfig?.iterator) {
                         iteratorParams.push({
                             name: loopConfig.iterator,
@@ -239,7 +324,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 }
             }
         }
-        
+
         return iteratorParams;
     }, [steps]);
 
@@ -251,14 +336,14 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 (cmd.description && cmd.description.toLowerCase().includes(query.toLowerCase()))
             )
             .map(cmd => ({ ...cmd, isStatement: false }));
-        
+
         const statementSuggestions = Object.values(STATEMENT_CONFIGS)
             .filter(stmt =>
                 stmt.displayName.toLowerCase().includes(query.toLowerCase()) ||
                 stmt.description.toLowerCase().includes(query.toLowerCase())
             )
             .map(stmt => ({ ...stmt, isStatement: true }));
-        
+
         return [...statementSuggestions, ...actionSuggestions];
     };
 
@@ -298,7 +383,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         });
         setShowSuggestions(false);
         setHighlightIndex(-1);
-        
+
         // Focus first parameter if any
         if (action.parameters && action.parameters.length > 0) {
             setTimeout(() => {
@@ -316,10 +401,10 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         console.log('Statement selected:', statementType, 'at index:', idx);
         setActiveStatementConfig({ stepIdx: idx, statementType });
         const config = STATEMENT_CONFIGS[statementType];
-        
+
         setShowSuggestions(false);
         setHighlightIndex(-1);
-        
+
         if (config.requiresCondition) {
             setConditionBuilderOpen(true);
         } else if (config.requiresLoopConfig) {
@@ -333,7 +418,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const handleEditStatement = (idx: number, statementType: StatementType) => {
         const config = STATEMENT_CONFIGS[statementType];
         setActiveStatementConfig({ stepIdx: idx, statementType });
-        
+
         if (config.requiresCondition) {
             setConditionBuilderOpen(true);
         } else if (config.requiresLoopConfig) {
@@ -346,7 +431,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const handleConditionSave = (condition: StatementCondition) => {
         if (activeStatementConfig) {
             const { stepIdx, statementType } = activeStatementConfig;
-            
+
             // Check if we're editing or creating
             const existingStep = steps[stepIdx];
             if (existingStep.stepType === "STATEMENT") {
@@ -367,7 +452,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const handleLoopConfigSave = (loopConfig: LoopConfig) => {
         if (activeStatementConfig) {
             const { stepIdx, statementType } = activeStatementConfig;
-            
+
             // Check if we're editing or creating
             const existingStep = steps[stepIdx];
             if (existingStep.stepType === "STATEMENT") {
@@ -389,7 +474,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         setSteps(prev => {
             const updated = [...prev];
             const currentDepth = updated[idx].depth || 0;
-            
+
             updated[idx] = {
                 id: updated[idx].id,
                 number: updated[idx].number,
@@ -403,7 +488,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     expanded: true
                 }
             };
-            
+
             // Insert empty action step inside the statement body
             const newBodyStep: EditorStep = {
                 id: `${Date.now()}-body-${idx}`,
@@ -415,16 +500,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 action: null,
                 parameters: []
             };
-            
+
             // Insert the body step after the statement
             updated.splice(idx + 1, 0, newBodyStep);
-            
+
             // Re-number all steps
             return updated.map((step, i) => ({ ...step, number: i + 1 }));
         });
-        
+
         setShowSuggestions(false);
-        
+
         // Focus the new body step
         setTimeout(() => {
             const input = document.getElementById(`step-input-${idx + 1}`) as HTMLInputElement;
@@ -444,16 +529,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 action: null,
                 parameters: []
             };
-            
+
             const updated = [
                 ...prev.slice(0, afterIdx),
                 newStep,
                 ...prev.slice(afterIdx)
             ].map((step, i) => ({ ...step, number: i + 1 }));
-            
+
             return updated;
         });
-        
+
         setTimeout(() => {
             const input = document.getElementById(`step-input-${afterIdx}`) as HTMLInputElement;
             input?.focus();
@@ -465,7 +550,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             const updated = [...prev];
             const parameters = [...(updated[idx].parameters || [])];
             const paramIndex = parameters.findIndex(p => p.name === paramName);
-            
+
             if (paramIndex === -1) {
                 parameters.push({ name: paramName, type: "CUSTOM", value });
             } else {
@@ -474,12 +559,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             updated[idx] = { ...updated[idx], parameters };
             return updated;
         });
-        
+
         setActiveInput({ stepIdx: idx, paramName });
-        
+
         const action = steps[idx].action;
         const paramDef = action?.parameters?.find(p => p.name === paramName);
-        
+
         if (paramDef?.name === "locator") {
             setSuggestions(getLocatorSuggestions(value));
             setShowSuggestions(!!value.trim());
@@ -501,7 +586,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             const updated = [...prev];
             const parameters = updated[idx].parameters || [];
             const paramIndex = parameters.findIndex(p => p.name === paramName);
-            
+
             if (paramIndex === -1) {
                 parameters.push({ name: paramName, type: "CUSTOM", value: locator });
             } else {
@@ -511,7 +596,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             updated[idx].parameters = parameters;
             return updated;
         });
-        
+
         setShowSuggestions(false);
         setHighlightIndex(-1);
     };
@@ -521,7 +606,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             const updated = [...prev];
             const parameters = updated[idx].parameters || [];
             const paramIndex = parameters.findIndex(p => p.name === paramName);
-            
+
             if (paramIndex === -1) {
                 parameters.push({ name: paramName, type: "API", value: apiName });
             } else {
@@ -531,7 +616,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             updated[idx].parameters = parameters;
             return updated;
         });
-        
+
         setShowSuggestions(false);
         setHighlightIndex(-1);
     };
@@ -554,7 +639,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             }
             return;
         }
-        
+
         if (e.key === "ArrowDown") {
             e.preventDefault();
             setHighlightIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : 0));
@@ -618,13 +703,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         const step = steps[stepIdx];
         if (!step) return false;
         if (step.depth === 0) return true;
-        
+
         // Find parent statement by looking backwards for a statement at parent depth
         const parentDepth = step.depth - 1;
-        
+
         for (let i = stepIdx - 1; i >= 0; i--) {
             const prevStep = steps[i];
-            
+
             // Found a statement at the immediate parent depth
             if (prevStep.stepType === "STATEMENT" && prevStep.depth === parentDepth) {
                 // Check if this parent is expanded
@@ -638,13 +723,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 return true;
             }
         }
-        
+
         // No parent statement found, should be visible
         return true;
     };
 
     const handleDeleteStep = (idx: number) => setDeleteIdx(idx);
-    
+
     const confirmDelete = () => {
         if (deleteIdx !== null) {
             setSteps(prev =>
@@ -654,14 +739,14 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             setDeleteIdx(null);
         }
     };
-    
+
     const cancelDelete = () => setDeleteIdx(null);
 
     // Serialize steps for saving (nest statements properly)
     const serializeSteps = (steps: EditorStep[]): any[] => {
         const result: any[] = [];
         let i = 0;
-        
+
         const serializeStep = (step: EditorStep, currentIndex: number): { serialized: any; nextIndex: number } => {
             if (step.stepType === "ACTION") {
                 return {
@@ -680,7 +765,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 const bodySteps: any[] = [];
                 const currentDepth = step.depth;
                 let j = currentIndex + 1;
-                
+
                 // Collect all steps that belong to this statement's body
                 while (j < steps.length && steps[j].depth > currentDepth) {
                     if (steps[j].depth === currentDepth + 1) {
@@ -693,7 +778,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         j++;
                     }
                 }
-                
+
                 return {
                     serialized: {
                         stepOrder: step.number,
@@ -706,10 +791,10 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     nextIndex: j
                 };
             }
-            
+
             return { serialized: null, nextIndex: currentIndex + 1 };
         };
-        
+
         while (i < steps.length) {
             if (steps[i].depth === 0) {
                 const { serialized, nextIndex } = serializeStep(steps[i], i);
@@ -722,7 +807,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 i++;
             }
         }
-        
+
         return result;
     };
 
@@ -732,9 +817,9 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             toast.error('No test steps to export!');
             return;
         }
-        
+
         console.log('Saving action with steps:', allSteps);
-        
+
         const testData = {
             id: actionId || undefined,
             actionName: actionNameValue,
@@ -745,9 +830,9 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             totalSteps: allSteps.length,
             parameters: actionParametersState
         };
-        
+
         console.log('Prepared test data for saving:', testData);
-        
+
         const response = await updateAction(testData);
         if (response.status !== 200 && response.status !== 201) {
             toast.error('Failed to save action!');
@@ -763,7 +848,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
 
     const formatStatementHeader = (statement: StatementBlock): string => {
         const config = STATEMENT_CONFIGS[statement.statementType];
-        
+
         switch (statement.statementType) {
             case "IF":
                 if (statement.condition) {
@@ -790,14 +875,14 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 if (statement.loopConfig) {
                     const itemVar = statement.loopConfig.itemVariable || "item";
                     let collectionDisplay = statement.loopConfig.collection || "collection";
-                    
+
                     // Show different display based on collection type
                     if (statement.loopConfig.collectionType === "CUSTOM_LIST" && statement.loopConfig.collection) {
                         collectionDisplay = `[${statement.loopConfig.collection}]`;
                     } else if (statement.loopConfig.collectionType === "PARAMETER" && statement.loopConfig.collection) {
                         collectionDisplay = `{{${statement.loopConfig.collection}}}`;
                     }
-                    
+
                     return `for each ${itemVar} in ${collectionDisplay}`;
                 }
                 return `for each item in collection`;
@@ -837,7 +922,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const renderStatementStep = (step: EditorStep, idx: number) => {
         const config = STATEMENT_CONFIGS[step.statement!.statementType];
         const indentPx = step.depth * 24;
-        
+        const isRunning = runningStepId === step.id;
+        const isStepExecuted = stepExecutionResult?.stepOrder === step.number;
         return (
             <Box
                 key={`statement-${step.id}-${idx}`}
@@ -851,13 +937,53 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     mt: "0.3rem",
                     "&:hover": {
                         backgroundColor: "#f5f5f5"
-                    }
+                    },
+                    "& .play-icon": { display: "none" },
+                    "&:hover .step-text": { display: "none" },
+                    "&:hover .play-icon": { display: "block" },
+                    "& .loading-icon": { display: isRunning ? "block" : "none" }
                 }}
             >
-                <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                    {step.number}.
-                </Box>
-                
+                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
+                    <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
+                        <span
+                            className="step-text"
+                            style={{
+                                backgroundColor: isStepExecuted ? (stepExecutionResult.success ? "#b2f3aeff" : "#f3b2b2ff") : "transparent",
+                                borderRadius: isStepExecuted ? "40px" : "0px",
+                                display: isStepExecuted ? "flex" : "revert-layer",
+                                width: "20px",
+                                height: "20px",
+                                alignContent: "center",
+                                flexDirection: "row",
+                                justifyContent: "center",
+                                alignItems: "center",
+                            }}
+                        >
+                            {step.number}.
+                        </span>
+
+                        <PlayCircleOutline
+                            className="play-icon"
+                            sx={{
+                                fontSize: 16,
+                                color: "#1976d2",
+                                cursor: "pointer"
+                            }}
+                            onClick={sendStepToRunner(step)}
+                        />
+
+                        <CircularProgress
+                            className="loading-icon"
+                            size={16}
+                            sx={{
+                                color: "#1976d2",
+                                display: isRunning ? "block" : "none"
+                            }}
+                        />
+                    </Box>
+                </Tooltip>
+
                 <Typography
                     sx={{
                         flex: 1,
@@ -876,11 +1002,11 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 >
                     {formatStatementHeader(step.statement!)}
                 </Typography>
-                
+
                 <IconButton size="small" onClick={() => toggleStatementBlock(idx)}>
                     {step.statement!.expanded ? <ExpandLess sx={{ fontSize: 18 }} /> : <ExpandMore sx={{ fontSize: 18 }} />}
                 </IconButton>
-                
+
                 <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
                     <DeleteIcon sx={{ fontSize: 18 }} />
                 </IconButton>
@@ -890,7 +1016,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
 
     const renderActionStep = (step: EditorStep, idx: number) => {
         const indentPx = step.depth * 24;
-        
+        const isRunning = runningStepId === step.id;
+        const isStepExecuted = stepExecutionResult?.stepOrder === step.number;
         return (
             <Box
                 key={`action-${step.id}-${idx}`}
@@ -909,482 +1036,541 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     mt: "0.3rem",
                     pb: "0.4rem",
                     ml: `${indentPx}px`,
-                    borderLeft: step.depth > 0 ? "3px solid #e0e0e0" : "none"
+                    borderLeft: step.depth > 0 ? "3px solid #e0e0e0" : "none",
+                    "& .play-icon": { display: "none" },
+                    "&:hover .step-text": { display: "none" },
+                    "&:hover .play-icon": { display: "block" },
+                    "& .loading-icon": { display: isRunning ? "block" : "none" }
                 }}
             >
-                <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                    {step.number}.
-                </Box>
-                
-                <Box
-                    sx={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 0 }}
-                    onMouseEnter={(e) => { e.currentTarget.style.background = "#c6e6f96c"; }}
-                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                >
-                    <input
-                        id={`step-input-${idx}`}
-                        className="step-input action-input"
-                        style={{
-                            background: "rgba(255, 255, 255, 0)",
-                            border: "1px solid rgba(255, 255, 255, 0)",
-                            color: "#000000ff",
+                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
+                    <Box
+                        className="step-number"
+                        sx={{
+                            minWidth: 20,
+                            color: "#a5a5a5ff",
                             fontSize: "13px",
-                            outline: "none",
-                            width: getTextWidth(step.text || ""),
-                            fontFamily: "monospace",
-                            minWidth: step.text ? getTextWidth(step.text) : "200px"
+                            fontWeight: 500,
+                            pr: 1
                         }}
-                        value={step.text || ""}
-                        placeholder="Start typing action or statement..."
-                        onChange={e => handleStepInput(idx, e.target.value, step.depth)}
-                        onFocus={() => setActiveInput({ stepIdx: idx })}
-                        onKeyDown={e => handleKeyDown(e, idx)}
-                        autoComplete="off"
-                    />
-                    
-                    {/* Suggestions */}
-                    {showSuggestions && activeInput?.stepIdx === idx && !activeInput?.paramName && suggestions.length > 0 && (
-                        <Box
-                            className="suggestion-box"
-                            sx={{
-                                position: "absolute",
-                                left: 100,
-                                ...(suggestionBoxPosition === "bottom" ? { mt: 5 } : { mb: 4 }),
-                                background: "#f3f3f3ff",
-                                border: "1px solid #9c9595ff",
-                                borderRadius: "6px",
-                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                maxHeight: "200px",
-                                maxWidth: "500px",
-                                width: "300px",
-                                overflowY: "auto",
-                                zIndex: 1000,
+                    >
+                        <span
+                            className="step-text"
+                            style={{
+                                backgroundColor: isStepExecuted ? (stepExecutionResult.success ? "#b2f3aeff" : "#f3b2b2ff") : "transparent",
+                                borderRadius: isStepExecuted ? "40px" : "0px",
+                                display: isStepExecuted ? "flex" : "revert-layer",
+                                width: "20px",
+                                height: "20px",
+                                alignContent: "center",
+                                flexDirection: "row",
+                                justifyContent: "center",
+                                alignItems: "center",
                             }}
                         >
-                            {suggestions.map((s, i) => (
-                                <Box
-                                    key={s.isStatement ? s.type : s.action}
-                                    sx={{
-                                        px: 2,
-                                        py: 1,
-                                        fontSize: "13px",
-                                        cursor: "pointer",
-                                        fontFamily: "monospace",
-                                        background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                        borderLeft: s.isStatement ? `3px solid ${s.color}` : "none",
-                                        "&:hover": {
-                                            background: "rgba(33,150,243,0.1)"
-                                        }
-                                    }}
-                                    onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (s.isStatement) {
-                                            handleStatementSelect(idx, s.type);
-                                        } else {
-                                            handleActionSelect(idx, s);
-                                        }
-                                    }}
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                    }}
-                                    onMouseOver={() => setHighlightIndex(i)}
-                                >
-                                    {s.isStatement ? (
-                                        <>
-                                            <strong style={{ color: s.color }}>{s.displayName}</strong>
-                                            <span style={{ color: "#888", fontSize: "12px", marginLeft: 4 }}>- {s.description}</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            {s.action}
-                                            <span style={{ color: "#888", fontSize: "12px" }}> - {s.description}</span>
-                                        </>
-                                    )}
-                                </Box>
-                            ))}
+                        {step.number}.
+                    </span>
+
+                    <PlayCircleOutline
+                        className="play-icon"
+                        sx={{
+                            fontSize: 16,
+                            color: "#1976d2",
+                            cursor: "pointer"
+                        }}
+                        onClick={sendStepToRunner(step)}
+                    />
+                    <CircularProgress
+                        className="loading-icon"
+                        size={16}
+                        sx={{
+                            color: "#1976d2",
+                            display: isRunning ? "block" : "none"
+                        }}
+                    />
+            </Box>
+                </Tooltip >
+
+        <Box
+            sx={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 0 }}
+            onMouseEnter={(e) => { e.currentTarget.style.background = "#c6e6f96c"; }}
+            onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
+        >
+            <input
+                id={`step-input-${idx}`}
+                className="step-input action-input"
+                style={{
+                    background: "rgba(255, 255, 255, 0)",
+                    border: "1px solid rgba(255, 255, 255, 0)",
+                    color: "#000000ff",
+                    fontSize: "13px",
+                    outline: "none",
+                    width: getTextWidth(step.text || ""),
+                    fontFamily: "monospace",
+                    minWidth: step.text ? getTextWidth(step.text) : "200px"
+                }}
+                value={step.text || ""}
+                placeholder="Start typing action or statement..."
+                onChange={e => handleStepInput(idx, e.target.value, step.depth)}
+                onFocus={() => setActiveInput({ stepIdx: idx })}
+                onKeyDown={e => handleKeyDown(e, idx)}
+                autoComplete="off"
+            />
+
+            {/* Suggestions */}
+            {showSuggestions && activeInput?.stepIdx === idx && !activeInput?.paramName && suggestions.length > 0 && (
+                <Box
+                    className="suggestion-box"
+                    sx={{
+                        position: "absolute",
+                        left: 100,
+                        ...(suggestionBoxPosition === "bottom" ? { mt: 5 } : { mb: 4 }),
+                        background: "#f3f3f3ff",
+                        border: "1px solid #9c9595ff",
+                        borderRadius: "6px",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                        maxHeight: "200px",
+                        maxWidth: "500px",
+                        width: "300px",
+                        overflowY: "auto",
+                        zIndex: 1000,
+                    }}
+                >
+                    {suggestions.map((s, i) => (
+                        <Box
+                            key={s.isStatement ? s.type : s.action}
+                            sx={{
+                                px: 2,
+                                py: 1,
+                                fontSize: "13px",
+                                cursor: "pointer",
+                                fontFamily: "monospace",
+                                background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                borderLeft: s.isStatement ? `3px solid ${s.color}` : "none",
+                                "&:hover": {
+                                    background: "rgba(33,150,243,0.1)"
+                                }
+                            }}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (s.isStatement) {
+                                    handleStatementSelect(idx, s.type);
+                                } else {
+                                    handleActionSelect(idx, s);
+                                }
+                            }}
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                            }}
+                            onMouseOver={() => setHighlightIndex(i)}
+                        >
+                            {s.isStatement ? (
+                                <>
+                                    <strong style={{ color: s.color }}>{s.displayName}</strong>
+                                    <span style={{ color: "#888", fontSize: "12px", marginLeft: 4 }}>- {s.description}</span>
+                                </>
+                            ) : (
+                                <>
+                                    {s.action}
+                                    <span style={{ color: "#888", fontSize: "12px" }}> - {s.description}</span>
+                                </>
+                            )}
                         </Box>
-                    )}
-                    
-                    {/* Parameter inputs */}
-                    {step.action && step.action.parameters && (
-                        <>
-                            {step.action.parameters.map((param, pIdx) => {
-                                const isLocator = param.name === "locator";
-                                const value = step.parameters?.find(p => p.name === param.name)?.value || "";
-                                const isCustom = step.parameters?.find(p => p.name === param.name)?.type === "CUSTOM";
-                                
-                                return (
-                                    <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
-                                        <AutoWidthInput
-                                            id={`param-input-${idx}-${pIdx}`}
-                                            className="step-input parameter-input"
-                                            placeholder={param.description || param.name}
-                                            value={value}
-                                            onChange={(e) => handleParamInput(idx, param.name, e.target.value)}
-                                            onFocus={() => {
-                                                setActiveInput({ stepIdx: idx, paramName: param.name });
-                                                if (isLocator) {
-                                                    setSuggestions(getLocatorSuggestions(value));
-                                                } else if (step.action?.actionId === "API_001" && param.name === "apiName") {
-                                                    const apiSuggestions = testApis?.filter(api =>
-                                                        api.apiName.toLowerCase().includes(value.toLowerCase())
-                                                    ).map(api => ({ ...api, isApi: true })) || [];
-                                                    setSuggestions(apiSuggestions);
-                                                }
-                                            }}
-                                            onDoubleClick={() => {
-                                                if (step.action?.actionId === "API_001" && param.name === "apiName") {
-                                                    // Show API suggestions
-                                                    const apiSuggestions = testApis?.map(api => ({ ...api, isApi: true })) || [];
-                                                    setSuggestions(apiSuggestions);
-                                                    setShowSuggestions(true);
-                                                    setHighlightIndex(-1);
-                                                } else if (!isLocator) {
-                                                    setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
-                                                    setCurrentParamName(param.name);
-                                                    setCustomParamModalOpen(true);
-                                                }
-                                            }}
-                                            style={{
-                                                background: "rgba(255, 255, 255, 0)",
-                                                border: "0px solid rgba(255, 255, 255, 0)",
-                                                borderRadius: "4px",
-                                                color: isLocator ? "#90caf9" : isCustom ? "#a5d6a7" : "#d6a5a5ff",
-                                                fontSize: "13px",
-                                                fontFamily: "monospace",
-                                                marginRight: "4px",
-                                                width: "auto",
-                                                flex: "1 1 auto",
-                                                marginLeft: "1px",
-                                                padding: activeInput?.stepIdx === idx && activeInput?.paramName === param.name ? "4px 4px" : "0px 4px",
-                                            }}
-                                            onKeyDown={e => {
-                                                handleKeyDown(e, idx, param.name);
-                                                if (e.key === "Enter") handleParamEnter(idx, pIdx);
-                                            }}
-                                            autoComplete="off"
-                                        />
-                                        
-                                        {/* Locator suggestions */}
-                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
-                                            <Box className="suggestion-box" sx={{
-                                                position: "absolute",
-                                                mt: 1,
-                                                background: "#fafafaff",
-                                                border: "1px solid #444",
-                                                borderRadius: "6px",
-                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                                maxHeight: "150px",
-                                                overflowY: "auto",
-                                                zIndex: 1000,
-                                            }}>
-                                                {suggestions.map((loc, i) => (
-                                                    <Box
-                                                        key={loc.locatorName}
-                                                        sx={{
-                                                            px: 2,
-                                                            py: 1,
-                                                            fontSize: "13px",
-                                                            cursor: "pointer",
-                                                            fontFamily: "monospace",
-                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff"
-                                                        }}
-                                                        onMouseDown={() => handleLocatorSelect(idx, param.name, loc.locatorName)}
-                                                        onMouseOver={() => setHighlightIndex(i)}
-                                                    >
-                                                        {loc.locatorName}
-                                                    </Box>
-                                                ))}
-                                            </Box>
-                                        )}
-                                        
-                                        {/* API suggestions */}
-                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && step.action?.actionId === "API_001" && param.name === "apiName" && suggestions.length > 0 && (
-                                            <Box className="suggestion-box" sx={{
-                                                position: "absolute",
-                                                mt: 1,
-                                                background: "#fafafaff",
-                                                border: "1px solid #444",
-                                                borderRadius: "6px",
-                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                                maxHeight: "200px",
-                                                overflowY: "auto",
-                                                zIndex: 1000,
-                                                minWidth: "300px"
-                                            }}>
-                                                {suggestions.map((api: any, i) => (
-                                                    <Box
-                                                        key={api.apiName}
-                                                        sx={{
-                                                            px: 2,
-                                                            py: 1,
-                                                            fontSize: "13px",
-                                                            cursor: "pointer",
-                                                            fontFamily: "monospace",
-                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff",
-                                                            display: "flex",
-                                                            flexDirection: "column",
-                                                            gap: 0.5
-                                                        }}
-                                                        onMouseDown={() => handleApiSelect(idx, param.name, api.apiName)}
-                                                        onMouseOver={() => setHighlightIndex(i)}
-                                                    >
-                                                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
-                                                            {api.apiName}
-                                                        </Typography>
-                                                        <Typography variant="caption" sx={{ color: "#888", fontSize: "11px" }}>
-                                                            {api.method} - {api.url}
-                                                        </Typography>
-                                                    </Box>
-                                                ))}
-                                            </Box>
-                                        )}
-                                    </Box>
-                                );
-                            })}
-                        </>
-                    )}
+                    ))}
                 </Box>
-                
-                {/* Delete button */}
-                {steps.length > 1 && (
-                    <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
-                        <DeleteIcon sx={{ fontSize: 18 }} />
-                    </IconButton>
-                )}
-            </Box>
-        );
-    };
+            )}
 
-    const handleOnApiAdd = async (api:any)=>{
-        console.log('API add:', api);
-        const response:ApiResponse<TestApiResponse> = await addTestApi(api,context);
-        if (response.status === 200 || response.status === 201) {
-            toast.success('API added successfully!');
-            testApis.push(response.data);
-            setAddApiModalOpen(false);
-            // fetchApis();
-        } else {
-            toast.error('Failed to add API!\n'+response.statusText);
-        }
-    }
+            {/* Parameter inputs */}
+            {step.action && step.action.parameters && (
+                <>
+                    {step.action.parameters.map((param, pIdx) => {
+                        const isLocator = param.name === "locator";
+                        const value = step.parameters?.find(p => p.name === param.name)?.value || "";
+                        const isCustom = step.parameters?.find(p => p.name === param.name)?.type === "CUSTOM";
 
-    return (
-        <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
-            <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
-                <TextField
-                    id="actionName"
-                    label="Action Name"
-                    variant="outlined"
-                    size="small"
-                    sx={{ width: "max-content", '& .MuiInputBase-root': { height: '32px', fontSize: '0.85rem' } }}
-                    value={actionNameValue}
-                    onChange={(e) => setActionNameValue(e.target.value)}
-                />
-                
-                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Button
-                        variant="outlined"
-                        startIcon={<Settings />}
-                        sx={{
-                            textTransform: "none",
-                            color: "#c0c0c0ff",
-                            "&:hover": { backgroundColor: "rgba(114, 114, 114, 0.1)", borderColor: "#c0c0c0ff" },
-                            height: "32px",
-                            borderColor: "#c0c0c0ff"
-                        }}
-                        onClick={() => setAddApiModalOpen(!addApiModalOpen)}
-                    >
-                        Add API
-                    </Button>
-                    <Button
-                        variant="outlined"
-                        startIcon={<Settings />}
-                        sx={{
-                            textTransform: "none",
-                            color: "#7C3AED",
-                            "&:hover": { backgroundColor: "rgba(124, 58, 237, 0.1)" },
-                            height: "32px",
-                        }}
-                        onClick={() => setActionParameterModalOpen(!actionParameterModalOpen)}
-                    >
-                        Parameters
-                    </Button>
-                    
-                    <Tooltip title="Reload Locators">
-                        <IconButton size="small" onClick={async () => { await reloadLocators() }}>
-                            <ReplayRounded sx={{ color: "black" }} />
-                        </IconButton>
-                    </Tooltip>
-                    
-                    <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
-                        <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#fff", textTransform: "none" }}>
-                            Save Action
-                        </Typography>
-                    </Button>
-                </Box>
-            </Box>
-            
-            <Divider sx={{ border: "1px solid #eee" }} />
-            
-            <Box ref={containerRef} sx={{ mt: 2, mb: 4, flex: 1, overflowY: "auto", minHeight: 0 }}>
-                {steps.map((step, idx) => {
-                    const visible = isStepVisible(idx);
-                    if (!visible) return null;
-                    return renderStep(step, idx);
-                })}
-            </Box>
-            
-            {/* Delete confirmation dialog */}
-            <Dialog open={deleteIdx !== null} onClose={cancelDelete}>
-                <DialogTitle>
-                    {`Delete step #${deleteIdx !== null ? steps[deleteIdx]?.number : ""}?`}
-                </DialogTitle>
-                <DialogActions>
-                    <Button onClick={cancelDelete}>No</Button>
-                    <Button color="error" onClick={confirmDelete}>Yes</Button>
-                </DialogActions>
-            </Dialog>
-
-            {/* Action Parameter Modal */}
-            <ActionParameterModal
-                open={actionParameterModalOpen}
-                onClose={() => setActionParameterModalOpen(false)}
-                ariaLabelledby="action-parameter-modal-title"
-                ariaDescribedby="action-parameter-modal-description"
-                onAddNewParameter={() => console.log("Add new parameter")}
-                existingParameters={actionParametersState || []}
-                onParameterSave={updateParameters}
-            />
-            {/* Add API Modal */}
-            <AddApiModal
-                open={addApiModalOpen}
-                onClose={() => setAddApiModalOpen(false)}
-                ariaLabelledby="add-api-modal-title"
-                ariaDescribedby="add-api-modal-description"
-                parameters={actionParametersState || []}
-                onApiAdd={handleOnApiAdd}
-            />
-
-            {/* Step parameter selector */}
-            <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
-                <Box sx={{ px: 3, py: 2 }}>
-                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                        {/* Loop iterator parameters first (if any) */}
-                        {currentParamIdx && getLoopIteratorParameters(currentParamIdx.stepIdx).map((lp) => (
-                            <Box key={`loop-${lp.name}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <input
-                                    type="radio"
-                                    id={`param-radio-${lp.name}`}
-                                    name="paramChoice"
-                                    checked={selectedActionParameterName === lp.name}
-                                    onChange={() => setSelectedActionParameterName(lp.name)}
-                                    style={{ accentColor: "#7b1fa2", width: 16, height: 16 }}
+                        return (
+                            <Box key={param.name} sx={{ display: "flex", alignItems: "center", gap: 0 }}>
+                                <AutoWidthInput
+                                    id={`param-input-${idx}-${pIdx}`}
+                                    className="step-input parameter-input"
+                                    placeholder={param.description || param.name}
+                                    value={value}
+                                    onChange={(e) => handleParamInput(idx, param.name, e.target.value)}
+                                    onFocus={() => {
+                                        setActiveInput({ stepIdx: idx, paramName: param.name });
+                                        if (isLocator) {
+                                            setSuggestions(getLocatorSuggestions(value));
+                                        } else if (step.action?.actionId === "API_001" && param.name === "apiName") {
+                                            const apiSuggestions = testApis?.filter(api =>
+                                                api.apiName.toLowerCase().includes(value.toLowerCase())
+                                            ).map(api => ({ ...api, isApi: true })) || [];
+                                            setSuggestions(apiSuggestions);
+                                        }
+                                    }}
+                                    onDoubleClick={() => {
+                                        if (step.action?.actionId === "API_001" && param.name === "apiName") {
+                                            // Show API suggestions
+                                            const apiSuggestions = testApis?.map(api => ({ ...api, isApi: true })) || [];
+                                            setSuggestions(apiSuggestions);
+                                            setShowSuggestions(true);
+                                            setHighlightIndex(-1);
+                                        } else if (!isLocator) {
+                                            setCurrentParamIdx({ stepIdx: idx, paramIdx: pIdx });
+                                            setCurrentParamName(param.name);
+                                            setCustomParamModalOpen(true);
+                                        }
+                                    }}
+                                    style={{
+                                        background: "rgba(255, 255, 255, 0)",
+                                        border: "0px solid rgba(255, 255, 255, 0)",
+                                        borderRadius: "4px",
+                                        color: isLocator ? "#90caf9" : isCustom ? "#a5d6a7" : "#d6a5a5ff",
+                                        fontSize: "13px",
+                                        fontFamily: "monospace",
+                                        marginRight: "4px",
+                                        width: "auto",
+                                        flex: "1 1 auto",
+                                        marginLeft: "1px",
+                                        padding: activeInput?.stepIdx === idx && activeInput?.paramName === param.name ? "4px 4px" : "0px 4px",
+                                    }}
+                                    onKeyDown={e => {
+                                        handleKeyDown(e, idx, param.name);
+                                        if (e.key === "Enter") handleParamEnter(idx, pIdx);
+                                    }}
+                                    autoComplete="off"
                                 />
-                                <label htmlFor={`param-radio-${lp.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
-                                    {lp.name} | <b style={{ color: "#7b1fa2" }}>LOOP</b>
-                                </label>
-                            </Box>
-                        ))}
-                        {/* Regular action parameters */}
-                        {actionParametersState.map((ap) => {
-                            if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
-                                return (
-                                    <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                        <input
-                                            type="radio"
-                                            id={`param-radio-${ap.name}`}
-                                            name="paramChoice"
-                                            checked={selectedActionParameterName === ap.name}
-                                            onChange={() => setSelectedActionParameterName(ap.name)}
-                                            style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
-                                        />
-                                        <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
-                                            {ap.name} | <b>{ap.paramType}</b>
-                                        </label>
+
+                                {/* Locator suggestions */}
+                                {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
+                                    <Box className="suggestion-box" sx={{
+                                        position: "absolute",
+                                        mt: 1,
+                                        background: "#fafafaff",
+                                        border: "1px solid #444",
+                                        borderRadius: "6px",
+                                        boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                                        maxHeight: "150px",
+                                        overflowY: "auto",
+                                        zIndex: 1000,
+                                    }}>
+                                        {suggestions.map((loc, i) => (
+                                            <Box
+                                                key={loc.locatorName}
+                                                sx={{
+                                                    px: 2,
+                                                    py: 1,
+                                                    fontSize: "13px",
+                                                    cursor: "pointer",
+                                                    fontFamily: "monospace",
+                                                    background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                                    color: i === highlightIndex ? "#90caf9" : "#06790aff"
+                                                }}
+                                                onMouseDown={() => handleLocatorSelect(idx, param.name, loc.locatorName)}
+                                                onMouseOver={() => setHighlightIndex(i)}
+                                            >
+                                                {loc.locatorName}
+                                            </Box>
+                                        ))}
                                     </Box>
-                                )
-                        })}
-                    </Box>
+                                )}
+
+                                {/* API suggestions */}
+                                {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && step.action?.actionId === "API_001" && param.name === "apiName" && suggestions.length > 0 && (
+                                    <Box className="suggestion-box" sx={{
+                                        position: "absolute",
+                                        mt: 1,
+                                        background: "#fafafaff",
+                                        border: "1px solid #444",
+                                        borderRadius: "6px",
+                                        boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
+                                        maxHeight: "200px",
+                                        overflowY: "auto",
+                                        zIndex: 1000,
+                                        minWidth: "300px"
+                                    }}>
+                                        {suggestions.map((api: any, i) => (
+                                            <Box
+                                                key={api.apiName}
+                                                sx={{
+                                                    px: 2,
+                                                    py: 1,
+                                                    fontSize: "13px",
+                                                    cursor: "pointer",
+                                                    fontFamily: "monospace",
+                                                    background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
+                                                    color: i === highlightIndex ? "#90caf9" : "#06790aff",
+                                                    display: "flex",
+                                                    flexDirection: "column",
+                                                    gap: 0.5
+                                                }}
+                                                onMouseDown={() => handleApiSelect(idx, param.name, api.apiName)}
+                                                onMouseOver={() => setHighlightIndex(i)}
+                                            >
+                                                <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
+                                                    {api.apiName}
+                                                </Typography>
+                                                <Typography variant="caption" sx={{ color: "#888", fontSize: "11px" }}>
+                                                    {api.method} - {api.url}
+                                                </Typography>
+                                            </Box>
+                                        ))}
+                                    </Box>
+                                )}
+                            </Box>
+                        );
+                    })}
+                </>
+            )}
+        </Box>
+
+    {/* Delete button */ }
+    {
+        steps.length > 1 && (
+            <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
+                <DeleteIcon sx={{ fontSize: 18 }} />
+            </IconButton>
+        )
+    }
+            </Box >
+        );
+};
+
+const handleOnApiAdd = async (api: any) => {
+    console.log('API add:', api);
+    const response: ApiResponse<TestApiResponse> = await addTestApi(api, context);
+    if (response.status === 200 || response.status === 201) {
+        toast.success('API added successfully!');
+        testApis.push(response.data);
+        setAddApiModalOpen(false);
+        // fetchApis();
+    } else {
+        toast.error('Failed to add API!\n' + response.statusText);
+    }
+}
+
+return (
+    <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
+        <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
+            <TextField
+                id="actionName"
+                label="Action Name"
+                variant="outlined"
+                size="small"
+                sx={{ width: "max-content", '& .MuiInputBase-root': { height: '32px', fontSize: '0.85rem' } }}
+                value={actionNameValue}
+                onChange={(e) => setActionNameValue(e.target.value)}
+            />
+
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                <Button
+                    variant="outlined"
+                    startIcon={<Settings />}
+                    sx={{
+                        textTransform: "none",
+                        color: "#c0c0c0ff",
+                        "&:hover": { backgroundColor: "rgba(114, 114, 114, 0.1)", borderColor: "#c0c0c0ff" },
+                        height: "32px",
+                        borderColor: "#c0c0c0ff"
+                    }}
+                    onClick={() => setAddApiModalOpen(!addApiModalOpen)}
+                >
+                    Add API
+                </Button>
+                <Button
+                    variant="outlined"
+                    startIcon={<Settings />}
+                    sx={{
+                        textTransform: "none",
+                        color: "#7C3AED",
+                        "&:hover": { backgroundColor: "rgba(124, 58, 237, 0.1)" },
+                        height: "32px",
+                    }}
+                    onClick={() => setActionParameterModalOpen(!actionParameterModalOpen)}
+                >
+                    Parameters
+                </Button>
+
+                <Tooltip title="Reload Locators">
+                    <IconButton size="small" onClick={async () => { await reloadLocators() }}>
+                        <ReplayRounded sx={{ color: "black" }} />
+                    </IconButton>
+                </Tooltip>
+
+                <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
+                    <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#fff", textTransform: "none" }}>
+                        Save Action
+                    </Typography>
+                </Button>
+            </Box>
+        </Box>
+
+        <Divider sx={{ border: "1px solid #eee" }} />
+
+        <Box ref={containerRef} sx={{ mt: 2, mb: 4, flex: 1, overflowY: "auto", minHeight: 0 }}>
+            {steps.map((step, idx) => {
+                const visible = isStepVisible(idx);
+                if (!visible) return null;
+                return renderStep(step, idx);
+            })}
+        </Box>
+
+        {/* Delete confirmation dialog */}
+        <Dialog open={deleteIdx !== null} onClose={cancelDelete}>
+            <DialogTitle>
+                {`Delete step #${deleteIdx !== null ? steps[deleteIdx]?.number : ""}?`}
+            </DialogTitle>
+            <DialogActions>
+                <Button onClick={cancelDelete}>No</Button>
+                <Button color="error" onClick={confirmDelete}>Yes</Button>
+            </DialogActions>
+        </Dialog>
+
+        {/* Action Parameter Modal */}
+        <ActionParameterModal
+            open={actionParameterModalOpen}
+            onClose={() => setActionParameterModalOpen(false)}
+            ariaLabelledby="action-parameter-modal-title"
+            ariaDescribedby="action-parameter-modal-description"
+            onAddNewParameter={() => console.log("Add new parameter")}
+            existingParameters={actionParametersState || []}
+            onParameterSave={updateParameters}
+        />
+        {/* Add API Modal */}
+        <AddApiModal
+            open={addApiModalOpen}
+            onClose={() => setAddApiModalOpen(false)}
+            ariaLabelledby="add-api-modal-title"
+            ariaDescribedby="add-api-modal-description"
+            parameters={actionParametersState || []}
+            onApiAdd={handleOnApiAdd}
+        />
+
+        {/* Step parameter selector */}
+        <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
+            <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
+            <Box sx={{ px: 3, py: 2 }}>
+                <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                    {/* Loop iterator parameters first (if any) */}
+                    {currentParamIdx && getLoopIteratorParameters(currentParamIdx.stepIdx).map((lp) => (
+                        <Box key={`loop-${lp.name}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <input
+                                type="radio"
+                                id={`param-radio-${lp.name}`}
+                                name="paramChoice"
+                                checked={selectedActionParameterName === lp.name}
+                                onChange={() => setSelectedActionParameterName(lp.name)}
+                                style={{ accentColor: "#7b1fa2", width: 16, height: 16 }}
+                            />
+                            <label htmlFor={`param-radio-${lp.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                {lp.name} | <b style={{ color: "#7b1fa2" }}>LOOP</b>
+                            </label>
+                        </Box>
+                    ))}
+                    {/* Regular action parameters */}
+                    {actionParametersState.map((ap) => {
+                        if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
+                            return (
+                                <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <input
+                                        type="radio"
+                                        id={`param-radio-${ap.name}`}
+                                        name="paramChoice"
+                                        checked={selectedActionParameterName === ap.name}
+                                        onChange={() => setSelectedActionParameterName(ap.name)}
+                                        style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
+                                    />
+                                    <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                        {ap.name} | <b>{ap.paramType}</b>
+                                    </label>
+                                </Box>
+                            )
+                    })}
                 </Box>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button
-                        variant="contained"
-                        size="small"
-                        sx={{ textTransform: "none", background: "#7C3AED", color: "#fff", minWidth: 80 }}
-                        onClick={() => {
-                            if (currentParamIdx && currentParamName) {
-                                setSteps(prev => {
-                                    const updated = [...prev];
-                                    const paramArr = updated[currentParamIdx.stepIdx].parameters || [];
-                                    const paramIdx = paramArr.findIndex(p => p.name === currentParamName);
+            </Box>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button
+                    variant="contained"
+                    size="small"
+                    sx={{ textTransform: "none", background: "#7C3AED", color: "#fff", minWidth: 80 }}
+                    onClick={() => {
+                        if (currentParamIdx && currentParamName) {
+                            setSteps(prev => {
+                                const updated = [...prev];
+                                const paramArr = updated[currentParamIdx.stepIdx].parameters || [];
+                                const paramIdx = paramArr.findIndex(p => p.name === currentParamName);
 
-                                    if (paramIdx !== -1) {
-                                        paramArr[paramIdx].value = selectedActionParameterName;
-                                        paramArr[paramIdx].type = "PARAMETER";
-                                    } else {
-                                        paramArr.push({
-                                            name: currentParamName,
-                                            value: selectedActionParameterName,
-                                            type: "PARAMETER"
-                                        });
-                                    }
-                                    updated[currentParamIdx.stepIdx].parameters = paramArr;
-                                    return updated;
-                                });
-                            }
-                            setCustomParamModalOpen(false);
-                            setSelectedActionParameterName("");
-                        }}
-                    >
-                        Save
-                    </Button>
-                    <Button
-                        variant="text"
-                        size="small"
-                        sx={{ textTransform: "none", minWidth: 60 }}
-                        onClick={() => {
-                            setCustomParamModalOpen(false);
-                            setSelectedActionParameterName("");
-                        }}
-                    >
-                        Cancel
-                    </Button>
-                </DialogActions>
-            </Dialog>
-            
-            {/* Condition Builder Modal */}
-            {activeStatementConfig && (
-                <ConditionBuilderModal
-                    open={conditionBuilderOpen}
-                    onClose={() => setConditionBuilderOpen(false)}
-                    onSave={handleConditionSave}
-                    statementType={activeStatementConfig.statementType}
-                    existingCondition={steps[activeStatementConfig.stepIdx]?.statement?.condition}
-                    parameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
-                    locators={locators}
-                    conditionActions={conditionActions}
-                    comparisonOperators={comparisonOperators}
-                />
-            )}
+                                if (paramIdx !== -1) {
+                                    paramArr[paramIdx].value = selectedActionParameterName;
+                                    paramArr[paramIdx].type = "PARAMETER";
+                                } else {
+                                    paramArr.push({
+                                        name: currentParamName,
+                                        value: selectedActionParameterName,
+                                        type: "PARAMETER"
+                                    });
+                                }
+                                updated[currentParamIdx.stepIdx].parameters = paramArr;
+                                return updated;
+                            });
+                        }
+                        setCustomParamModalOpen(false);
+                        setSelectedActionParameterName("");
+                    }}
+                >
+                    Save
+                </Button>
+                <Button
+                    variant="text"
+                    size="small"
+                    sx={{ textTransform: "none", minWidth: 60 }}
+                    onClick={() => {
+                        setCustomParamModalOpen(false);
+                        setSelectedActionParameterName("");
+                    }}
+                >
+                    Cancel
+                </Button>
+            </DialogActions>
+        </Dialog>
 
-            {/* Loop Configuration Modal */}
-            {activeStatementConfig && (
-                <LoopConfigModal
-                    open={statementModalOpen}
-                    onClose={() => setStatementModalOpen(false)}
-                    onSave={handleLoopConfigSave}
-                    statementType={activeStatementConfig.statementType}
-                    existingConfig={steps[activeStatementConfig.stepIdx]?.statement?.loopConfig}
-                    availableParameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
-                />
-            )}
-        </Paper>
-    );
+        {/* Condition Builder Modal */}
+        {activeStatementConfig && (
+            <ConditionBuilderModal
+                open={conditionBuilderOpen}
+                onClose={() => setConditionBuilderOpen(false)}
+                onSave={handleConditionSave}
+                statementType={activeStatementConfig.statementType}
+                existingCondition={steps[activeStatementConfig.stepIdx]?.statement?.condition}
+                parameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
+                locators={locators}
+                conditionActions={conditionActions}
+                comparisonOperators={comparisonOperators}
+            />
+        )}
+
+        {/* Loop Configuration Modal */}
+        {activeStatementConfig && (
+            <LoopConfigModal
+                open={statementModalOpen}
+                onClose={() => setStatementModalOpen(false)}
+                onSave={handleLoopConfigSave}
+                statementType={activeStatementConfig.statementType}
+                existingConfig={steps[activeStatementConfig.stepIdx]?.statement?.loopConfig}
+                availableParameters={[...actionParametersState, ...getLoopIteratorParameters(activeStatementConfig.stepIdx)]}
+            />
+        )}
+
+        {/* Add the modal at the end before closing Paper */}
+        <SetParameterModal
+            open={addParameterModalOpen}
+            onClose={() => setAddParameterModalOpen(false)}
+            onSave={handleParameterAdd}
+            title="Set Parameter Values"
+            paramterData={actionParametersState.filter(param => param.paramType === "input")}
+        />
+    </Paper>
+);
 }

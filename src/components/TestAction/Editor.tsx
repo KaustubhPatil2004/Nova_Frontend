@@ -1593,7 +1593,7 @@ return (
             open={fileUploadModal}
             onClose={() => setFileUploadModal(false)}
             onSave={async (data:{name : string,file:File})=>{
-                await uploadFile(data.name,data.file)
+                await uploadFile(data.name,data.file,actionId)
                 setFileUploadModal(false)
                 console.log("FileUploaded successfully...")
             }

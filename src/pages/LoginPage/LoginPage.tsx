@@ -30,6 +30,7 @@ const onSubmit = async () => {
     email,
     password,
   });
+  console.log("Login success:", success);
 
   if (success) {
     window.location.href = "/dashboard";

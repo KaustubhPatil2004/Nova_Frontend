@@ -10,7 +10,7 @@ export async function login(
   payload: LoginRequest
 ): Promise<ApiResponse<LoginResponse>> {
   const response = await ApiClient.request<LoginResponse>({
-    url: `${import.meta.env.VITE_BASE_URL}/auth/login`,
+    url: `${import.meta.env.VITE_BASE_URL}/user/login`,
     method: "POST",
     body: payload
   });

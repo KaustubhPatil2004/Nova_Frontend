@@ -20,7 +20,7 @@ export function useLogin() {
 
       // 🔹 Set token cookie here (React hook responsibility)
       if (response.data.token) {
-        document.cookie = `Authorization=${response.data.token}; path=/`;
+        document.cookie = `Authorization=${response.data.token}; path=/; max-age=86400`; // 1 day expiry
       }
 
       return true;

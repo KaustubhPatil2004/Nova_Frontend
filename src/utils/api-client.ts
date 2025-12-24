@@ -27,6 +27,7 @@ export class ApiClient {
             data: body,
             headers: {
                 'Content-Type': 'application/json',
+                'Authorization':'Bearer ' + document.cookie.replace(/(?:(?:^|.*;\s*)Authorization\s*\=\s*([^;]*).*$)|^.*$/, "$1"),
                 ...headers
             }
         };
@@ -40,7 +41,16 @@ export class ApiClient {
                 statusText: response.statusText,
                 headers: response.headers as Record<string, string>
             };
-        } catch (error) {
+        } catch (error:any) {
+            if(error.response && error.response.status === 401){
+                window.location.href = '/login';
+                return Promise.resolve({
+                    data: null as any,
+                    status: 401,
+                    statusText: 'Unauthorized',
+                    headers: {}
+                });
+            }
             return{
                 data: (error as any).response?.data,
                 status: (error as any).response?.status || 500,

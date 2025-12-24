@@ -21,15 +21,21 @@ export class ApiClient {
         body,
         headers = {}
     }: ApiClientOptions): Promise<ApiResponse<T>> {
+        const defaultHeaders: Record<string, string> = {
+            'Authorization':'Bearer ' + document.cookie.replace(/(?:(?:^|.*;\s*)Authorization\s*\=\s*([^;]*).*$)|^.*$/, "$1"),
+            ...headers
+        };
+ 
+        // Only set Content-Type to JSON if body is not FormData
+        if (!(body instanceof FormData)) {
+            defaultHeaders['Content-Type'] = 'application/json';
+        }
+
         const config: AxiosRequestConfig = {
             url,
             method,
             data: body,
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization':'Bearer ' + document.cookie.replace(/(?:(?:^|.*;\s*)Authorization\s*\=\s*([^;]*).*$)|^.*$/, "$1"),
-                ...headers
-            }
+            headers: defaultHeaders
         };
 
         try {

@@ -23,6 +23,7 @@ import {
     ArrowBack as BackIcon,
     PowerSettingsNew as PowerSettingsNewIcon
 } from '@mui/icons-material';
+import { getIseStatus } from '@/api/ise.api';
 
 interface BrowserProps {
     url?: string;
@@ -176,8 +177,8 @@ export function Browser({
             updateConnectionStatus('connecting');
 
             // Check server availability first
-            const response = await fetch(`${import.meta.env.VITE_BASE_URL}/ise/status`);
-            if (!response.ok) {
+            const response = await getIseStatus();
+            if (response.status !== 200 && response.status !== 304) {
                 throw new Error('Server not available');
             }
 

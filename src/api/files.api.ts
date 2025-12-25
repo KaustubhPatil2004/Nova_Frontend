@@ -8,7 +8,7 @@ export async function uploadFile(fileName: string,file :File,actionId?:string): 
     formData.append('actionId',actionId || '');
  
     const response = await ApiClient.request({
-            url: `${import.meta.env.BASE_URL}/files/upload`,
+            url: `${import.meta.env.VITE_BASE_URL}/files/upload`,
             method: 'POST',
             body: formData
         });

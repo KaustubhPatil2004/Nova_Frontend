@@ -16,6 +16,8 @@ import { addTestApi } from "@/api/testApi.api";
 import { ApiResponse } from "@/utils/api-client";
 import { TestApiResponse } from "@/types/testApi.types";
 import SetParameterModal from "./SetParameterModal";
+import FileUploadModal from "./FileUploadModal";
+import { uploadFile } from "@/api/files.api";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -52,6 +54,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [currentParamName, setCurrentParamName] = useState<string | null>(null);
     const [addParameterModalOpen, setAddParameterModalOpen] = useState(false); // Add this state
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
+    const [fileUploadModal,setFileUploadModal] = useState<boolean>(false);
 
     useEffect(() => {
         if (stepExecutionResult) {
@@ -1374,6 +1377,20 @@ return (
                         height: "32px",
                         borderColor: "#c0c0c0ff"
                     }}
+                    onClick={() => setFileUploadModal(!fileUploadModal)}
+                >
+                    Upload File
+                </Button>
+                <Button
+                    variant="outlined"
+                    startIcon={<Settings />}
+                    sx={{
+                        textTransform: "none",
+                        color: "#c0c0c0ff",
+                        "&:hover": { backgroundColor: "rgba(114, 114, 114, 0.1)", borderColor: "#c0c0c0ff" },
+                        height: "32px",
+                        borderColor: "#c0c0c0ff"
+                    }}
                     onClick={() => setAddApiModalOpen(!addApiModalOpen)}
                 >
                     Add API
@@ -1570,6 +1587,17 @@ return (
             onSave={handleParameterAdd}
             title="Set Parameter Values"
             paramterData={actionParametersState.filter(param => param.paramType === "input")}
+        />
+
+        <FileUploadModal
+            open={fileUploadModal}
+            onClose={() => setFileUploadModal(false)}
+            onSave={async (data:{name : string,file:File})=>{
+                await uploadFile(data.name,data.file,actionId)
+                setFileUploadModal(false)
+                console.log("FileUploaded successfully...")
+            }
+            }
         />
     </Paper>
 );

@@ -13,6 +13,7 @@ import TestExecution from '@/pages/TestExecution/TestExecution';
 import TestReports from '@/pages/TestReports/TestReports';
 import TestReportsDetails from '@/pages/TestReports/TestReportsDetails';
 import { JSX } from 'react';
+import GlobalProperties from '@/pages/Resources/GlobalProperties';
 
 /* ------------------------------------------------------------------ */
 /* 🔹 Cookie-based auth check */
@@ -59,6 +60,7 @@ const routes: AppRoute[] = [
   { path: '/test-execution', element: <TestExecution />, isProtected: true },
   { path: '/test-reports', element: <TestReports />, isProtected: true },
   { path: '/test-reports/:testCaseId', element: <TestReportsDetails />, isProtected: true },
+  { path: '/global-properties', element: <GlobalProperties />, isProtected: true },
 
   // Fallback
   { path: '*', element: <NotFound /> },

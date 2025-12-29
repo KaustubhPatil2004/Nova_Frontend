@@ -11,11 +11,16 @@ export interface CreateActionResponse {
 
 export interface actionSteps {
     "stepOrder": number,
-    "action": string,
-    "parameters": any[],
-    "actionId"?:string,
+    "action"?: string,
+    "parameters"?: any[],
+    "actionId"?: string,
     "modifiedAt"?: string,
-    "timestamp"?: string
+    "timestamp"?: string,
+    "stepType": "ACTION" | "STATEMENT",
+    "statementType"?: StatementType,
+    "condition"?: StatementCondition,
+    "loopConfig"?: LoopConfig,
+    "body"?: actionSteps[]
 }
 export interface getActionResponse {
     success: boolean,

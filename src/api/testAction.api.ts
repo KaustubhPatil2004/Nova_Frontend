@@ -42,10 +42,12 @@ export async function getAllPlaywrightConditions():Promise<ApiResponse<getPlaywr
 }
 
 export async function updateAction(actionData:any): Promise<ApiResponse<CreateActionResponse>>{
+    const clonedData = JSON.parse(JSON.stringify(actionData));
+    console.log('actionData', clonedData);
     const response = await ApiClient.request<CreateActionResponse>({
         url:`${import.meta.env.VITE_BASE_URL}/test-actions/update/${actionData.id}`,
         method:'POST',
-        body:actionData
+        body:clonedData
     });
     return response;
 }

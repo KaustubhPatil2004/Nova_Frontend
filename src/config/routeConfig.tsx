@@ -7,7 +7,7 @@ import TestReports from '@/pages/TestReports/TestReports';
 import EditTestAction from '@/pages/TestActions/EditTestAction';
 import EditTestCase from '@/pages/TestCases/EditTestCase';
 import TestReportsDetails from '@/pages/TestReports/TestReportsDetails';
-import Resources from '@/pages/Resources/GlobalProperties'; // 👈 NEW
+import GlobalProperties from '@/pages/Resources/GlobalProperties'; // 👈 NEW
 import Login from '@/pages/LoginPage/LoginPage';
 import NotFound from '@/pages/NotFound';
 import { JSX } from 'react';
@@ -37,7 +37,7 @@ export const routes: AppRoute[] = [
   { path: '/test-reports/:testCaseId', element: <TestReportsDetails />, isProtected: true },
 
   // 🔹 Resources (Protected)
-  { path: '/resources', element: <Resources />, isProtected: true },
+  { path: '/global-properties', element: <GlobalProperties />, isProtected: true },
 
   // Fallback
   { path: '*', element: <NotFound /> },

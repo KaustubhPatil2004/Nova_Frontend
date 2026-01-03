@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 interface Props {
     open: boolean;
     onClose: () => void;
-    onSave: (data: GlobalProperty) => void;
+    onSave: (data: GlobalProperty, isEdit: boolean) => void;
     editData?: GlobalProperty | null;
 }
 
@@ -56,7 +56,7 @@ export default function GlobalPropertyModal({
             appEnvironment,
             value,
             isProtected
-        });
+        }, !!editData);
         onClose();
     };
 

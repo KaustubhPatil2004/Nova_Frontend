@@ -53,7 +53,7 @@ export default function EditTestCase() {
 
 
     return (
-        <Paper sx={{height: '100%', p:1}} elevation={3}>
+        <Paper sx={{p:1}} elevation={3}>
             <Box display={"flex"} alignItems={"start"} gap={1} flexDirection={"column"} >
                 <EditTestCaseHeader testCaseName={testCaseData.testName} testCaseStatus={testCaseData.status} onSave={handleSaveEditedTestCase} testCaseId={testCaseId} />
                 <Divider sx={{ width: "100%", border:"1px solid #cac6c6be"}} />

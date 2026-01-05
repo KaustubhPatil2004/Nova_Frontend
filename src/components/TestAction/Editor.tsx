@@ -18,6 +18,8 @@ import { TestApiResponse } from "@/types/testApi.types";
 import SetParameterModal from "./SetParameterModal";
 import FileUploadModal from "./FileUploadModal";
 import { uploadFile } from "@/api/files.api";
+import { getGlobalProperties } from "@/api/globalProperties.api";
+import { GlobalProperty } from "@/types/globalProperty";
 
 interface EditorProps {
     testCommands: TestCommands[];
@@ -55,6 +57,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [addParameterModalOpen, setAddParameterModalOpen] = useState(false); // Add this state
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
     const [fileUploadModal,setFileUploadModal] = useState<boolean>(false);
+    const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
 
     useEffect(() => {
         if (stepExecutionResult) {
@@ -74,6 +77,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             }));
         }
     }, [stepExecutionResult]);
+    // Fetch All Global Properties on load
+    useEffect(()=>{
+        const fetchGlobalProperties = async()=>{
+            try{
+                const response = await getGlobalProperties();
+                if(response.data){
+                    setGlobalProperties(response.data.data);
+                }
+            }catch(err){
+                toast.error('Failed to fetch Global Properties');
+            }
+        };
+        fetchGlobalProperties();
+    },[]);
 
     // New state for statements
     const [statementModalOpen, setStatementModalOpen] = useState(false);
@@ -1504,6 +1521,26 @@ return (
                                     </label>
                                 </Box>
                             )
+                    })}
+                    {/* Global Properties */}
+                    {globalProperties.map((gp) => {
+                        if((currentParamName !== "variableName")){
+                            return (
+                                <Box key={gp.globalProperty} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                                    <input
+                                        type="radio"
+                                        id={`param-radio-${gp.globalProperty}`}
+                                        name="paramChoice"
+                                        checked={selectedActionParameterName === gp.globalProperty}
+                                        onChange={() => setSelectedActionParameterName(gp.globalProperty)}
+                                        style={{ accentColor: "#7C3AED", width: 16, height: 16 }}
+                                    />
+                                    <label htmlFor={`param-radio-${gp.globalProperty}`} style={{ fontSize: 13, cursor: "pointer" }}>
+                                        {gp.globalProperty} | <b>{'GLOBAL'}</b>
+                                    </label>
+                                </Box>
+                            )
+                        }
                     })}
                 </Box>
             </Box>

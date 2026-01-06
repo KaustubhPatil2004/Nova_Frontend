@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Box,
   Button,
@@ -12,50 +13,60 @@ import {
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 
 import { useLogin } from "@/hooks/useLogin";
+import { toast } from 'react-toastify';
 
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-//   const [loading, setLoading] = useState(false);
-//   const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
 
   const { handleLogin, loading, error } = useLogin();
 
-const onSubmit = async () => {
+  const onLoginSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+     e.preventDefault();
+    console.log("onSubmit called");
     if (!email || !password) {
+      console.log("Empty email or password");
       return;
     }
-  const success = await handleLogin({
-    email,
-    password,
-  });
-  console.log("Login success:", success);
+    try {
+      const success = await handleLogin({
+        email,
+        password,
+      });
+      console.log("Login success:", success);
 
-  if (success) {
-    window.location.href = "/dashboard";
-  }
-};
+      if (success) {
+        console.log("Navigating to dashboard");
+        navigate("/dashboard");
+      } else {
+        console.log("Login failed, not navigating");
+      }
+    } catch (err) {
+      toast.error("Login failed. Please try again.");
+    }
+  };
 
-//   const handleLogin = async () => {
+  //   const handleLogin = async () => {
 
-//     try {
-//       setLoading(true);
-//       setError(null);
-        
-//       useLogin();
-      
+  //     try {
+  //       setLoading(true);
+  //       setError(null);
 
-//       // TEMP success flow
-//       localStorage.setItem('auth', 'true');
-//       window.location.href = '/dashboard';
+  //       useLogin();
 
-//     } catch (err) {
-//       setError('Invalid credentials');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
+
+  //       // TEMP success flow
+  //       localStorage.setItem('auth', 'true');
+  //       window.location.href = '/dashboard';
+
+  //     } catch (err) {
+  //       setError('Invalid credentials');
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   };
 
   return (
     <Box
@@ -81,36 +92,40 @@ const onSubmit = async () => {
               {error}
             </Alert>
           )}
+          <form onSubmit={(e) => {
+            onLoginSubmit(e);
+          }}>
+            <TextField
+              label="Email"
+              type="email"
+              fullWidth
+              size="small"
+              margin="normal"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
 
-          <TextField
-            label="Email"
-            type="email"
-            fullWidth
-            size="small"
-            margin="normal"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
+            <TextField
+              label="Password"
+              type="password"
+              fullWidth
+              size="small"
+              margin="normal"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
 
-          <TextField
-            label="Password"
-            type="password"
-            fullWidth
-            size="small"
-            margin="normal"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-
-          <Button
-            fullWidth
-            variant="contained"
-            sx={{ mt: 2 }}
-            onClick={onSubmit}
-            disabled={loading}
-          >
-            {loading ? <CircularProgress size={20} /> : 'Login'}
-          </Button>
+            <Button
+              fullWidth
+              variant="contained"
+              sx={{ mt: 2 }}
+              // onClick={onSubmit}
+              type='submit'
+              disabled={loading}
+            >
+              {loading ? <CircularProgress size={20} /> : 'Login'}
+            </Button>
+          </form>
         </CardContent>
       </Card>
     </Box>

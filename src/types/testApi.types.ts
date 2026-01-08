@@ -89,6 +89,8 @@ export interface TestApiResponse {
     modifiedBy: string;
     modifiedAt: Date | string;
     context: string;
+    squad?: string;
+    team?: string;
 }
 
 // Type guards for discriminated unions

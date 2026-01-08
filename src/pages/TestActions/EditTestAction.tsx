@@ -58,6 +58,9 @@ export default function EditTestAction() {
         }
     }
 
+    const updateTestApiData = (updatedApis: TestApiResponse[]) => {
+        setTestApis(updatedApis);
+    }
 
     useEffect(() => {
         async function fetchAction() {
@@ -222,6 +225,7 @@ export default function EditTestAction() {
                                 locators={locators}
                                 apis={testApis}
                                 actionParameters={action?.parameters||[]}
+                                onApiUpdate={updateTestApiData}
                             />
                         </Panel>
                     </PanelGroup>

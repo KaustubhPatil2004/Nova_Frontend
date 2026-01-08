@@ -43,9 +43,10 @@ interface ToolboxProps {
   locators: Locators;
   apis: TestApiResponse[];
   actionParameters: Parameter[];
+  onApiUpdate: (updatedApis: TestApiResponse[]) => void;
 }
 
-export default function Toolbox({ locators, apis, actionParameters }: ToolboxProps) {
+export default function Toolbox({ locators, apis, actionParameters, onApiUpdate }: ToolboxProps) {
   const [value, setValue] = useState(0);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -98,7 +99,7 @@ export default function Toolbox({ locators, apis, actionParameters }: ToolboxPro
         <LocatorToolBoxPanel locators={locators}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={1}>
-        <ApiToolBoxPanel apis={apis} actionParameters={actionParameters}/>
+        <ApiToolBoxPanel apis={apis} actionParameters={actionParameters} onApiUpdate={onApiUpdate}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={2}>
         File

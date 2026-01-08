@@ -218,7 +218,9 @@ export default function EditTestAction() {
                             transition: 'background-color 0.2s'
                         }} />
                         <Panel minSize={4} defaultSize={4}>
-                            <Toolbox />
+                            <Toolbox 
+                                locators={locators}
+                            />
                         </Panel>
                     </PanelGroup>
                 </Panel>

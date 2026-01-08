@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dialog,
   DialogTitle,
@@ -26,6 +26,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { Parameter } from '@/types/testAction.types';
+import { TestApiResponse } from '@/types/testApi.types';
 
 interface HeaderRow {
   key: string;
@@ -55,6 +56,7 @@ interface AddApiModalProps {
       parameters: Array<{ key: string; paramName: string; paramType: string }>;
     };
   }) => void;
+  api?: TestApiResponse | null;
 }
 
 const steps = ['Endpoint', 'Headers', 'Request Type', 'Request Body'];
@@ -102,15 +104,16 @@ export default function AddApiModal({
   ariaDescribedby,
   parameters,
   onApiAdd,
+  api,
 }: AddApiModalProps) {
   const [activeStep, setActiveStep] = useState(0);
-  const [apiName, setApiName] = useState('');
-  const [url, setUrl] = useState('');
+  const [apiName, setApiName] = useState(api?.apiName || '');
+  const [url, setUrl] = useState(api?.url || '');
   const [urlError, setUrlError] = useState<string>('');
-  const [method, setMethod] = useState('GET');
-  const [headers, setHeaders] = useState<HeaderRow[]>([{ key: '', value: '', isParameter: false, paramType: undefined }]);
-  const [requestType, setRequestType] = useState('application/json');
-  const [body, setBody] = useState('');
+  const [method, setMethod] = useState(api?.method || 'GET');
+  const [headers, setHeaders] = useState<HeaderRow[]>(api?.headers.map(header=>{return { key: header.key, value: header.value.value, isParameter: header.value.isParameter, paramType: header.value.paramType };}) || [{ key: '', value: '', isParameter: false, paramType: undefined }]);
+  const [requestType, setRequestType] = useState(api?.requestType ||'application/json');
+  const [body, setBody] = useState(api?.body?.raw || '');
   const [bodyError, setBodyError] = useState<string>('');
   const [showParamSuggestions, setShowParamSuggestions] = useState(false);
   const [paramSuggestionSearch, setParamSuggestionSearch] = useState('');
@@ -124,6 +127,17 @@ export default function AddApiModal({
   const handleBack = () => {
     setActiveStep((prevStep) => prevStep - 1);
   };
+  useEffect(()=>{
+    if(api){
+      setApiName(api.apiName);
+      setUrl(api.url);
+      setMethod(api.method);
+      setHeaders(api.headers.map(header=>{return { key: header.key, value: header.value.value, isParameter: header.value.isParameter, paramType: header.value.paramType };}));
+      setRequestType(api.requestType);
+      console.log("API Request Body:\n", api.body);
+      setBody(api.body?.raw || '');
+    }
+  },[api]);
 
   const validateUrl = (urlString: string): string => {
     if (!urlString.trim()) {
@@ -922,7 +936,7 @@ export default function AddApiModal({
       maxWidth="md"
       fullWidth
     >
-      <DialogTitle id={ariaLabelledby}>Add API Request</DialogTitle>
+      <DialogTitle id={ariaLabelledby}>{ariaLabelledby}</DialogTitle>
       <DialogContent>
         <Stepper activeStep={activeStep} sx={{ pt: 2, pb: 3 }}>
           {steps.map((label) => (
@@ -941,7 +955,7 @@ export default function AddApiModal({
         </Button>
         {activeStep === steps.length - 1 ? (
           <Button variant="contained" onClick={handleSubmit} disabled={!canProceed()}>
-            Add API
+            {api?._id ? "Update API" : "Add API"}
           </Button>
         ) : (
           <Button variant="contained" onClick={handleNext} disabled={!canProceed()}>

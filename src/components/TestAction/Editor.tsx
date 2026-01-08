@@ -1475,8 +1475,8 @@ return (
         <AddApiModal
             open={addApiModalOpen}
             onClose={() => setAddApiModalOpen(false)}
-            ariaLabelledby="add-api-modal-title"
-            ariaDescribedby="add-api-modal-description"
+            ariaLabelledby="Add New API"
+            ariaDescribedby="Add new api to the test action"
             parameters={actionParametersState || []}
             onApiAdd={handleOnApiAdd}
         />

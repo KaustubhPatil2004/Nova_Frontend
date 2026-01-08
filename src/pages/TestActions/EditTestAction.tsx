@@ -220,6 +220,8 @@ export default function EditTestAction() {
                         <Panel minSize={9} defaultSize={4}>
                             <Toolbox 
                                 locators={locators}
+                                apis={testApis}
+                                actionParameters={action?.parameters||[]}
                             />
                         </Panel>
                     </PanelGroup>

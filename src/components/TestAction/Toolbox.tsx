@@ -1,7 +1,9 @@
 import { Box, Tabs, Tab } from "@mui/material";
 import { useState } from "react";
 import LocatorToolBoxPanel from "./ToolboxPanel/LocatorToolBoxPanel";
-import { Locators } from "@/types/testAction.types";
+import { Locators, Parameter } from "@/types/testAction.types";
+import ApiToolBoxPanel from "./ToolboxPanel/ApiToolBoxPanel";
+import { TestApiResponse } from "@/types/testApi.types";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -39,9 +41,11 @@ function a11yProps(index: number) {
 
 interface ToolboxProps {
   locators: Locators;
+  apis: TestApiResponse[];
+  actionParameters: Parameter[];
 }
 
-export default function Toolbox({ locators }: ToolboxProps) {
+export default function Toolbox({ locators, apis, actionParameters }: ToolboxProps) {
   const [value, setValue] = useState(0);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -94,7 +98,7 @@ export default function Toolbox({ locators }: ToolboxProps) {
         <LocatorToolBoxPanel locators={locators}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={1}>
-        API
+        <ApiToolBoxPanel apis={apis} actionParameters={actionParameters}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={2}>
         File

@@ -83,7 +83,7 @@ export interface TestApiResponse {
     url: string;
     requestType: string;
     headers: Headers[];
-    requestBody: RequestBody;
+    body: RequestBody;
     createdBy: string;
     createdAt: Date | string;
     modifiedBy: string;

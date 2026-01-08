@@ -194,7 +194,7 @@ export default function EditTestAction() {
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={60} minSize={30}>
                     <PanelGroup direction="vertical">
-                        <Panel defaultSize={96} minSize={20}>
+                        <Panel defaultSize={91} minSize={20}>
                             <Editor
                                 testCommands={testCommands}
                                 locators={locators}
@@ -217,7 +217,7 @@ export default function EditTestAction() {
                             cursor: "row-resize",
                             transition: 'background-color 0.2s'
                         }} />
-                        <Panel minSize={4} defaultSize={4}>
+                        <Panel minSize={9} defaultSize={4}>
                             <Toolbox 
                                 locators={locators}
                             />

@@ -70,9 +70,21 @@ export default function Toolbox({ locators }: ToolboxProps) {
               fontSize:"0.75em"
             }}
           /> */}
-          <Tab label="Locator" {...a11yProps(0)} sx={{fontSize:"0.75em"}}/>
-          <Tab label="API" {...a11yProps(1)} sx={{ fontSize:"0.75em"}}/>
-          <Tab label="File" {...a11yProps(2)} sx={{fontSize:"0.75em"}}/>
+          <Tab 
+            label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><span role="img" aria-label="Locator">📌</span><span>Locator</span></Box>} 
+            {...a11yProps(0)} 
+            sx={{ fontSize: "0.85em", fontWeight: 600, textTransform: 'none', px: 2 }}
+          />
+          <Tab 
+            label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><span role="img" aria-label="API">🔗</span><span>API</span></Box>} 
+            {...a11yProps(1)} 
+            sx={{ fontSize: "0.85em", fontWeight: 600, textTransform: 'none', px: 2 }}
+          />
+          <Tab 
+            label={<Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}><span role="img" aria-label="File">📁</span><span>File</span></Box>} 
+            {...a11yProps(2)} 
+            sx={{ fontSize: "0.85em", fontWeight: 600, textTransform: 'none', px: 2 }}
+          />
         </Tabs>
       </Box>
       {/* <CustomTabPanel value={value} index={0}>

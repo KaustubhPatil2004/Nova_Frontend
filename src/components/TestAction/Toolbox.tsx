@@ -4,6 +4,8 @@ import LocatorToolBoxPanel from "./ToolboxPanel/LocatorToolBoxPanel";
 import { Locators, Parameter } from "@/types/testAction.types";
 import ApiToolBoxPanel from "./ToolboxPanel/ApiToolBoxPanel";
 import { TestApiResponse } from "@/types/testApi.types";
+import { fileDetailsResponse } from "@/types/files.types";
+import FileToolBoxPanel from "./ToolboxPanel/FileToolBoxPanel";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -44,9 +46,12 @@ interface ToolboxProps {
   apis: TestApiResponse[];
   actionParameters: Parameter[];
   onApiUpdate: (updatedApis: TestApiResponse[]) => void;
+  files:fileDetailsResponse[];
+  onFileDelete: (fileId: string) => Promise<void>;
+  actionId:string;
 }
 
-export default function Toolbox({ locators, apis, actionParameters, onApiUpdate }: ToolboxProps) {
+export default function Toolbox({ locators, apis, actionParameters, onApiUpdate, files, onFileDelete, actionId }: ToolboxProps) {
   const [value, setValue] = useState(0);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -102,7 +107,7 @@ export default function Toolbox({ locators, apis, actionParameters, onApiUpdate 
         <ApiToolBoxPanel apis={apis} actionParameters={actionParameters} onApiUpdate={onApiUpdate}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={2}>
-        File
+        <FileToolBoxPanel files={files} onFileDelete={onFileDelete} actionId={actionId}/>
       </CustomTabPanel>
     </Box>
   )

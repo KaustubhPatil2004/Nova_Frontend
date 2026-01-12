@@ -1,9 +1,11 @@
+import { deleteLocator, updateLocatorsByContext } from "@/api/locator.api";
 import SearchBar from "@/components/common/SearchBar";
 import { locatorData, Locators } from "@/types/testAction.types";
 import { Add, Delete, Save } from "@mui/icons-material";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { Accordion, AccordionDetails, AccordionSummary, Box, Checkbox, Chip, Divider, IconButton, TextField, Tooltip, Typography } from "@mui/material";
+import { Accordion, AccordionDetails, AccordionSummary, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, TextField, Tooltip, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 
 interface LocatorToolBoxPanelProps {
     locators: Locators;
@@ -21,6 +23,10 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
     }
     const [selectedLocators, setSelectedLocators] = useState<number[]>([]);
     const [searchedLocators, setSearchedLocators] = useState<locatorData[]>(locators?.locators || []);
+    const [deleteDialog, setDeleteDialog] = useState<{
+        open: boolean;
+        locatorName: string | null;
+    }>({ open: false, locatorName: null });
 
     useEffect(() => {
         setSearchedLocators(locators?.locators || []);
@@ -63,7 +69,19 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
 
     const saveLocators = async (locatorName: string) => {
         console.log("Saving locators: ", locatorName);
-        console.log("Locators to be saved: ", searchedLocators.find(loc => loc.locatorName === locatorName));
+        const updatedLocator = searchedLocators.find(loc => loc.locatorName === locatorName);
+        console.log("Locators to be saved: ", updatedLocator);
+        try{
+            const response = await updateLocatorsByContext(locators.context, updatedLocator!);
+            console.log("Locators updated successfully: ", response);
+            if(response.data.success){
+                toast.success("Locators updated successfully");
+            }else{
+                toast.error("Failed to update locators");
+            }
+        }catch(error){
+            toast.error("An error occurred while updating locators");
+        }
     }
 
     const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -112,6 +130,37 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
         console.log("After adding, searchedLocators: ", searchedLocators.find(loc => loc.locatorName === locatorName));
     }
 
+    const handleDeleteLocator = async (locatorName: string) => {
+        console.log("Deleting entire locator group: ", locatorName);
+        try{
+            const response = await deleteLocator(locators.context, locatorName);
+            console.log("Locator group deleted successfully: ", response);
+            if(response.data.success){
+                toast.success("Locator group deleted successfully");
+                setSearchedLocators(prev => prev.filter(loc => loc.locatorName !== locatorName));
+            }else{
+                toast.error("Failed to delete locator group");
+            }
+        }catch(error){
+            toast.error("An error occurred while deleting locator group");
+        }
+    }
+
+    const handleDeleteClick = (locatorName: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        setDeleteDialog({ open: true, locatorName });
+    };
+
+    const handleCancelDelete = () => {
+        setDeleteDialog({ open: false, locatorName: null });
+    };
+
+    const handleConfirmDelete = async () => {
+        if (!deleteDialog.locatorName) return;
+        await handleDeleteLocator(deleteDialog.locatorName);
+        handleCancelDelete();
+    };
+
     return (
         <Box
             sx={{
@@ -138,7 +187,29 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
                         aria-controls="panel-content"
                     >
                         <Box display={"flex"} flexDirection={"row"} justifyContent={"space-between"} width={"100%"}>
-                            <Typography component="span">{locator.locatorName} ({locator.locators ? locator.locators.length : 0})</Typography>
+                            <Box display={"flex"} flexDirection={"row"} justifyContent={"space-between"} width={"100%"}>
+                                <Typography component="span">{locator.locatorName} ({locator.locators ? locator.locators.length : 0})</Typography>
+                            </Box>
+                            <IconButton
+                                size="small"
+                                onClick={(e) => handleDeleteClick(locator.locatorName, e)}
+                                sx={{
+                                    transition: 'all 0.2s ease',
+                                    ":hover":{
+                                        backgroundColor: "rgba(255,0,0,0.1)"
+                                    }
+                                }}
+                            >
+                                <Delete 
+                                    fontSize="small" 
+                                    sx={{
+                                        transition: 'color 0.2s ease',
+                                        ":hover": {
+                                            color: "red"
+                                        }
+                                    }} 
+                                />
+                            </IconButton>
                         </Box>
                     </AccordionSummary>
                     <AccordionDetails>
@@ -328,6 +399,26 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
                     </AccordionDetails>
                 </Accordion>
             ))}
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={deleteDialog.open} onClose={handleCancelDelete}>
+                <DialogTitle>Delete Locator Group</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" sx={{ mb: 1 }}>
+                        Are you sure you want to delete{" "}
+                        <strong>"{deleteDialog.locatorName}"</strong>?
+                    </Typography>
+                    <Typography variant="body2" color="warning.main">
+                        ⚠️ Warning: This action cannot be undone. If this locator is used in any test action, it may cause failures.
+                    </Typography>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={handleCancelDelete}>Cancel</Button>
+                    <Button color="error" variant="contained" onClick={handleConfirmDelete}>
+                        Delete
+                    </Button>
+                </DialogActions>
+            </Dialog>
         </Box>
     )
 }

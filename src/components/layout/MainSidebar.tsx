@@ -7,6 +7,7 @@ import {
 } from '@mui/material';
 import SidebarContent from './SidebarContent';
 import { MenuItem } from './SidebarMenuItem';
+import SidebarFooter from './SidebarFooter';
 
 const compactWidth = 80;
 const expandedWidth = 260;
@@ -70,6 +71,7 @@ export default function Sidebar({ menuItems, mobileOpen, onMobileToggle }: Sideb
           }}
         >
           <SidebarContent menuItems={menuItems} isExpanded={true} />
+          <SidebarFooter isExpanded={true} />
         </Drawer>
       ) : (
         // Desktop drawer with hover expand
@@ -95,6 +97,7 @@ export default function Sidebar({ menuItems, mobileOpen, onMobileToggle }: Sideb
           open
         >
           {drawerContent}
+          <SidebarFooter isExpanded={isExpanded} />
         </Drawer>
       )}
     </Box>

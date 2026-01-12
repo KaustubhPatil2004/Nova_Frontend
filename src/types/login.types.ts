@@ -11,3 +11,8 @@ export interface LoginResponse {
   token?: string;
   message: string;
 }
+
+export interface ValidateTokenResponse {
+  isValid: boolean;
+  message: string;
+}

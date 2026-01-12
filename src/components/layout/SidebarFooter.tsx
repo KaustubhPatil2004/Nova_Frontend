@@ -1,19 +1,37 @@
-import { Box, Avatar, Typography, Paper, useTheme, Tooltip } from '@mui/material';
+import { Box, Avatar, Typography, Paper, useTheme, Tooltip, IconButton } from '@mui/material';
+import { Logout } from '@mui/icons-material';
+import { useEffect, useState } from 'react';
 
 interface SidebarFooterProps {
-  userName?: string;
-  userRole?: string;
-  avatarText?: string;
   isExpanded?: boolean;
 }
 
-export default function SidebarFooter({ 
-  userName = "John Doe", 
-  userRole = "Administrator", 
-  avatarText = "JD",
+export default function SidebarFooter({
   isExpanded = false
 }: SidebarFooterProps) {
   const theme = useTheme();
+  const [userDetails, setUserDetails] = useState<{ name: string; team: string }>({ name: '', team: '' });
+
+  useEffect(() => {
+    const cookies = document.cookie.split('; ').find(row => row.startsWith('Authorization='));
+    if (cookies) {
+      const token = cookies.split('=')[1];
+      // Decode token payload
+      const payloadBase64 = token.split('.')[1];
+      const payloadJson = atob(payloadBase64);
+      const payload = JSON.parse(payloadJson);
+      setUserDetails({
+        name: payload.username || '',
+        team: (payload.team && payload.squad) ? `${payload.team}, ${payload.squad}` : '',
+      });
+    }
+
+  }, []);
+
+  const handleLogout = () => {
+    document.cookie = 'Authorization=; path=/; max-age=0';
+    window.location.href = '/login';
+  };
 
   const footerContent = (
     <Box sx={{ p: 1 }}>
@@ -24,7 +42,7 @@ export default function SidebarFooter({
           display: 'flex',
           alignItems: 'center',
           justifyContent: isExpanded ? 'flex-start' : 'center',
-          flexDirection: isExpanded ? 'row' : 'column',
+          flexDirection: isExpanded ? 'row' : 'row',
           gap: isExpanded ? 1.5 : 0.5,
           backgroundColor: theme.palette.grey[100],
           borderRadius: 2,
@@ -40,22 +58,23 @@ export default function SidebarFooter({
             fontSize: '0.875rem',
             fontWeight: 600,
             transition: 'all 0.2s ease-in-out',
+            ml: isExpanded ? 0 : 1,
           }}
         >
-          {avatarText}
+          {userDetails.name ? userDetails.name.charAt(0).toUpperCase() : ''}
         </Avatar>
-        <Box sx={{ 
-          flex: 1, 
+        <Box sx={{
+          flex: 1,
           minWidth: 0,
           opacity: isExpanded ? 1 : 0,
           width: isExpanded ? 'auto' : 0,
           overflow: 'hidden',
           transition: 'all 0.2s ease-in-out',
         }}>
-          <Typography 
-            variant="body2" 
-            sx={{ 
-              fontWeight: 600, 
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 600,
               fontSize: '0.875rem',
               lineHeight: 1.2,
               overflow: 'hidden',
@@ -63,12 +82,12 @@ export default function SidebarFooter({
               whiteSpace: 'nowrap'
             }}
           >
-            {userName}
+            {userDetails.name}
           </Typography>
-          <Typography 
-            variant="caption" 
+          <Typography
+            variant="caption"
             color="text.secondary"
-            sx={{ 
+            sx={{
               fontSize: '0.75rem',
               lineHeight: 1.2,
               overflow: 'hidden',
@@ -76,35 +95,65 @@ export default function SidebarFooter({
               whiteSpace: 'nowrap'
             }}
           >
-            {userRole}
+            {userDetails.team}
           </Typography>
         </Box>
-        
-        {/* Compact mode - show initials below avatar */}
-        {!isExpanded && (
-          <Typography
-            variant="caption"
-            sx={{
-              fontSize: '0.65rem',
-              fontWeight: 500,
-              color: theme.palette.text.primary,
-              textAlign: 'center',
-              lineHeight: 1,
-              opacity: 0.8,
-            }}
-          >
-            {userName.split(' ').map(n => n[0]).join('')}
-          </Typography>
-        )}
+
+        {/* Logout Button */}
+        {userDetails.name && (
+          <Tooltip title="Logout" placement="top" arrow>
+            <IconButton
+              size="small"
+              onClick={handleLogout}
+              sx={{
+                opacity: isExpanded ? 1 : 0,
+                width: isExpanded ? 'auto' : 0,
+                minWidth: isExpanded ? 'auto' : 0,
+                p: isExpanded ? 0.75 : 0,
+                overflow: 'hidden',
+                transition: 'all 0.2s ease-in-out',
+                color: theme.palette.text.secondary,
+                '&:hover': {
+                  color: theme.palette.error.main,
+                  backgroundColor: theme.palette.error.light + '20',
+                },
+              }}
+            >
+              <Logout fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )
+        }
       </Paper>
     </Box>
   );
 
-  // Wrap with tooltip when collapsed
   if (!isExpanded) {
     return (
-      <Tooltip title={`${userName} (${userRole})`} placement="right" arrow>
-        {footerContent}
+      <Tooltip
+        title={
+          <Box sx={{ textAlign: 'center' }}>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{userDetails.name}</Typography>
+            <Typography variant="caption" sx={{ display: 'block', mb: 0.5 }}>{userDetails.team}</Typography>
+            <Typography
+              variant="caption"
+              sx={{
+                cursor: 'pointer',
+                color: 'error.light',
+                '&:hover': { textDecoration: 'underline' }
+              }}
+              onClick={handleLogout}
+            >
+              Click to logout
+            </Typography>
+          </Box>
+        }
+        placement="right"
+        arrow
+      >
+        <Box onClick={handleLogout} sx={{ cursor: 'pointer' }}>
+          {footerContent}
+        </Box>
       </Tooltip>
     );
   }

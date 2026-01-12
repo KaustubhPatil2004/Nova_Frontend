@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import {
   Box,
   Button,
@@ -14,14 +13,29 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 
 import { useLogin } from "@/hooks/useLogin";
 import { toast } from 'react-toastify';
+import { validateToken } from '@/api/login.api';
 
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const navigate = useNavigate();
 
   const { handleLogin, loading, error } = useLogin();
+
+  useEffect(()=>{
+    async function checkAuth() {
+      const token = document.cookie.split('; ').find(row => row.startsWith('Authorization='));
+      const response = await validateToken(token ? token.split('=')[1] : '');
+      if (response.data.isValid) {
+        console.log("No auth token found");
+        window.location.href = '/dashboard';
+        return;
+      } else {
+        console.log("No valid token, stay on login page");
+      }
+    }
+    checkAuth();
+  },[]);
 
   const onLoginSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
      e.preventDefault();
@@ -39,7 +53,7 @@ export default function Login() {
 
       if (success) {
         console.log("Navigating to dashboard");
-        navigate("/dashboard");
+       window.location.href = '/dashboard';
       } else {
         console.log("Login failed, not navigating");
       }
@@ -48,25 +62,7 @@ export default function Login() {
     }
   };
 
-  //   const handleLogin = async () => {
 
-  //     try {
-  //       setLoading(true);
-  //       setError(null);
-
-  //       useLogin();
-
-
-  //       // TEMP success flow
-  //       localStorage.setItem('auth', 'true');
-  //       window.location.href = '/dashboard';
-
-  //     } catch (err) {
-  //       setError('Invalid credentials');
-  //     } finally {
-  //       setLoading(false);
-  //     }
-  //   };
 
   return (
     <Box

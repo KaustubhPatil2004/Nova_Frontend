@@ -87,7 +87,8 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
     const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
         const query = event.target.value.toLowerCase();
         console.log("Searching locators with query: ", query);
-        const searchResult = locators.locators.filter(locatorGroup =>
+        const source = locators?.locators || [];
+        const searchResult = source.filter(locatorGroup =>
             locatorGroup.locatorName.toLowerCase().includes(query)
         );
         setSearchedLocators(searchResult);

@@ -1371,7 +1371,7 @@ const handleOnApiAdd = async (api: any) => {
 }
 
 return (
-    <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column' }}>
+    <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, pb: 0, display: 'flex', flexDirection: 'column' }}>
         <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1 }}>
             <TextField
                 id="actionName"
@@ -1442,7 +1442,7 @@ return (
 
         <Divider sx={{ border: "1px solid #eee" }} />
 
-        <Box ref={containerRef} sx={{ mt: 2, mb: 4, flex: 1, overflowY: "auto", minHeight: 0 }}>
+        <Box ref={containerRef} sx={{ mt: 2, mb: 2, flex: 1, overflowY: "auto", minHeight: 0 }}>
             {steps.map((step, idx) => {
                 const visible = isStepVisible(idx);
                 if (!visible) return null;
@@ -1475,8 +1475,8 @@ return (
         <AddApiModal
             open={addApiModalOpen}
             onClose={() => setAddApiModalOpen(false)}
-            ariaLabelledby="add-api-modal-title"
-            ariaDescribedby="add-api-modal-description"
+            ariaLabelledby="Add New API"
+            ariaDescribedby="Add new api to the test action"
             parameters={actionParametersState || []}
             onApiAdd={handleOnApiAdd}
         />

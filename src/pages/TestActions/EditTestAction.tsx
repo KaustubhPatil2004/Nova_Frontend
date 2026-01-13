@@ -15,6 +15,9 @@ import { TestApiResponse } from "@/types/testApi.types";
 import { getTestApisByContext } from "@/api/testApi.api";
 import { ApiResponse } from "@/utils/api-client";
 import Toolbox from "@/components/TestAction/Toolbox";
+import { deleteFile, getFileDetailsByActionId } from "@/api/files.api";
+import { fileDetailsResponse } from "@/types/files.types";
+import { toast } from "react-toastify";
 
 
 export default function EditTestAction() {
@@ -44,6 +47,7 @@ export default function EditTestAction() {
     const [stepToRun, setStepToRun] = useState<any>(null);
     const [testCaseParameters, setTestCaseParameters] = useState<any[]>([]);
     const [stepExecutionResult, setStepExecutionResult] = useState<StepExecutionResult | null>(null);
+    const [files, setFiles] = useState<fileDetailsResponse[]>([]);
 
     const fetchLocators = async () => {
         try {
@@ -58,6 +62,9 @@ export default function EditTestAction() {
         }
     }
 
+    const updateTestApiData = (updatedApis: TestApiResponse[]) => {
+        setTestApis(updatedApis);
+    }
 
     useEffect(() => {
         async function fetchAction() {
@@ -122,12 +129,25 @@ export default function EditTestAction() {
             }
         }
 
+        async function fetchFilesByActionId() {
+            try{
+                if (!actionId) return;
+                const response = await getFileDetailsByActionId(actionId);
+                if(response.status ===200 || response.status ===304){
+                    setFiles(response.data || []);
+                }
+            }catch(err){
+                console.error('Error fetching files by action ID:', err);
+            }
+        }
+
         async function getRequiredData() {
             await fetchAction();
             await fetchTestCommands();
             await fetchLocators();
             await fetchConditionDetails();
             await fetchTestApis();
+            await fetchFilesByActionId();
         }
 
         getRequiredData();
@@ -150,6 +170,20 @@ export default function EditTestAction() {
     const onStepExecuted = async (stepOrder: number, success: boolean, error?: string) => {
         console.log(`Step ${stepOrder} executed. Success: ${success}. Error: ${error || 'None'}`);
         setStepExecutionResult({ stepOrder, success, error });
+    }
+
+    const onFileDelete = async (fileId: string) => {
+        try{
+            const response = await deleteFile(fileId, actionId!);
+            if(response.status ===200 || response.status ===304){
+                setFiles(prevFiles => prevFiles.filter(file => file.id !== fileId));
+            }else{
+                toast.error('Failed to delete file: ' + response.data.message);
+            }
+        }catch(err){
+            toast.error('Error deleting file. Please try again.');
+            console.error('Error deleting file:', err);
+        }
     }
 
     // Handle screenshot capture
@@ -194,7 +228,7 @@ export default function EditTestAction() {
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={60} minSize={30}>
                     <PanelGroup direction="vertical">
-                        <Panel defaultSize={96} minSize={20}>
+                        <Panel defaultSize={91} minSize={20}>
                             <Editor
                                 testCommands={testCommands}
                                 locators={locators}
@@ -217,8 +251,16 @@ export default function EditTestAction() {
                             cursor: "row-resize",
                             transition: 'background-color 0.2s'
                         }} />
-                        <Panel minSize={4} defaultSize={4}>
-                            <Toolbox />
+                        <Panel minSize={9} defaultSize={4}>
+                            <Toolbox 
+                                locators={locators}
+                                apis={testApis}
+                                actionParameters={action?.parameters||[]}
+                                onApiUpdate={updateTestApiData}
+                                files={files}
+                                onFileDelete={onFileDelete}
+                                actionId={actionId!}
+                            />
                         </Panel>
                     </PanelGroup>
                 </Panel>

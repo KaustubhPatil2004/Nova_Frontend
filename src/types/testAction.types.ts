@@ -62,22 +62,22 @@ export interface TestCommands {
     "parameters": Parameter[] | null
 }
 
-
+export interface locatorData{
+    locatorName: string,
+    locators:{
+        type:string,
+        locator:string
+    }[],
+    isFromIframe:boolean,
+    iframeSource:string,
+    iframeId:string | null,
+    iframeSrc:string | null
+};
 
 export interface Locators{
     "_id":string,
     "context":string,
-    "locators":{
-        locatorName: string,
-        locators:{
-            type:string,
-            locator:string
-        }[],
-        isFromIframe:boolean,
-        iframeSource:string,
-        iframeId:string | null,
-        iframeSrc:string | null
-    }[]
+    "locators":locatorData[]
 }
 
 export interface getLocatorsResponse{

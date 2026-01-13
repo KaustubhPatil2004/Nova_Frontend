@@ -20,3 +20,21 @@ export async function getTestApisByContext(context: string): Promise<ApiResponse
     });
     return response;
 }
+
+export async function updateTestApi(updatedApi: TestApiResponse): Promise<ApiResponse<TestApiResponse>> {
+    const response = await ApiClient.request<TestApiResponse>({
+        method: 'PUT',
+        url: `${import.meta.env.VITE_BASE_URL}/test-api`,
+        body:updatedApi
+    });
+    return response;
+}
+
+export async function deleteTestApi(api: TestApiResponse): Promise<ApiResponse<TestApiResponse>> {
+    const response = await ApiClient.request<TestApiResponse>({
+        method: 'DELETE',
+        url: `${import.meta.env.VITE_BASE_URL}/test-api`,
+        body:api
+    });
+    return response;
+}

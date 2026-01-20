@@ -80,7 +80,6 @@ export function Browser({
     const [activePageId, setActivePageId] = useState<string>('');
 
     // Performance tracking and optimization
-    const [fps, setFps] = useState(0);
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
 
@@ -91,7 +90,6 @@ export function Browser({
         const elapsed = now - lastFrameTimeRef.current;
 
         if (elapsed >= 1000) {
-            setFps(Math.round((frameCountRef.current * 1000) / elapsed));
             frameCountRef.current = 0;
             lastFrameTimeRef.current = now;
         }
@@ -222,7 +220,6 @@ export function Browser({
             wsConnection.onclose = () => {
                 updateConnectionStatus('disconnected');
                 setIsLoading(false);
-                setFps(0);
                 frameCountRef.current = 0;
                 console.log('WebSocket disconnected');
             };

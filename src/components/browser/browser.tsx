@@ -14,14 +14,16 @@ import {
     Tooltip,
     Alert,
     CircularProgress,
-    Divider
+    Divider,
+    Stack
 } from '@mui/material';
 import {
     Refresh as RefreshIcon,
     Screenshot as ScreenshotIcon,
     OpenInNew as OpenIcon,
     ArrowBack as BackIcon,
-    PowerSettingsNew as PowerSettingsNewIcon
+    PowerSettingsNew as PowerSettingsNewIcon,
+    Close
 } from '@mui/icons-material';
 import { getIseStatus } from '@/api/ise.api';
 
@@ -32,10 +34,10 @@ interface BrowserProps {
     onConnectionChange?: (status: 'connecting' | 'connected' | 'disconnected') => void;
     onScreenshot?: (imageData: string) => void;
     autoConnect?: boolean;
-    stepToRun?:any;
-    onStepExecuted:(stepOrder:number, success:boolean, error?:string)=>void;
-    actionId:string;
-    testCaseParameters:any[];
+    stepToRun?: any;
+    onStepExecuted: (stepOrder: number, success: boolean, error?: string) => void;
+    actionId: string;
+    testCaseParameters: any[];
 }
 
 interface WebSocketMessage {
@@ -74,9 +76,10 @@ export function Browser({
     const [canvasHeight, setCanvasHeight] = useState(800);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [newPages, setNewPages] = useState<string[]>([]);
+    const [activePageId, setActivePageId] = useState<string>('');
 
     // Performance tracking and optimization
-    const [fps, setFps] = useState(0);
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
 
@@ -87,7 +90,6 @@ export function Browser({
         const elapsed = now - lastFrameTimeRef.current;
 
         if (elapsed >= 1000) {
-            setFps(Math.round((frameCountRef.current * 1000) / elapsed));
             frameCountRef.current = 0;
             lastFrameTimeRef.current = now;
         }
@@ -134,18 +136,18 @@ export function Browser({
         }
     }, []);
 
-    useEffect(()=>{
-        if(stepToRun && connectionStatus === 'connected'){
+    useEffect(() => {
+        if (stepToRun && connectionStatus === 'connected') {
             console.log('Sending step to browser:', stepToRun);
             sendMessage({
                 type: 'runStep',
                 step: stepToRun,
                 actionId: actionId,
                 context: currentContext,
-                testCaseParameters:testCaseParameters
+                testCaseParameters: testCaseParameters
             })
         }
-    },[stepToRun]);
+    }, [stepToRun]);
 
     // Auto-connect if specified
     useEffect(() => {
@@ -218,7 +220,6 @@ export function Browser({
             wsConnection.onclose = () => {
                 updateConnectionStatus('disconnected');
                 setIsLoading(false);
-                setFps(0);
                 frameCountRef.current = 0;
                 console.log('WebSocket disconnected');
             };
@@ -245,6 +246,8 @@ export function Browser({
         if (wsRef.current) {
             wsRef.current.close();
             wsRef.current = null;
+            setActivePageId("");
+            setNewPages([]);
         }
         updateConnectionStatus('disconnected');
         resizeCanvas(defaultCanvasWidth, defaultCanvasHeight);
@@ -336,14 +339,33 @@ export function Browser({
                         console.error('Locator not saved:', message.message);
                         break;
                     }
-                    case 'stepExecuted':{
+                    case 'stepExecuted': {
                         console.log('Step executed:', message);
                         onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
                     }
-                    case 'stepExecutionResult':{
+                    case 'stepExecutionResult': {
                         console.log('Step execution result:', message);
                         onStepExecuted(message.stepOrder, message.success, message.error);
+                        break;
+                    }
+                    case 'sessionCreated':
+                    case 'clickComplete': {
+                        if (message.newPageOpened || newPages.length === 0) {
+                            setNewPages(message.pages);
+                            setActivePageId(message.activePageId);
+                        }
+                        break;
+                    }
+                    case 'pageSwitched':{
+                        console.log('Page switched to:', message.activePageId);
+                        setActivePageId(message.activePageId);
+                        break;
+                    }
+                    case 'pageClosed':{
+                        console.log('Page closed:', message.closedPageId);
+                        setActivePageId(message.activePageId);
+                        setNewPages(message.pages);
                         break;
                     }
                 }
@@ -637,6 +659,21 @@ export function Browser({
         }
     };
 
+    const onPageCloseHandler = (pageId: string) => {
+        console.log(`${pageId} closed`);
+        sendMessage({
+            type:"closePage",
+            pageId: pageId
+        })
+    }
+    const onPageSelectHandler = (pageId: string) => {
+        console.log(`${pageId} Selected`);
+        sendMessage({
+            type: 'switchPage',
+            pageId: pageId
+        });
+    }
+
     return (
         <Paper sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             {/* Browser Header */}
@@ -829,10 +866,56 @@ export function Browser({
                 minHeight: '24px',
                 alignItems: 'center'
             }}>
-                <Box>
+                {/* <Box>
                     {canvasWidth}×{canvasHeight} • {fps}fps
-                </Box>
+                </Box> */}
+                <Stack direction="row" spacing={2} sx={{ overflowX: 'auto', padding: 0.5 }}>
+                    {newPages.map((pageId) => (
+                        <PageItem
+                            key={pageId}
+                            pageId={pageId}
+                            onClose={onPageCloseHandler}
+                            onSelect={onPageSelectHandler}
+                            isActive={pageId === activePageId}
+                        />
+                    ))}
+                </Stack>
             </Box>
         </Paper>
     );
+}
+
+interface PageItemProp {
+    pageId: string;
+    onClose: (pageId: string) => void;
+    onSelect: (pageId: string) => void;
+    isActive: boolean;
+}
+function PageItem({ pageId, onClose, onSelect, isActive }: PageItemProp) {
+    console.log(`Rendering PageItem: ${pageId}, isActive: ${isActive}`);
+    return (
+        <Box sx={{
+            display: 'flex',
+            alignItems: 'center',
+            border: '1px solid #ccc',
+            borderRadius: '4px',
+            px: 1,
+            backgroundColor: isActive ? '#d5edffff' : '#fff'
+        }}
+        >
+            <Typography variant="body2" sx={{
+                mr: 1,
+                ":hover": {
+                    cursor: "pointer"
+                }
+            }}
+                onClick={() => onSelect(pageId)}
+            >
+                {pageId}
+            </Typography>
+            <IconButton size="small" onClick={() => onClose(pageId)}>
+                <Close fontSize="small" />
+            </IconButton>
+        </Box>
+    )
 }

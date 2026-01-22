@@ -1,5 +1,5 @@
-import { Box, Typography } from '@mui/material';
-import { Assessment } from '@mui/icons-material';
+import { Box, IconButton, Typography } from '@mui/material';
+import { Assessment, CopyAllRounded, Delete } from '@mui/icons-material';
 import TestActionHeader from '@/components/TestAction/TestActionHeader';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useEffect, useState } from 'react';
@@ -8,6 +8,8 @@ import { getAllActions } from '@/api/testAction.api';
 import { contextOption } from '@/types/context.types';
 import { headers, hyperLinkHeaders } from '@/config/actionConfig';
 import { useNavigate } from 'react-router-dom';
+import CloneActionModal from '@/components/TestAction/CloneActionModal';
+
 
 export default function TestActions() {
     const [rows, setRows] = useState<any[]>([]);
@@ -18,7 +20,7 @@ export default function TestActions() {
             row['Action Name'].toLowerCase().includes(searchTerm) ||
             row['Context'].toLowerCase().includes(searchTerm) ||
             row['Description'].toLowerCase().includes(searchTerm) ||
-            row['Status'].toLowerCase().includes(searchTerm) || 
+            row['Status'].toLowerCase().includes(searchTerm) ||
             row['Id'].toLowerCase().includes(searchTerm)
         );
         setRows(filteredRows);
@@ -48,6 +50,16 @@ export default function TestActions() {
                     Status: action.isActive ? 'Active' : 'Inactive',
                     'Created On': new Date(action.createdAt).toLocaleDateString(),
                     'Last Modified On': new Date(action.modifiedAt).toLocaleDateString(),
+                    'Edit': (
+                        <EditAction
+                            actionData={{
+                                id: action._id,
+                                actionName: action.actionName,
+                                description: action.description || '',
+                                context: action.context || 'No Context'
+                            }}
+                        />
+                    )
                 }));
                 setOldData(formattedRows);
                 setRows(formattedRows);
@@ -64,8 +76,57 @@ export default function TestActions() {
                 <Assessment color="primary" />
                 Test Actions
             </Typography>
-            <TestActionHeader searchOnchange={handleSearchOnChange} onSelectContext={onSelectContext}/>
-            <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onRowClick={onRowClick}/>
+            <TestActionHeader searchOnchange={handleSearchOnChange} onSelectContext={onSelectContext} />
+            <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onRowClick={onRowClick} />
+        </Box>
+    );
+}
+
+
+
+interface EditActionProp {
+    actionData: {
+        id: string;
+        actionName: string;
+        description: string;
+        context: string;
+    };
+}
+
+function EditAction({ actionData }: EditActionProp) {
+    const [openCloneModal, setOpenCloneModal] = useState(false);
+
+    const handleCloneButton = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        setOpenCloneModal(true);
+    };
+
+    const handleCloneSave = (data: {
+        actionName: string;
+        description: string;
+    }) => {
+        
+        console.log('Cloned Action Payload:', data);
+        // 🔜 Call clone API here
+        // toast.success('Action cloned successfully');
+    };
+
+    return (
+        <Box onClick={(e) => e.stopPropagation()}>
+            <IconButton onClick={handleCloneButton}>
+                <CopyAllRounded />
+            </IconButton>
+
+            <IconButton>
+                <Delete />
+            </IconButton>
+
+            <CloneActionModal
+                open={openCloneModal}
+                onClose={() => setOpenCloneModal(false)}
+                actionData={actionData}
+                onSave={handleCloneSave}
+            />
         </Box>
     );
 }

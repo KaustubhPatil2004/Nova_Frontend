@@ -6,6 +6,7 @@ export const headers = [
     { headerName: 'Status', minWidth: 100 },
     { headerName: 'Created On', minWidth: 150 },
     { headerName: 'Last Modified On', minWidth: 150 },
+    { headerName: 'Edit', minWidth: 100}
 ];
 
 export const hyperLinkHeaders = [

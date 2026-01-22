@@ -1,4 +1,4 @@
-import { CreateActionRequest, CreateActionResponse, getActionResponse, getActionSummaryResponse, GetAllActionsResponse, getPlaywrightConditionResponse, TestCommands } from "@/types/testAction.types";
+import { CloneActionRequest, CreateActionRequest, CreateActionResponse, getActionResponse, getActionSummaryResponse, GetAllActionsResponse, getPlaywrightConditionResponse, TestCommands } from "@/types/testAction.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function createAction(createActionData:CreateActionRequest): Promise<ApiResponse<CreateActionResponse>>{
@@ -68,3 +68,21 @@ export async function getAllActionDetails(): Promise<ApiResponse<getActionSummar
     });
     return response;
 }
+
+export async function cloneAction(cloneData: CloneActionRequest): Promise<ApiResponse<CreateActionResponse>> {
+  const response = await ApiClient.request<CreateActionResponse>({
+    url: `${import.meta.env.VITE_BASE_URL}/test-actions/clone`,
+    method: 'POST',
+    body: cloneData,
+  });
+  return response;
+}
+
+export async function deleteAction(actionId: string) {
+  return ApiClient.request({
+    url: `${import.meta.env.VITE_BASE_URL}/test-actions/delete`,
+    method: 'POST',
+    body: { id: actionId }
+  });
+}
+

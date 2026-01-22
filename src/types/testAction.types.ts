@@ -208,3 +208,9 @@ export interface StepExecutionResult{
     success: boolean;
     error?: string;
 }
+
+export interface CloneActionRequest {
+  id: string;
+  actionName: string;
+  description?: string;
+}

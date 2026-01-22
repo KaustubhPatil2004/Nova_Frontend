@@ -247,12 +247,6 @@ export interface LocatorData {
     fingerprint?: LocatorFingerprint
 }
 
-export interface CloneActionRequest {
-  id: string;
-  actionName: string;
-  description?: string;
-}
-
 export interface locator {
     type: string,
     locator: string
@@ -300,4 +294,10 @@ export interface LocatorData {
         tagName?: string;
         dataTestId?: string;
     }
+}
+
+export interface CloneActionRequest {
+  id: string;
+  actionName: string;
+  description?: string;
 }

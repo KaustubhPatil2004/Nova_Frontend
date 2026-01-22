@@ -214,12 +214,6 @@ export interface StepExecutionResult {
     error?: string;
 }
 
-export interface CloneActionRequest {
-  id: string;
-  actionName: string;
-  description?: string;
-}
-
 export interface locator {
     type: string,
     locator: string
@@ -251,4 +245,10 @@ export interface LocatorData {
     iframeSrc: string | null,
     iframeName?: string | null,
     fingerprint?: LocatorFingerprint
+}
+
+export interface CloneActionRequest {
+  id: string;
+  actionName: string;
+  description?: string;
 }

@@ -10,6 +10,7 @@ interface Props {
     onCustomInput?: (inputValue: string) => void; // New prop to track custom input
     selectedValue?: contextOption | null;
     sx?: object;
+    extraProps?: any;
 }
 
 export default function SearchableDropdown({ 
@@ -19,7 +20,8 @@ export default function SearchableDropdown({
     allowCustomValue = false,
     onCustomInput,
     selectedValue,
-    sx = {}
+    sx = {},
+    extraProps = {}
 }: Props) {
     const [inputValue, setInputValue] = useState('');
     const options = data || [{ label: 'No Options Available', id: '' }];
@@ -47,10 +49,13 @@ export default function SearchableDropdown({
                 if (typeof value === 'string') {
                     const customOption: contextOption = {
                         label: value,
-                        id: `custom-${Date.now()}`
+                        id: `custom-${Date.now()}`,
+                        extraInfo: extraProps
                     };
                     onSelect(customOption);
                 } else {
+                    if(value)
+                        value.extraInfo = extraProps;
                     onSelect(value);
                 }
             }}

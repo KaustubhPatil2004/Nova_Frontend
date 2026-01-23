@@ -1,6 +1,7 @@
 export interface contextOption {
     label:string;
     id:string;
+    extraInfo?:any;
 }
 
 export interface ContextData {

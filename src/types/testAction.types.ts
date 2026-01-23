@@ -93,6 +93,7 @@ export interface ActionParameters{
     required: boolean,
     description: string;
     paramType: "input" | "output" | "inputoutput" | "local";
+    outputParameterActionId?:string;
 }
 
 

@@ -64,7 +64,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
 
     const updateStep = (updated: {action: { _id: string; name: string };parameters: ActionParameters[];}) => {
         const updatedSteps = steps.map(step => {
-            if (step.action === updated.action.name) {
+            if (step.action === updated.action.name && step.position === updateStepIndex.current) {
                 return {
                     ...step,
                     position: updateStepIndex.current,
@@ -158,8 +158,8 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
 
             </Box>
 
-            <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} />
-            <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current}/>
+            <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} existingSteps={steps} />
+            <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps}/>
         </>
     );
 }

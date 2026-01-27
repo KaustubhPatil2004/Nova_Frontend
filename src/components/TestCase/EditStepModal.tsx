@@ -12,6 +12,7 @@ import {
 import SearchableDropdown from "../common/SearchableDropdown";
 import { ActionParameters, ActionSummary } from "@/types/testAction.types";
 import { contextOption } from "@/types/context.types";
+import { StepItemType } from "@/types/testCase.types";
 
 interface Props {
   open: boolean;
@@ -19,6 +20,7 @@ interface Props {
   selectedStep: { action: { _id: string; name: string }; parameters: ActionParameters[]; };
   onUpdate: (updated: { action: { _id: string; name: string }; parameters: ActionParameters[]; }) => void;
   allActions: ActionSummary[];
+  existingSteps: StepItemType[];
 }
 
 const EditStepModal: React.FC<Props> = ({
@@ -27,6 +29,7 @@ const EditStepModal: React.FC<Props> = ({
   selectedStep,
   onUpdate,
   allActions,
+  existingSteps,
 }) => {
   const [action, setAction] = useState<{ _id: string; name: string }>({
     _id: "",
@@ -34,6 +37,7 @@ const EditStepModal: React.FC<Props> = ({
   });
 
   const [parameters, setParameters] = useState<ActionParameters[]>([]);
+  const [exisitngOutputParams, setExistingOutputParams] = useState<{ label: string; id: string }[]>([]);
 
   // Pre-fill values when modal opens
   useEffect(() => {
@@ -53,9 +57,9 @@ const EditStepModal: React.FC<Props> = ({
     }
   };
 
-  const updateParam = (index: number, field: keyof ActionParameters, value: string) => {
+  const updateParam = (index: number, field: keyof ActionParameters, value: string, outputParameterActionId?: string) => {
     const updated = [...parameters];
-    updated[index] = { ...updated[index], [field]: value };
+    updated[index] = { ...updated[index], [field]: value, outputParameterActionId: outputParameterActionId };
     setParameters(updated);
   };
 
@@ -63,6 +67,31 @@ const EditStepModal: React.FC<Props> = ({
     onUpdate({ action, parameters });
     onClose();
   };
+
+  const onOutputParameterSelect = (option: contextOption | null) => {
+    if (option) {
+      const outputParameterActionId = option.id.split('__')[0].split('_')[1];
+      updateParam(option.extraInfo as number, "value", option ? `${option.label}` : "", outputParameterActionId);
+      console.log("Selected output parameter:", option);
+    }
+  }
+
+
+  useEffect(() => {
+    const selectedStepIndex = existingSteps.findIndex(step => step.id.includes(selectedStep.action._id));
+    console.log("Selected Step Index:", selectedStep);
+    console.log("Existing Steps:", existingSteps);
+    const outputParams = existingSteps
+      .filter((_step, index) => index < selectedStepIndex)
+      .flatMap(step =>
+        step.parameters
+          .filter(p => p.paramType === "output" || p.paramType === "inputoutput")
+          .map(p => ({ label: `${step.action}->${p.name}`, id: `${step.id}__${p.name}` }))
+      );
+    console.log("Output Params:", outputParams);
+    setExistingOutputParams(outputParams);
+  }, [existingSteps, selectedStep]);
+
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -84,20 +113,37 @@ const EditStepModal: React.FC<Props> = ({
           <Typography variant="subtitle2">Parameters:</Typography>
 
           {parameters.map((p, idx) => {
-            if(p.paramType === "input" || p.paramType === "inputoutput")
-            return (
-              <Stack key={idx} direction="row" spacing={1}>
-                <TextField label="Name" value={p.name} disabled fullWidth />
-                <TextField
+            if (p.paramType === "input" || p.paramType === "inputoutput")
+              return (
+                <Stack key={idx} direction="row" spacing={1}>
+                  <TextField label="Name" value={p.name} disabled fullWidth />
+                  {/* <TextField
                   label="Value"
                   value={p.value}
                   onChange={(e) => updateParam(idx, "value", e.target.value)}
                   fullWidth
-                />
-              </Stack>
-            )
+                /> */}
+                  <SearchableDropdown
+                    label="Value"
+                    data={exisitngOutputParams}
+                    onSelect={onOutputParameterSelect}
+                    allowCustomValue={true}
+                    extraProps={idx}
+                    selectedValue={p.value ? { label: p.value, id: p.value, extraInfo: idx } : null}
+                    sx={{
+                      width: '100%',
+                      '& .MuiOutlinedInput-root': {
+                        height: "9.5vh"
+                      }
+                    }}
+                  />
+                </Stack>
+              )
           })}
         </Stack>
+        <Typography variant="caption" color="text.secondary">
+          * Hit Enter after entering a custom value
+        </Typography>
       </DialogContent>
 
       <DialogActions>

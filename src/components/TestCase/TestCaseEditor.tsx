@@ -5,7 +5,7 @@ import {
     verticalListSortingStrategy,
     arrayMove,
 } from "@dnd-kit/sortable";
-import { Box, Button, Stack } from "@mui/material";
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Stack } from "@mui/material";
 import AddStepModal from "./AddStepModal";
 import StepItem from "./StepItem";
 import { StepItemType, testAction } from "@/types/testCase.types";
@@ -26,6 +26,10 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
     const [allActions, setAllActions] = useState<ActionSummary[]>([]);
     const updateStepIndex = useRef<number>(-1);
     const selectedStep = useRef<{ action: { _id: string; name: string }; parameters: ActionParameters[] }>({ action: { _id: "", name: "" }, parameters: [] });
+    const [openWarningDialog, setOpenWarningDialog] = useState(false);
+    const closeWarningDialog = () => {
+        setOpenWarningDialog(false);
+    };
 
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -39,8 +43,25 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
                 position: idx + 1,
             })
         );
-        onStepDataUpdate(reordered);
-        setSteps(reordered);
+        let isOutputVariablePositionCorrect = true;
+        for (let i = 0; i < reordered.length; i++) {
+            const step = reordered[i];
+            step.parameters.forEach((param) => {
+                if (param.outputParameterActionId) {
+                    const referencedStepIndex = reordered.findIndex(s => s.id.includes(`_${param.outputParameterActionId}`));
+                    if (referencedStepIndex >= i) {
+                        isOutputVariablePositionCorrect = false;
+                    }
+                }
+            });
+        }
+        if (!isOutputVariablePositionCorrect) {
+            setOpenWarningDialog(true);
+            return;
+        } else {
+            onStepDataUpdate(reordered);
+            setSteps(reordered);
+        }
     };
 
     const handleDeleteAction = (step: StepItemType) => {
@@ -62,7 +83,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
         setOpenUpdate(true);
     };
 
-    const updateStep = (updated: {action: { _id: string; name: string };parameters: ActionParameters[];}) => {
+    const updateStep = (updated: { action: { _id: string; name: string }; parameters: ActionParameters[]; }) => {
         const updatedSteps = steps.map(step => {
             if (step.action === updated.action.name && step.position === updateStepIndex.current) {
                 return {
@@ -159,7 +180,23 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
             </Box>
 
             <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} existingSteps={steps} />
-            <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps}/>
+            <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps} />
+            <Dialog open={openWarningDialog} onClose={closeWarningDialog}>
+                <DialogTitle>Invalid Move</DialogTitle>
+
+                <DialogContent>
+                    <DialogContentText>
+                        This step depends on output that hasn’t been generated yet.
+                    </DialogContentText>
+                </DialogContent>
+
+                <DialogActions>
+                    <Button onClick={closeWarningDialog} color="warning" variant="contained">
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
         </>
     );
 }

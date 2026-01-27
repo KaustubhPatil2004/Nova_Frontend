@@ -82,14 +82,14 @@ const EditStepModal: React.FC<Props> = ({
     console.log("Selected Step Index:", selectedStep);
     console.log("Existing Steps:", existingSteps);
     const outputParams = existingSteps
-          .filter((_step, index) => index < selectedStepIndex)
-          .flatMap(step =>
-              step.parameters
-                .filter(p => p.paramType === "output" || p.paramType === "inputoutput")
-                .map(p => ({ label: `${step.action}->${p.name}`, id: `${step.id}__${p.name}` }))
-          );
-          console.log("Output Params:", outputParams);
-      setExistingOutputParams(outputParams);
+      .filter((_step, index) => index < selectedStepIndex)
+      .flatMap(step =>
+        step.parameters
+          .filter(p => p.paramType === "output" || p.paramType === "inputoutput")
+          .map(p => ({ label: `${step.action}->${p.name}`, id: `${step.id}__${p.name}` }))
+      );
+    console.log("Output Params:", outputParams);
+    setExistingOutputParams(outputParams);
   }, [existingSteps, selectedStep]);
 
 
@@ -141,6 +141,9 @@ const EditStepModal: React.FC<Props> = ({
               )
           })}
         </Stack>
+        <Typography variant="caption" color="text.secondary">
+          * Hit Enter after entering a custom value
+        </Typography>
       </DialogContent>
 
       <DialogActions>

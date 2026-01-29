@@ -3,7 +3,7 @@ import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function getLocatorsByContext(contextId:string): Promise<ApiResponse<getLocatorsResponse>>{
     const response = await ApiClient.request<getLocatorsResponse>({
-        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${contextId}`,
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(contextId)}`,
         method:'GET',
     });
     return response;
@@ -11,7 +11,7 @@ export async function getLocatorsByContext(contextId:string): Promise<ApiRespons
 
 export async function updateLocatorsByContext(context:string, locators:locatorData): Promise<ApiResponse<getLocatorsResponse>>{
     const response = await ApiClient.request<getLocatorsResponse>({
-        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${context}`,
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(context)}`,
         method:'PUT',
         body: locators,
     });
@@ -20,7 +20,7 @@ export async function updateLocatorsByContext(context:string, locators:locatorDa
 
 export async function deleteLocator(conntext:string, locatorName:string): Promise<ApiResponse<{success:boolean; message:string}>>{
     const response = await ApiClient.request<{success:boolean; message:string}>({
-        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${conntext}&locatorName=${locatorName}`,
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(conntext)}&locatorName=${encodeURIComponent(locatorName)}`,
         method:'DELETE',
     });
     return response;
@@ -28,7 +28,7 @@ export async function deleteLocator(conntext:string, locatorName:string): Promis
 
 export async function addLocator(context:string, locators:LocatorData): Promise<ApiResponse<getLocatorsResponse>>{
     const response = await ApiClient.request<getLocatorsResponse>({
-        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${context}`,
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(context)}`,
         method:'POST',
         body: locators,
     });

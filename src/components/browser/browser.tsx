@@ -715,7 +715,8 @@ export function Browser({
         console.log("Add Step Handler in Browser Component", data, locatorData);
         const updatedLocatorData = structuredClone(locatorData);
         updatedLocatorData.locatorName = data.name;
-        updatedLocatorData.locators = locatorData.locators.filter(l => data.locators.includes(l.locator));
+        const sourceLocators = locatorData.locators || [];
+        updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
         console.log("Updated Locator Data", updatedLocatorData);
         if (!data.isSavedLocator) {
             try {

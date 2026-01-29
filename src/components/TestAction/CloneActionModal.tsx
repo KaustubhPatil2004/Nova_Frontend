@@ -21,6 +21,7 @@ interface CloneActionModalProps {
     context: string;
   };
   onSave: (data: {
+    actionId:string,
     actionName: string;
     description: string;
   }) => void;
@@ -45,16 +46,22 @@ export default function CloneActionModal({
   }, [actionData]);
 
   const handleSave = async() => {
-    onSave({
-      actionName,
-      description
-    });
+    
     const cloneRequest:CloneActionRequest = {
         id:actionData?.id,
         description,
         actionName
     }
-    await cloneAction(cloneRequest);
+    const response = await cloneAction(cloneRequest);
+    if(response.status===200 || response.status===201){
+        const actionId = response.data.id;
+        onSave({
+            actionId,
+            actionName,
+            description
+            });
+    }
+    
     onClose();
   };
 

@@ -60,3 +60,11 @@ export async function getTestCaseActionSteps(testCaseId: string):Promise<ApiResp
     });
     return response;
 }
+
+export const checkActionUsage = async (actionId: string) => {
+    return ApiClient.request({
+    url: `${import.meta.env.VITE_BASE_URL}/test-cases/check-usage/${actionId}`,
+    method: 'POST',
+    body: { id: actionId }
+  });
+};

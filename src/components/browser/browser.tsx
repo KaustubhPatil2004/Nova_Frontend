@@ -26,6 +26,10 @@ import {
     Close
 } from '@mui/icons-material';
 import { getIseStatus } from '@/api/ise.api';
+import { AddActionStepModal } from './AddActionStepModal';
+import { actionSteps, BrowserStepData, LocatorData, TestCommands } from '@/types/testAction.types';
+import { addLocator } from '@/api/locator.api';
+import { toast } from 'react-toastify';
 
 interface BrowserProps {
     url?: string;
@@ -38,6 +42,8 @@ interface BrowserProps {
     onStepExecuted: (stepOrder: number, success: boolean, error?: string) => void;
     actionId: string;
     testCaseParameters: any[];
+    testCommands: TestCommands[];
+    onAddStep:(stepData:actionSteps)=>void;
 }
 
 interface WebSocketMessage {
@@ -59,7 +65,9 @@ export function Browser({
     stepToRun,
     onStepExecuted,
     actionId,
-    testCaseParameters
+    testCaseParameters,
+    testCommands,
+    onAddStep
 }: BrowserProps) {
     // Canvas and WebSocket refs
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -78,6 +86,10 @@ export function Browser({
     const [error, setError] = useState<string | null>(null);
     const [newPages, setNewPages] = useState<string[]>([]);
     const [activePageId, setActivePageId] = useState<string>('');
+    const [showAddLocatorModal, setShowAddLocatorModal] = useState<boolean>(false);
+    const [locatorData, setLocatorData] = useState<LocatorData>({} as LocatorData);
+    const [isSavedLocator, setIsSavedLocator] = useState<boolean>(false);
+    const [addActionModalErrorMessage, setAddActionModalErrorMessage] = useState<string>('');
 
     // Performance tracking and optimization
     const frameCountRef = useRef(0);
@@ -357,15 +369,23 @@ export function Browser({
                         }
                         break;
                     }
-                    case 'pageSwitched':{
+                    case 'pageSwitched': {
                         console.log('Page switched to:', message.activePageId);
                         setActivePageId(message.activePageId);
                         break;
                     }
-                    case 'pageClosed':{
+                    case 'pageClosed': {
                         console.log('Page closed:', message.closedPageId);
                         setActivePageId(message.activePageId);
                         setNewPages(message.pages);
+                        break;
+                    }
+                    case 'locatorData': {
+                        const locatorData = message.data;
+                        const isSavedLocator = message.isSaved;
+                        setShowAddLocatorModal(true);
+                        setLocatorData(locatorData);
+                        setIsSavedLocator(isSavedLocator);
                         break;
                     }
                 }
@@ -507,6 +527,23 @@ export function Browser({
             }, mouseMoveThrottleRef.current);
         }
     }, [sendMessage]);
+
+    // Right-click handler
+    const handleRightClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+        e.preventDefault();
+        const coords = getActualCoordinates(e);
+        console.log('Right click detected at', e.clientX, e.clientY);
+        sendMessage({
+            type: 'rightClick',
+            x: Math.round(coords.x),
+            y: Math.round(coords.y),
+            button: e.button,
+            ctrlKey: e.ctrlKey,
+            shiftKey: e.shiftKey,
+            altKey: e.altKey,
+            metaKey: e.metaKey
+        });
+    }, [getActualCoordinates, sendMessage]);
 
     // Canvas event handlers
     const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -662,7 +699,7 @@ export function Browser({
     const onPageCloseHandler = (pageId: string) => {
         console.log(`${pageId} closed`);
         sendMessage({
-            type:"closePage",
+            type: "closePage",
             pageId: pageId
         })
     }
@@ -672,6 +709,47 @@ export function Browser({
             type: 'switchPage',
             pageId: pageId
         });
+    }
+
+    const onAddStepHandler = async (data: BrowserStepData) => {
+        console.log("Add Step Handler in Browser Component", data, locatorData);
+        const updatedLocatorData = structuredClone(locatorData);
+        updatedLocatorData.locatorName = data.name;
+        updatedLocatorData.locators = locatorData.locators.filter(l => data.locators.includes(l.locator));
+        console.log("Updated Locator Data", updatedLocatorData);
+        if (!data.isSavedLocator) {
+            try {
+                const response = await addLocator(currentContext, updatedLocatorData);
+                console.log("Locator Save Response:", response.data);
+                if(response.status>=400){
+                    setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
+                    return;
+                }
+            } catch (error) {
+                toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+                return;
+            }
+        }
+        let actionParamters:any[]=[];
+        if(data.action?.parameters && data.action.parameters.findIndex(p=>p.name==='locator')>-1){
+            actionParamters.push({
+                name:"locator",
+                type:"CUSTOM",
+                value:data.name
+            })
+        }
+        const stepData: actionSteps = {
+            stepOrder:-1,
+            action:data.action?.action || '',
+            actionId:data.action?.actionId || '',
+            stepType:"ACTION",
+            timestamp:new Date().toISOString(),
+            parameters:actionParamters
+        }
+        onAddStep(stepData);
+        setShowAddLocatorModal(false);
+        setAddActionModalErrorMessage(''); 
+        setLocatorData({} as LocatorData);
     }
 
     return (
@@ -815,6 +893,7 @@ export function Browser({
                 {connectionStatus === 'connected' ? (
                     <canvas
                         ref={canvasRef}
+                        onContextMenu={handleRightClick}
                         onClick={handleCanvasClick}
                         onMouseMove={handleCanvasMouseMove}
                         onWheel={handleCanvasWheel}
@@ -852,6 +931,16 @@ export function Browser({
                         </Typography>
                     </Box>
                 )}
+                <AddActionStepModal
+                    open={showAddLocatorModal}
+                    data={{ ...locatorData, isSavedLocator }}
+                    actions={testCommands}
+                    onAdd={onAddStepHandler}
+                    onClose={() => { setShowAddLocatorModal(false); setAddActionModalErrorMessage(''); setLocatorData({} as LocatorData); }}
+                    errorMessage={addActionModalErrorMessage}
+                    locatorFingerprint={locatorData.fingerprint}
+                />
+
             </Box>
 
             {/* Status Bar with Performance Metrics */}

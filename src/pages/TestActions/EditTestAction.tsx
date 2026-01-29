@@ -9,7 +9,7 @@ import {
 } from "@mui/material";
 import { Browser } from "@/components/browser/browser";
 import Editor from "@/components/TestAction/Editor";
-import { ActionsData, ComparisonOperator, ConditionAction, Locators, StepExecutionResult, TestCommands } from "@/types/testAction.types";
+import { ActionsData, actionSteps, ComparisonOperator, ConditionAction, Locators, StepExecutionResult, TestCommands } from "@/types/testAction.types";
 import { getLocatorsByContext } from "@/api/locator.api";
 import { TestApiResponse } from "@/types/testApi.types";
 import { getTestApisByContext } from "@/api/testApi.api";
@@ -48,6 +48,7 @@ export default function EditTestAction() {
     const [testCaseParameters, setTestCaseParameters] = useState<any[]>([]);
     const [stepExecutionResult, setStepExecutionResult] = useState<StepExecutionResult | null>(null);
     const [files, setFiles] = useState<fileDetailsResponse[]>([]);
+    const [newStepAction,setNewStepAction] = useState<actionSteps|undefined>(undefined);
 
     const fetchLocators = async () => {
         try {
@@ -186,6 +187,10 @@ export default function EditTestAction() {
         }
     }
 
+    const addStep = async (step: actionSteps) => {
+        setNewStepAction(step);
+    }
+
     // Handle screenshot capture
     // const handleScreenshot = (imageData: string) => {
     //     console.log('Screenshot captured:', imageData.length, 'bytes');
@@ -243,6 +248,7 @@ export default function EditTestAction() {
                                 testApis={testApis}
                                 runStep={runStep}
                                 stepExecutionResult={stepExecutionResult}
+                                newActionStep={newStepAction}
                             />
                         </Panel>
                         <PanelResizeHandle style={{
@@ -283,6 +289,8 @@ export default function EditTestAction() {
                         onStepExecuted={onStepExecuted}
                         actionId={actionId!}
                         testCaseParameters={testCaseParameters}
+                        testCommands={testCommands}
+                        onAddStep={addStep}
                     />
                 </Panel>
             </PanelGroup>

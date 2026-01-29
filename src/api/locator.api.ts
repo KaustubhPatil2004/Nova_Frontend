@@ -1,4 +1,4 @@
-import { getLocatorsResponse, locatorData } from "@/types/testAction.types";
+import { getLocatorsResponse, LocatorData, locatorData } from "@/types/testAction.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function getLocatorsByContext(contextId:string): Promise<ApiResponse<getLocatorsResponse>>{
@@ -22,6 +22,15 @@ export async function deleteLocator(conntext:string, locatorName:string): Promis
     const response = await ApiClient.request<{success:boolean; message:string}>({
         url:`${import.meta.env.VITE_BASE_URL}/locator?context=${conntext}&locatorName=${locatorName}`,
         method:'DELETE',
+    });
+    return response;
+}
+
+export async function addLocator(context:string, locators:LocatorData): Promise<ApiResponse<getLocatorsResponse>>{
+    const response = await ApiClient.request<getLocatorsResponse>({
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${context}`,
+        method:'POST',
+        body: locators,
     });
     return response;
 }

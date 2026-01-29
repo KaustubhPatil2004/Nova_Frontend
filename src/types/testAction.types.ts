@@ -40,7 +40,7 @@ export interface ActionsData {
     "steps"?: actionSteps[],
     "totalSteps"?: number,
     "isActive": boolean,
-    "parameters": Parameter[]|[],
+    "parameters": Parameter[] | [],
     "createdAt": string,
     "modifiedAt": string
 }
@@ -62,65 +62,72 @@ export interface TestCommands {
     "parameters": Parameter[] | null
 }
 
-export interface locatorData{
+export interface locatorData {
     locatorName: string,
-    locators:{
-        type:string,
-        locator:string
+    locators: {
+        type: string,
+        locator: string
     }[],
-    isFromIframe:boolean,
-    iframeSource:string,
-    iframeId:string | null,
-    iframeSrc:string | null
+    isFromIframe: boolean,
+    iframeSource: string,
+    iframeId: string | null,
+    iframeSrc: string | null
 };
 
-export interface Locators{
-    "_id":string,
-    "context":string,
-    "locators":locatorData[]
+export interface BrowserStepData {
+    name: string,
+    action: TestCommands | null,
+    locators: string[],
+    isSavedLocator: boolean
 }
 
-export interface getLocatorsResponse{
-    success:boolean,
-    data:Locators,
-    message:string
+export interface Locators {
+    "_id": string,
+    "context": string,
+    "locators": locatorData[]
 }
 
-export interface ActionParameters{
-    name:string,
-    value?:string,
+export interface getLocatorsResponse {
+    success: boolean,
+    data: Locators,
+    message: string
+}
+
+export interface ActionParameters {
+    name: string,
+    value?: string,
     type: string,
     required: boolean,
     description: string;
     paramType: "input" | "output" | "inputoutput" | "local";
-    outputParameterActionId?:string;
+    outputParameterActionId?: string;
 }
 
 
-export interface ActionSummary{
-    _id:string,
-    actionName:string,
-    parameters:ActionParameters[] | [],
+export interface ActionSummary {
+    _id: string,
+    actionName: string,
+    parameters: ActionParameters[] | [],
 }
 
-export interface getActionSummaryResponse{
-    success:boolean,
-    data:ActionSummary[],
-    message:string
+export interface getActionSummaryResponse {
+    success: boolean,
+    data: ActionSummary[],
+    message: string
 }
 
 
 export type StepType = "ACTION" | "STATEMENT";
 
-export type StatementType = 
-    | "IF" 
-    | "ELSE_IF" 
-    | "ELSE" 
-    | "FOR_LOOP" 
-    | "WHILE_LOOP" 
+export type StatementType =
+    | "IF"
+    | "ELSE_IF"
+    | "ELSE"
+    | "FOR_LOOP"
+    | "WHILE_LOOP"
     | "FOR_EACH";
-    // | "TRY_CATCH"
-    // | "SWITCH";
+// | "TRY_CATCH"
+// | "SWITCH";
 
 export interface StatementCondition {
     type: "SIMPLE" | "COMPOUND";
@@ -176,36 +183,84 @@ export interface EditorStep {
     number: number;
     stepType: StepType;
     depth: number;
-    
+
     // For ACTION type
     text?: string;
     completed?: boolean;
     action?: TestCommands | null;
     parameters?: StepParameter[];
-    
+
     // For STATEMENT type
     statement?: StatementBlock;
 }
 
-export interface ComparisonOperator{
+export interface ComparisonOperator {
     label: string;
     value: string;
 }
 
-export interface ConditionAction{
+export interface ConditionAction {
     action: string;
     label: string;
     hasLocator: boolean;
     hasValue?: boolean;
 }
 
-export interface getPlaywrightConditionResponse{
+export interface getPlaywrightConditionResponse {
     comparisonOperators: ComparisonOperator[];
     conditionActions: ConditionAction[];
 }
 
-export interface StepExecutionResult{
+export interface StepExecutionResult {
     stepOrder: number;
     success: boolean;
     error?: string;
+}
+export interface locator {
+    type: string,
+    locator: string
+}
+
+export interface LocatorFingerprint {
+    text?: string;
+    title?: string;
+    href?: string;
+    className?: string;
+    position?: number;
+    parentText?: string;
+    id?: string;
+    name?: string;
+    placeholder?: string;
+    type?: string;
+    value?: string;
+    role?: string;
+    ariaLabel?: string;
+    tagName?: string;
+    dataTestId?: string;
+}
+export interface LocatorData {
+    locatorName: string,
+    locators: locator[],
+    isFromIframe: boolean,
+    iframeSource: string,
+    iframeId: string | null,
+    iframeSrc: string | null,
+    iframeName?: string | null,
+    fingerprint?: {
+        text?: string;
+        title?: string;
+        href?: string;
+        className?: string;
+        position?: number;
+        parentText?: string;
+        id?: string;
+        name?: string;
+        placeholder?: string;
+        type?: string;
+        value?: string;
+        role?: string;
+        ariaLabel?: string;
+        tagName?: string;
+        dataTestId?: string;
+    }
 }

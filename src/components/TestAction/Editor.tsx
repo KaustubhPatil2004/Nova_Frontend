@@ -79,12 +79,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
 
         // Adjust the newIndex if target is moved below a closed statement block
         if (steps[newIndex].stepType === "STATEMENT" && steps[newIndex].statement?.expanded === false) {
+            let isUpdated = false;
             for (let i = newIndex + 1; i < steps.length; i++) {
                 if (steps[i].depth === steps[newIndex].depth) {
                     newIndex = i - 1;
-                    console.log("Adjusted New Index inside collapsed statement ", newIndex);
+                    isUpdated=true;
                     break;
                 }
+            }
+            if(!isUpdated){
+                newIndex = steps.length -1;
             }
         }
 
@@ -101,14 +105,22 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         // Determine new depth for moved step
         if (newIndex === 0)
             currentStepDepthAfterMovement = 0;
-        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded)
-            currentStepDepthAfterMovement = reordered[newIndex - 1].depth + 1;
-        else if (reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1))
+        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded){
+            // if(reordered[newIndex].stepType !== "STATEMENT")
+            if(stepDiff<0 || reordered[newIndex].stepType !== "STATEMENT")
+                currentStepDepthAfterMovement = reordered[newIndex - 1].depth + 1;
+            else
+                currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
+        }
+        else if ((reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1)) || (reordered[newIndex].stepType === "STATEMENT" && reordered[newIndex+1].stepType === "STATEMENT")){
             currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
-        else if (reordered[newIndex].stepType !== "STATEMENT")
+        }
+        else if (reordered[newIndex].stepType !== "STATEMENT"){
             currentStepDepthAfterMovement = reordered[oldIndex].depth;
-        else
+        }
+        else{
             currentStepDepthAfterMovement = reordered[newIndex].depth;
+        }
 
         // Reshuffle step number for steps are in between old and new index
         reordered.map((step => {

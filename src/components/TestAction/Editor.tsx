@@ -20,7 +20,7 @@ import FileUploadModal from "./FileUploadModal";
 import { uploadFile } from "@/api/files.api";
 import { getGlobalProperties } from "@/api/globalProperties.api";
 import { GlobalProperty } from "@/types/globalProperty";
-import { closestCenter, DndContext, DragEndEvent } from "@dnd-kit/core";
+import { closestCenter, defaultDropAnimationSideEffects, DndContext, DragEndEvent, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from '@dnd-kit/utilities';
 
@@ -62,6 +62,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
+    const [activeId, setActiveId] = useState<string | null>(null);
+
 
     const handleDragEnd = (event: DragEndEvent) => {
         const { active, over } = event;
@@ -70,18 +72,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         let newIndex = steps.findIndex((s) => s.id === over.id);
 
         // Prevent moving collapsed statements
-        if(steps[oldIndex].stepType==="STATEMENT" && steps[oldIndex].statement?.expanded===false)
-        {
+        if (steps[oldIndex].stepType === "STATEMENT" && steps[oldIndex].statement?.expanded === false) {
             toast.warn("Cannot move a collapsed statement. Please expand the statement first.");
             return;
         }
 
         // Adjust the newIndex if target is moved below a closed statement block
-        if(steps[newIndex].stepType==="STATEMENT" && steps[newIndex].statement?.expanded===false){
-            for(let i=newIndex+1;i<steps.length;i++){
-                if(steps[i].depth === steps[newIndex].depth){
-                    newIndex=i-1;
-                    console.log("Adjusted New Index inside collapsed statement ",newIndex);
+        if (steps[newIndex].stepType === "STATEMENT" && steps[newIndex].statement?.expanded === false) {
+            for (let i = newIndex + 1; i < steps.length; i++) {
+                if (steps[i].depth === steps[newIndex].depth) {
+                    newIndex = i - 1;
+                    console.log("Adjusted New Index inside collapsed statement ", newIndex);
                     break;
                 }
             }
@@ -98,41 +99,41 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         const stepDiff = newIndex - oldIndex;
         let currentStepDepthAfterMovement;
         // Determine new depth for moved step
-        if(newIndex===0)
+        if (newIndex === 0)
             currentStepDepthAfterMovement = 0;
-        else if(reordered[newIndex-1].stepType==="STATEMENT" && reordered[newIndex-1].statement?.expanded)
-            currentStepDepthAfterMovement = reordered[newIndex-1].depth +1;
-        else if(reordered[newIndex-1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex-1))
-            currentStepDepthAfterMovement = reordered[newIndex-1].depth;
-        else if(reordered[newIndex].stepType!=="STATEMENT")
+        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded)
+            currentStepDepthAfterMovement = reordered[newIndex - 1].depth + 1;
+        else if (reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1))
+            currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
+        else if (reordered[newIndex].stepType !== "STATEMENT")
             currentStepDepthAfterMovement = reordered[oldIndex].depth;
-        else 
+        else
             currentStepDepthAfterMovement = reordered[newIndex].depth;
 
         // Reshuffle step number for steps are in between old and new index
         reordered.map((step => {
             // Move step upward
-            if(stepDiff>0 && step.number>oldIndex+1 && step.number<=newIndex+1){
-                step.number=step.number-1;
+            if (stepDiff > 0 && step.number > oldIndex + 1 && step.number <= newIndex + 1) {
+                step.number = step.number - 1;
             }// Move step downward
-            else if(stepDiff<0 && step.number<oldIndex+1 && step.number>=newIndex+1){
-                step.number=step.number+1;
+            else if (stepDiff < 0 && step.number < oldIndex + 1 && step.number >= newIndex + 1) {
+                step.number = step.number + 1;
             }// Update Current step
-            else if(step.number===oldIndex+1){
+            else if (step.number === oldIndex + 1) {
                 step.number += stepDiff;
                 step.depth = currentStepDepthAfterMovement;
             }
         }))
         // Final step setup for statement movement
 
-        if(reordered[newIndex].stepType==="STATEMENT"){
-            if(stepDiff<0){
-                for(let i=oldIndex;i>newIndex;i--){
-                    reordered[i].depth+=1;
+        if (reordered[newIndex].stepType === "STATEMENT") {
+            if (stepDiff < 0) {
+                for (let i = oldIndex; i > newIndex; i--) {
+                    reordered[i].depth += 1;
                 }
-            }else{
-                for(let i=oldIndex;i<newIndex;i++){
-                    reordered[i].depth-=1;
+            } else {
+                for (let i = oldIndex; i < newIndex; i++) {
+                    reordered[i].depth -= 1;
                 }
             }
         }
@@ -1544,7 +1545,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             <Divider sx={{ border: "1px solid #eee" }} />
 
             <Box ref={containerRef} sx={{ mt: 2, mb: 2, flex: 1, overflowY: "auto", minHeight: 0 }}>
-                <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                <DndContext
+                    collisionDetection={closestCenter}
+                    measuring={{
+                        droppable: {
+                            strategy: MeasuringStrategy.BeforeDragging,
+                        },
+                    }}
+                    onDragStart={(e) => setActiveId(e.active.id as string)}
+                    onDragEnd={(e) => {
+                        setActiveId(null);
+                        handleDragEnd(e);
+                    }}
+                    onDragCancel={() => setActiveId(null)}
+                >
                     <SortableContext
                         items={steps.map((s) => s.id)}
                         strategy={verticalListSortingStrategy}
@@ -1563,6 +1577,35 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             />
                         ))}
                     </SortableContext>
+                    <DragOverlay
+                        adjustScale={false}
+                        dropAnimation={{
+                            sideEffects: defaultDropAnimationSideEffects({
+                                styles: {
+                                    active: {
+                                        opacity: "0",
+                                    },
+                                },
+                            }),
+                        }}
+                    >
+                        {activeId ? (
+                            <Box
+                                sx={{
+                                    background: "#fff",
+                                    boxShadow: 3,
+                                    borderRadius: 1,
+                                    padding: 1,
+                                    minWidth: 400,
+                                }}
+                            >
+                                {renderStep(
+                                    steps.find((s) => s.id === activeId)!,
+                                    steps.findIndex((s) => s.id === activeId)
+                                )}
+                            </Box>
+                        ) : null}
+                    </DragOverlay>
                 </DndContext>
             </Box>
 
@@ -1763,38 +1806,55 @@ interface SortableStepProps {
     handleDeleteStep: (idx: number) => void;
     isStepVisible: boolean;
 }
-function SortableStep({ step, index, renderStep, handleDeleteStep, isStepVisible }: SortableStepProps) {
-    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
-    const style: React.CSSProperties = {
-        transform: CSS.Transform.toString(transform),
+function SortableStep({step,index,renderStep,handleDeleteStep,isStepVisible,}: SortableStepProps) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
         transition,
-        cursor: "grab",
-        // marginBottom: "8px",
-    };
-    if(!isStepVisible)
-        return null;
+        isDragging,
+    } = useSortable({ id: step.id });
+
+    if (!isStepVisible) return null;
+
     return (
         <Box
-            display={"flex"}
-            alignItems={"baseline"}
-            alignContent={"center"}
+            ref={setNodeRef}
+            style={{
+                transform: CSS.Transform.toString(transform),
+                transition,
+                opacity: isDragging ? 0 : 1, // hide real row while dragging
+                height: isDragging ? 36 : "auto",
+                willChange: "transform",
+            }}
+            display="flex"
+            alignItems="center"
+            sx={{ minHeight: 36 }}
         >
-            <span 
-                ref={setNodeRef}
-                style={style}
+            <span
                 {...attributes}
                 {...listeners}
+                style={{
+                    cursor: "grab",
+                    display: "flex",
+                    alignItems: "center",
+                }}
             >
                 <DragIndicator />
             </span>
-            <Box display={"flex"} sx={{width:"90%"}}>
-                {renderStep(step, index)}
 
-                
+            <Box sx={{ width: "90%" }}>
+                {renderStep(step, index)}
             </Box>
-            <IconButton size="small" color="error" onClick={() => handleDeleteStep(index)}>
-                    <DeleteIcon sx={{ fontSize: 18 }} />
+
+            <IconButton
+                size="small"
+                color="error"
+                onClick={() => handleDeleteStep(index)}
+            >
+                <DeleteIcon sx={{ fontSize: 18 }} />
             </IconButton>
         </Box>
-    )
+    );
 }

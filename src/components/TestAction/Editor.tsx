@@ -35,9 +35,10 @@ interface EditorProps {
     testApis: TestApiResponse[];
     runStep: (step: any, testActionParameter: any) => void;
     stepExecutionResult?: StepExecutionResult | null;
+    newActionStep?:actionSteps;
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -58,6 +59,21 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
     const [fileUploadModal,setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
+
+    useEffect(()=>{
+        if(newActionStep){
+            const newEditorStep:EditorStep={
+                id:`${Date.now()}-${steps.length}`,
+                number:steps.length+1,
+                stepType:"ACTION",
+                depth:0,
+                text:newActionStep.action || "",
+                action:testCommands.find(cmd=>cmd.action===newActionStep.action) || null,
+                parameters:newActionStep.parameters
+            };
+            setSteps(prev=>[...prev,newEditorStep]);
+        }
+    },[newActionStep]);
 
     useEffect(() => {
         if (stepExecutionResult) {

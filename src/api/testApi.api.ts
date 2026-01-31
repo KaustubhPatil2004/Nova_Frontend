@@ -16,7 +16,7 @@ export async function addTestApi(api: any, context: string): Promise<ApiResponse
 export async function getTestApisByContext(context: string): Promise<ApiResponse<TestApiResponse[]>> {
     const response = await ApiClient.request<TestApiResponse[]>({
         method: 'GET',
-        url: `${import.meta.env.VITE_BASE_URL}/test-api?context=${context}`,
+        url: `${import.meta.env.VITE_BASE_URL}/test-api?context=${encodeURIComponent(context)}`,
     });
     return response;
 }

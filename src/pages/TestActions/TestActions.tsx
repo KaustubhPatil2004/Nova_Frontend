@@ -170,7 +170,7 @@ function EditAction({ actionData, onRefresh }: EditActionProp) {
     e.stopPropagation();
     try {
       const res = await checkActionUsage(actionData.id);
-      console.log("Check action uses response: ",res);
+      console.log("Check action uses response: ", res);
       if (res.data.data.length > 0) {
         setUsageList(res.data.data);
         setOpenUsageModal(true);
@@ -184,12 +184,17 @@ function EditAction({ actionData, onRefresh }: EditActionProp) {
 
   const handleConfirmDelete = async () => {
     try {
-      await deleteAction(actionData.id);
-      toast.success('Action deleted successfully');
+      const response = await deleteAction(actionData.id);
+      if (response.data.statusCode >= 400) {
+        toast.error('Action not found !');
+      } else {
+        toast.success('Action deleted successfully !');
+      }
+
       setOpenConfirmDelete(false);
-      // 🔜 Refresh table data
+      window.location.reload();
     } catch {
-      toast.error('Failed to delete action');
+      toast.error('Failed to delete action !');
     }
   };
 

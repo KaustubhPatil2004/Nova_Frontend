@@ -64,10 +64,7 @@ export interface TestCommands {
 
 export interface locatorData {
     locatorName: string,
-    locators: {
-        type: string,
-        locator: string
-    }[],
+    locators: locator[],
     isFromIframe: boolean,
     iframeSource: string,
     iframeId: string | null,
@@ -253,21 +250,5 @@ export interface LocatorData {
     iframeId: string | null,
     iframeSrc: string | null,
     iframeName?: string | null,
-    fingerprint?: {
-        text?: string;
-        title?: string;
-        href?: string;
-        className?: string;
-        position?: number;
-        parentText?: string;
-        id?: string;
-        name?: string;
-        placeholder?: string;
-        type?: string;
-        value?: string;
-        role?: string;
-        ariaLabel?: string;
-        tagName?: string;
-        dataTestId?: string;
-    }
+    fingerprint?: LocatorFingerprint
 }

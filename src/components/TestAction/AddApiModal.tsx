@@ -192,7 +192,6 @@ export default function AddApiModal({
   const handleDeleteHeader = (index: number) => {
     setHeaders(headers.filter((_, i) => i !== index));
   };
-  console.log("Parameter in api:\n", parameters);
 
   const handleHeaderChange = (index: number, field: 'key' | 'value', value: string, isParam: boolean = false, paramType?: string) => {
     const newHeaders = [...headers];

@@ -214,11 +214,6 @@ export interface StepExecutionResult {
     error?: string;
 }
 
-export interface locator {
-    type: string,
-    locator: string
-}
-
 export interface LocatorFingerprint {
     text?: string;
     title?: string;
@@ -252,49 +247,6 @@ export interface locator {
     locator: string
 }
 
-export interface LocatorFingerprint {
-    text?: string;
-    title?: string;
-    href?: string;
-    className?: string;
-    position?: number;
-    parentText?: string;
-    id?: string;
-    name?: string;
-    placeholder?: string;
-    type?: string;
-    value?: string;
-    role?: string;
-    ariaLabel?: string;
-    tagName?: string;
-    dataTestId?: string;
-}
-export interface LocatorData {
-    locatorName: string,
-    locators: locator[],
-    isFromIframe: boolean,
-    iframeSource: string,
-    iframeId: string | null,
-    iframeSrc: string | null,
-    iframeName?: string | null,
-    fingerprint?: {
-        text?: string;
-        title?: string;
-        href?: string;
-        className?: string;
-        position?: number;
-        parentText?: string;
-        id?: string;
-        name?: string;
-        placeholder?: string;
-        type?: string;
-        value?: string;
-        role?: string;
-        ariaLabel?: string;
-        tagName?: string;
-        dataTestId?: string;
-    }
-}
 
 export interface CloneActionRequest {
   id: string;

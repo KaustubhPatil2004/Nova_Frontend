@@ -25,6 +25,7 @@ interface EditActionProp {
     Status: string,
     Id: string
   ) => void;
+  onDelete : (id: string) => void;
 }
 
 export default function TestActions() {
@@ -43,6 +44,11 @@ export default function TestActions() {
     );
     setRows(filteredRows);
   };
+
+  const onDelete = (actionId:string) => {
+    setRows((prevRows) => prevRows.filter((row) => row.Id !== actionId));
+    setOldData((prevRows) => prevRows.filter((row) => row.Id !== actionId));
+  }
 
   const onSelectContext = (option: contextOption | null) => {
     if (option === null) return;
@@ -82,6 +88,7 @@ export default function TestActions() {
               context: Context || 'No Context',
             }}
             onRefresh={onEditAction}
+            onDelete={onDelete}
           />
         ),
       },
@@ -110,6 +117,7 @@ export default function TestActions() {
                 context: action.context || 'No Context',
               }}
               onRefresh={fetchActions}
+              onDelete={onDelete}
             />
           ),
         }));
@@ -150,7 +158,7 @@ export default function TestActions() {
   );
 }
 
-function EditAction({ actionData, onRefresh }: EditActionProp) {
+function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
   const [openCloneModal, setOpenCloneModal] = useState(false);
   const [usageList, setUsageList] = useState<{ id: string; name: string }[]>([]);
   const [openUsageModal, setOpenUsageModal] = useState(false);
@@ -189,10 +197,10 @@ function EditAction({ actionData, onRefresh }: EditActionProp) {
         toast.error('Action not found !');
       } else {
         toast.success('Action deleted successfully !');
+        onDelete(actionData.id);
       }
 
       setOpenConfirmDelete(false);
-      window.location.reload();
     } catch {
       toast.error('Failed to delete action !');
     }
@@ -215,7 +223,7 @@ function EditAction({ actionData, onRefresh }: EditActionProp) {
 
   return (
     <>
-      <Box onClick={(e) => e.stopPropagation()}>
+      <Box onClick={(e) => e.stopPropagation()} display="flex" flexDirection={"row"} flexWrap={"nowrap"}>
         <IconButton onClick={handleCloneButton}>
           <CopyAllRounded />
         </IconButton>

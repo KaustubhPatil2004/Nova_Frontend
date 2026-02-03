@@ -21,15 +21,20 @@ export default function TestReportsDetails() {
         // Fetch test execution history based on testCaseId
         const fetchTestExecutionHistory = async () => {
             if (testCaseId) {
-                const response = await getExecutionHistoryByTestCaseId(testCaseId);
-                if (response.status === 200 || response.status === 304) {
-                    setTestExecutionHistory(response.data);
-                    if (response.data.length > 0) {
-                        setSelectedHistoryId(response.data[0].id);
+                try {
+                    const response = await getExecutionHistoryByTestCaseId(testCaseId);
+                    if (response.status === 200 || response.status === 304) {
+                        setTestExecutionHistory(response.data);
+                        if (response.data.length > 0) {
+                            setSelectedHistoryId(response.data[0].id);
+                        }
+                    } else {
+                        toast.error("Failed to fetch test execution history. Please try again later.");
+                        return;
                     }
-                } else {
+                }
+                catch (e) {
                     toast.error("Failed to fetch test execution history. Please try again later.");
-                    return;
                 }
             }
             else {
@@ -52,30 +57,34 @@ export default function TestReportsDetails() {
 
     return (
         <Box>
-            <PanelGroup direction="horizontal">
-                <Panel
-                    defaultSize={32}
-                    minSize={30}
-                    maxSize={50}
-                >
-                    <ExecutionHistory testExecutionHistory={testExecutionHistory} setSelectedHistory={setSelectedHistoryId} />
-                </Panel>
-                <PanelResizeHandle style={{
-                    width: "4px",
-                    background: "#e0e0e0",
-                    cursor: "col-resize",
-                    transition: 'background-color 0.2s'
-                }} />
-                <Panel
-                    defaultSize={68}
-                    minSize={30}
-                >
-                    <DetailedReportPanel
-                        headerDetails={testExecutionHistory.find(history => history.id === selectedHistoryId)}
-                        testCaseData={testCaseData}
-                    />
-                </Panel>
-            </PanelGroup>
+            {testExecutionHistory.length > 0 ? (
+                <PanelGroup direction="horizontal">
+                    <Panel
+                        defaultSize={32}
+                        minSize={30}
+                        maxSize={50}
+                    >
+                        <ExecutionHistory testExecutionHistory={testExecutionHistory} setSelectedHistory={setSelectedHistoryId} />
+                    </Panel>
+                    <PanelResizeHandle style={{
+                        width: "4px",
+                        background: "#e0e0e0",
+                        cursor: "col-resize",
+                        transition: 'background-color 0.2s'
+                    }} />
+                    <Panel
+                        defaultSize={68}
+                        minSize={30}
+                    >
+                        <DetailedReportPanel
+                            headerDetails={testExecutionHistory.find(history => history.id === selectedHistoryId)}
+                            testCaseData={testCaseData}
+                        />
+                    </Panel>
+                </PanelGroup>
+            ) : (
+                <Box sx={{ p: 2 }}>No execution history available for this test case.</Box>
+            )}
 
         </Box>
     )

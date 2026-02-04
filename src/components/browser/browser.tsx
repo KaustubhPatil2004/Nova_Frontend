@@ -200,12 +200,15 @@ export function Browser({
             disconnectWebSocket();
             resizeCanvas(canvasWidth, canvasHeight);
             // Create WebSocket connection like ISE controller
+            const token = document.cookie.split(";").find(c=>c.split("=")[0].includes("Authorization"))?.split("=")[1];
+            console.log("Local storage ",token)
             const params = new URLSearchParams({
                 url: currentUrl,
                 width: canvasWidth.toString(),
                 height: canvasHeight.toString(),
                 context: currentContext,
-                actionId: actionId
+                actionId: actionId,
+                token: token||""
             });
 
             const wsConnection = new WebSocket(`${wsUrl}?${params.toString()}`);

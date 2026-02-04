@@ -167,6 +167,21 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     }, [newActionStep]);
 
+    useEffect(()=>{
+        if(newActionStep){
+            const newEditorStep:EditorStep={
+                id:`${Date.now()}-${steps.length}`,
+                number:steps.length+1,
+                stepType:"ACTION",
+                depth:0,
+                text:newActionStep.action || "",
+                action:testCommands.find(cmd=>cmd.action===newActionStep.action) || null,
+                parameters:newActionStep.parameters
+            };
+            setSteps(prev=>[...prev,newEditorStep]);
+        }
+    },[newActionStep]);
+
     useEffect(() => {
         if (stepExecutionResult) {
             // Clear the running state when we receive execution results

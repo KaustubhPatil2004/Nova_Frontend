@@ -39,11 +39,18 @@ interface BrowserProps {
     onScreenshot?: (imageData: string) => void;
     autoConnect?: boolean;
     stepToRun?: any;
-    onStepExecuted: (stepOrder: number, success: boolean, error?: string) => void;
-    actionId: string;
-    testCaseParameters: any[];
-    testCommands: TestCommands[];
-    onAddStep:(stepData:actionSteps)=>void;
+    onStepExecuted?: (stepOrder: number, success: boolean, error?: string) => void;
+    actionId?: string;
+    testCaseParameters?: any[];
+    testCommands?: TestCommands[];
+    onAddStep?: (stepData: actionSteps) => void;
+    testCaseId?: string;
+    executeTestCase?: boolean;
+    onBrowserClose?: () => void;
+    onActionExecuted?: (actionId: string, success: boolean, error?: string) => void;
+    onActionExecutionStarted?: (actionId: string) => void;
+    executeActionId?: string;
+    executionVersion?: number;
 }
 
 interface WebSocketMessage {
@@ -67,7 +74,14 @@ export function Browser({
     actionId,
     testCaseParameters,
     testCommands,
-    onAddStep
+    onAddStep,
+    testCaseId,
+    executeTestCase,
+    onBrowserClose,
+    onActionExecuted,
+    onActionExecutionStarted,
+    executeActionId,
+    executionVersion
 }: BrowserProps) {
     // Canvas and WebSocket refs
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -94,6 +108,8 @@ export function Browser({
     // Performance tracking and optimization
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
+
+    const executeActionIdRef = useRef<string | undefined>(undefined);
 
     // FPS monitoring
     const updateFPS = useCallback(() => {
@@ -149,6 +165,37 @@ export function Browser({
     }, []);
 
     useEffect(() => {
+        console.log("Execute Test Case changed in Browser Component", executeTestCase);
+        if (executeTestCase) {
+            connectWebSocket();
+        } else {
+            disconnectWebSocket();
+        }
+    }, [executeTestCase])
+
+    useEffect(() => {
+        console.log("Execute Action ID changed in Browser Component", executeActionId, executionVersion);
+        if (executeActionId) {
+            sendMessage({
+                type: 'runAction',
+                testCaseId: testCaseId,
+                actionId: executeActionId
+            });
+        }else if (executeTestCase) {
+            console.log("No executeActionId, sending executeTestCase");
+            sendMessage({
+                type: 'executeTestCase',
+                testCaseId: testCaseId
+            });
+        }
+    }, [executionVersion]);
+
+    useEffect(() => {
+        executeActionIdRef.current = executeActionId;
+        console.log("executeActionIdRef updated to:", executeActionId);
+    },[executeActionId]);
+
+    useEffect(() => {
         if (stepToRun && connectionStatus === 'connected') {
             console.log('Sending step to browser:', stepToRun);
             sendMessage({
@@ -180,7 +227,7 @@ export function Browser({
 
     // WebSocket connection management
     const connectWebSocket = useCallback(async () => {
-        if (!currentUrl || !currentContext) {
+        if ((!currentUrl || !currentContext) && !testCaseId) {
             setError('URL and Context are required');
             return;
         }
@@ -200,15 +247,15 @@ export function Browser({
             disconnectWebSocket();
             resizeCanvas(canvasWidth, canvasHeight);
             // Create WebSocket connection like ISE controller
-            const token = document.cookie.split(";").find(c=>c.split("=")[0].includes("Authorization"))?.split("=")[1];
-            console.log("Local storage ",token)
+            const token = document.cookie.split(";").find(c => c.split("=")[0].includes("Authorization"))?.split("=")[1];
+            console.log("Local storage ", token)
             const params = new URLSearchParams({
                 url: currentUrl,
                 width: canvasWidth.toString(),
                 height: canvasHeight.toString(),
                 context: currentContext,
-                actionId: actionId,
-                token: token||""
+                actionId: actionId || "",
+                token: token || ""
             });
 
             const wsConnection = new WebSocket(`${wsUrl}?${params.toString()}`);
@@ -237,6 +284,7 @@ export function Browser({
                 setIsLoading(false);
                 frameCountRef.current = 0;
                 console.log('WebSocket disconnected');
+                onBrowserClose && onBrowserClose();
             };
 
             wsConnection.onerror = (error) => {
@@ -356,15 +404,35 @@ export function Browser({
                     }
                     case 'stepExecuted': {
                         console.log('Step executed:', message);
-                        onStepExecuted(message.stepOrder, message.success, message.error);
+                        if (onStepExecuted)
+                            onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
                     }
                     case 'stepExecutionResult': {
                         console.log('Step execution result:', message);
-                        onStepExecuted(message.stepOrder, message.success, message.error);
+                        if (onStepExecuted)
+                            onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
                     }
                     case 'sessionCreated':
+                        console.log('Session created:', message.sessionId);
+                        if (testCaseId) {
+                            if (executeActionIdRef.current) {
+                                console.log("Sending runAction with actionId:", executeActionIdRef.current);
+                                sendMessage({
+                                    type: 'runAction',
+                                    testCaseId: testCaseId,
+                                    actionId: executeActionIdRef.current
+                                });
+                            } else {
+                                console.log("No executeActionId, sending executeTestCase");
+                                sendMessage({
+                                    type: 'executeTestCase',
+                                    testCaseId: testCaseId
+                                });
+                            }
+                        }
+                        break;
                     case 'clickComplete': {
                         if (message.newPageOpened || newPages.length === 0) {
                             setNewPages(message.pages);
@@ -389,6 +457,29 @@ export function Browser({
                         setShowAddLocatorModal(true);
                         setLocatorData(locatorData);
                         setIsSavedLocator(isSavedLocator);
+                        break;
+                    }
+                    case 'actionExecutionStarted': {
+                        const actionId = message.actionId;
+                        if (onActionExecutionStarted) {
+                            onActionExecutionStarted(actionId);
+                            break;
+                        }
+                        break;
+                    }
+                    case 'actionExecuted': {
+                        const success = message.success;
+                        const actionId = message.actionId;
+                        if (!onActionExecuted) {
+                            console.warn("onActionExecuted callback not provided");
+                            break;
+                        }
+                        if (!success) {
+                            onActionExecuted(actionId, false, message.error || 'Action execution failed');
+                        } else {
+                            console.log(`Action ${actionId} executed successfully.`);
+                            onActionExecuted(actionId, true);
+                        }
                         break;
                     }
                 }
@@ -553,7 +644,7 @@ export function Browser({
         const coords = getActualCoordinates(e);
 
         // Check for Alt+Click for element inspection
-        if (e.altKey) {
+        if (e.altKey && !testCaseId) {
             sendMessage({
                 type: 'inspectClick',
                 x: Math.round(coords.x),
@@ -725,7 +816,7 @@ export function Browser({
             try {
                 const response = await addLocator(currentContext, updatedLocatorData);
                 console.log("Locator Save Response:", response.data);
-                if(response.status>=400){
+                if (response.status >= 400) {
                     setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
                     return;
                 }
@@ -734,25 +825,26 @@ export function Browser({
                 return;
             }
         }
-        let actionParamters:any[]=[];
-        if(data.action?.parameters && data.action.parameters.findIndex(p=>p.name==='locator')>-1){
+        let actionParamters: any[] = [];
+        if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
             actionParamters.push({
-                name:"locator",
-                type:"CUSTOM",
-                value:data.name
+                name: "locator",
+                type: "CUSTOM",
+                value: data.name
             })
         }
         const stepData: actionSteps = {
-            stepOrder:-1,
-            action:data.action?.action || '',
-            actionId:data.action?.actionId || '',
-            stepType:"ACTION",
-            timestamp:new Date().toISOString(),
-            parameters:actionParamters
+            stepOrder: -1,
+            action: data.action?.action || '',
+            actionId: data.action?.actionId || '',
+            stepType: "ACTION",
+            timestamp: new Date().toISOString(),
+            parameters: actionParamters
         }
-        onAddStep(stepData);
+        if (onAddStep)
+            onAddStep(stepData);
         setShowAddLocatorModal(false);
-        setAddActionModalErrorMessage(''); 
+        setAddActionModalErrorMessage('');
         setLocatorData({} as LocatorData);
     }
 
@@ -935,15 +1027,17 @@ export function Browser({
                         </Typography>
                     </Box>
                 )}
-                <AddActionStepModal
-                    open={showAddLocatorModal}
-                    data={{ ...locatorData, isSavedLocator }}
-                    actions={testCommands}
-                    onAdd={onAddStepHandler}
-                    onClose={() => { setShowAddLocatorModal(false); setAddActionModalErrorMessage(''); setLocatorData({} as LocatorData); }}
-                    errorMessage={addActionModalErrorMessage}
-                    locatorFingerprint={locatorData.fingerprint}
-                />
+                {testCommands && (
+                    <AddActionStepModal
+                        open={showAddLocatorModal}
+                        data={{ ...locatorData, isSavedLocator }}
+                        actions={testCommands}
+                        onAdd={onAddStepHandler}
+                        onClose={() => { setShowAddLocatorModal(false); setAddActionModalErrorMessage(''); setLocatorData({} as LocatorData); }}
+                        errorMessage={addActionModalErrorMessage}
+                        locatorFingerprint={locatorData.fingerprint}
+                    />
+                )}
 
             </Box>
 

@@ -24,6 +24,27 @@ import { closestCenter, defaultDropAnimationSideEffects, DndContext, DragEndEven
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from '@dnd-kit/utilities';
 
+const getMethodColor = (method: string): string => {
+    switch (method?.toUpperCase()) {
+        case 'GET':
+            return "#10b981"; // Green
+        case 'POST':
+            return "#3b82f6"; // Blue
+        case 'PUT':
+            return "#f59e0b"; // Orange
+        case 'DELETE':
+            return "#ef4444"; // Red
+        case 'PATCH':
+            return "#8b5cf6"; // Purple
+        case 'HEAD':
+            return "#6b7280"; // Gray
+        case 'OPTIONS':
+            return "#06b6d4"; // Cyan
+        default:
+            return "#6b7280"; // Default gray
+    }
+};
+
 interface EditorProps {
     testCommands: TestCommands[];
     locators?: Locators;
@@ -48,7 +69,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
     const [highlightIndex, setHighlightIndex] = useState<number>(-1);
     const [activeInput, setActiveInput] = useState<{ stepIdx: number; paramName?: string } | null>(null);
-    const [suggestionBoxPosition, setSuggestionBoxPosition] = useState<"bottom" | "top">("bottom");
     const [actionNameValue, setActionNameValue] = useState<string>("");
     const [actionParameterModalOpen, setActionParameterModalOpen] = useState<boolean>(false);
     const [addApiModalOpen, setAddApiModalOpen] = useState<boolean>(false);
@@ -63,6 +83,37 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
+    const [suggestionPosition, setSuggestionPosition] = useState({ top: 0, left: 0, maxHeight: 200 });
+    const suggestionDebounceRef = useRef<NodeJS.Timeout | null>(null);
+
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            // Check if click is outside suggestion box and input fields
+            const target = e.target as HTMLElement;
+            const isSuggestionBox = target.closest('.suggestion-box-overlay');
+            const isInputField = target.closest('.step-input') || target.closest('.parameter-input');
+            
+            if (!isSuggestionBox && !isInputField && showSuggestions) {
+                setShowSuggestions(false);
+                setHighlightIndex(-1);
+            }
+        };
+
+        const handleEscapeKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape' && showSuggestions) {
+                setShowSuggestions(false);
+                setHighlightIndex(-1);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscapeKey);
+
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscapeKey);
+        };
+    }, [showSuggestions]);
 
 
     const handleDragEnd = (event: DragEndEvent) => {
@@ -83,12 +134,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             for (let i = newIndex + 1; i < steps.length; i++) {
                 if (steps[i].depth === steps[newIndex].depth) {
                     newIndex = i - 1;
-                    isUpdated=true;
+                    isUpdated = true;
                     break;
                 }
             }
-            if(!isUpdated){
-                newIndex = steps.length -1;
+            if (!isUpdated) {
+                newIndex = steps.length - 1;
             }
         }
 
@@ -105,20 +156,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         // Determine new depth for moved step
         if (newIndex === 0)
             currentStepDepthAfterMovement = 0;
-        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded){
+        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded) {
             // if(reordered[newIndex].stepType !== "STATEMENT")
-            if(stepDiff<0 || reordered[newIndex].stepType !== "STATEMENT")
+            if (stepDiff < 0 || reordered[newIndex].stepType !== "STATEMENT")
                 currentStepDepthAfterMovement = reordered[newIndex - 1].depth + 1;
             else
                 currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
         }
-        else if ((reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1)) || (reordered[newIndex].stepType === "STATEMENT" && reordered[newIndex+1].stepType === "STATEMENT")){
+        else if ((reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1)) || (reordered[newIndex].stepType === "STATEMENT" && reordered[newIndex + 1].stepType === "STATEMENT")) {
             currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
         }
-        else if (reordered[newIndex].stepType !== "STATEMENT"){
+        else if (reordered[newIndex].stepType !== "STATEMENT") {
             currentStepDepthAfterMovement = reordered[oldIndex].depth;
         }
-        else{
+        else {
             currentStepDepthAfterMovement = reordered[newIndex].depth;
         }
 
@@ -167,20 +218,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     }, [newActionStep]);
 
-    useEffect(()=>{
-        if(newActionStep){
-            const newEditorStep:EditorStep={
-                id:`${Date.now()}-${steps.length}`,
-                number:steps.length+1,
-                stepType:"ACTION",
-                depth:0,
-                text:newActionStep.action || "",
-                action:testCommands.find(cmd=>cmd.action===newActionStep.action) || null,
-                parameters:newActionStep.parameters
-            };
-            setSteps(prev=>[...prev,newEditorStep]);
-        }
-    },[newActionStep]);
 
     useEffect(() => {
         if (stepExecutionResult) {
@@ -382,12 +419,42 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             const inputElem = document.getElementById(inputId);
             if (inputElem) {
                 const rect = inputElem.getBoundingClientRect();
+                
+                // API suggestions are taller per item (~80px), others ~40px
+                const itemHeight = activeInput?.paramName === "apiName" ? 80 : 40;
+                const estimatedBoxHeight = Math.min(200, suggestions.length * itemHeight);
+                
                 const spaceBelow = window.innerHeight - rect.bottom;
-                const boxHeight = 200;
-                setSuggestionBoxPosition(spaceBelow < boxHeight ? "top" : "bottom");
+                const spaceAbove = rect.top;
+                
+                // Determine if we should show above or below
+                const showAbove = spaceBelow < estimatedBoxHeight && spaceAbove > spaceBelow;
+                
+                // Calculate the actual max height based on available space
+                const availableSpace = showAbove ? spaceAbove : spaceBelow;
+                const actualMaxHeight = Math.min(200, availableSpace - 10); // 10px margin from edge
+
+                if (showAbove) {
+                    // Position above the input
+                    setSuggestionPosition({
+                        top: rect.top - actualMaxHeight,
+                        left: rect.left,
+                        maxHeight: actualMaxHeight
+                    });
+                    // setSuggestionBoxPosition("top");
+                } else {
+                    // Position below the input
+                    setSuggestionPosition({
+                        top: rect.bottom,
+                        left: rect.left,
+                        maxHeight: actualMaxHeight
+                    });
+                    // setSuggestionBoxPosition("bottom");
+                }
             }
         }
     }, [showSuggestions, activeInput, suggestions.length, steps]);
+
 
     // Load existing steps or start with one empty step
     useEffect(() => {
@@ -472,31 +539,46 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     }, [steps]);
 
     // Enhanced suggestion logic - includes both actions and statements
-    const getSuggestions = (query: string, _depth: number) => {
+    const getSuggestions = useCallback((query: string): any[] => {
+        if (!query.trim()) return [];
+        
+        const lowerQuery = query.toLowerCase();
+        
         const actionSuggestions = testCommands
             .filter(cmd =>
-                cmd.action.toLowerCase().includes(query.toLowerCase()) ||
-                (cmd.description && cmd.description.toLowerCase().includes(query.toLowerCase()))
+                cmd.action.toLowerCase().includes(lowerQuery) ||
+                (cmd.description && cmd.description.toLowerCase().includes(lowerQuery))
             )
             .map(cmd => ({ ...cmd, isStatement: false }));
 
         const statementSuggestions = Object.values(STATEMENT_CONFIGS)
             .filter(stmt =>
-                stmt.displayName.toLowerCase().includes(query.toLowerCase()) ||
-                stmt.description.toLowerCase().includes(query.toLowerCase())
+                stmt.displayName.toLowerCase().includes(lowerQuery) ||
+                stmt.description.toLowerCase().includes(lowerQuery)
             )
             .map(stmt => ({ ...stmt, isStatement: true }));
 
         return [...statementSuggestions, ...actionSuggestions];
-    };
+    }, [testCommands]);
 
-    const getLocatorSuggestions = (query: string) =>
-        locators?.locators?.filter(l =>
-            l.locatorName.toLowerCase().includes(query.toLowerCase())
+    const getLocatorSuggestions = useCallback((query: string) => {
+        if (!query.trim()) return [];
+        const lowerQuery = query.toLowerCase();
+        return locators?.locators?.filter(l =>
+            l.locatorName.toLowerCase().includes(lowerQuery)
         ) || [];
+    }, [locators]);
+
+    const getApiSuggestions = useCallback((query: string) => {
+        if (!query.trim()) return [];
+        const lowerQuery = query.toLowerCase();
+        return testApis?.filter(api =>
+            api.apiName.toLowerCase().includes(lowerQuery)
+        ).map(api => ({ ...api, isApi: true })) || [];
+    }, [testApis]);
 
     // Step input handlers - optimized with useCallback
-    const handleStepInput = useCallback((idx: number, value: string, depth: number = 0) => {
+    const handleStepInput = useCallback((idx: number, value: string, _depth: number = 0) => {
         setSteps(prev => {
             const updated = [...prev];
             updated[idx] = {
@@ -509,10 +591,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             return updated;
         });
         setActiveInput({ stepIdx: idx });
-        setSuggestions(getSuggestions(value, depth));
-        setShowSuggestions(!!value.trim());
-        setHighlightIndex(-1);
-    }, [testCommands]);
+        if (suggestionDebounceRef.current) {
+            clearTimeout(suggestionDebounceRef.current);
+        }
+        suggestionDebounceRef.current = setTimeout(() => {
+            const newSuggestions = getSuggestions(value);
+            setSuggestions(newSuggestions);
+            setShowSuggestions(newSuggestions.length > 0 && !!value.trim());
+            setHighlightIndex(-1);
+        }, 150);
+    }, [getSuggestions]);
 
     const handleActionSelect = (idx: number, action: TestCommands) => {
         setSteps(prev => {
@@ -704,25 +792,42 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         });
 
         setActiveInput({ stepIdx: idx, paramName });
-
-        const action = steps[idx].action;
-        const paramDef = action?.parameters?.find(p => p.name === paramName);
-
-        if (paramDef?.name === "locator") {
-            setSuggestions(getLocatorSuggestions(value));
-            setShowSuggestions(!!value.trim());
-            setHighlightIndex(-1);
-        } else if (action?.actionId === "API_001" && paramDef?.name === "apiName") {
-            const apiSuggestions = testApis?.filter(api =>
-                api.apiName.toLowerCase().includes(value.toLowerCase())
-            ).map(api => ({ ...api, isApi: true })) || [];
-            setSuggestions(apiSuggestions);
-            setShowSuggestions(!!value.trim());
-            setHighlightIndex(-1);
-        } else {
-            setShowSuggestions(false);
+         if (suggestionDebounceRef.current) {
+            clearTimeout(suggestionDebounceRef.current);
         }
-    }, [steps, testApis]);
+
+        suggestionDebounceRef.current = setTimeout(() => {
+            // Get action from current steps
+            setSteps(currentSteps => {
+                const action = currentSteps[idx]?.action;
+                const paramDef = action?.parameters?.find(p => p.name === paramName);
+
+                if (paramDef?.name === "locator") {
+                    const newSuggestions = getLocatorSuggestions(value);
+                    setSuggestions(newSuggestions);
+                    setShowSuggestions(newSuggestions.length > 0 && !!value.trim());
+                } else if (action?.actionId === "API_001" && paramDef?.name === "apiName") {
+                    const newSuggestions = getApiSuggestions(value);
+                    setSuggestions(newSuggestions);
+                    setShowSuggestions(newSuggestions.length > 0 && !!value.trim());
+                } else {
+                    setShowSuggestions(false);
+                }
+                setHighlightIndex(-1);
+                
+                return currentSteps;
+            });
+        }, 150);
+    }, [getLocatorSuggestions, getApiSuggestions]);
+
+    // Cleanup debounce on unmount
+    useEffect(() => {
+        return () => {
+            if (suggestionDebounceRef.current) {
+                clearTimeout(suggestionDebounceRef.current);
+            }
+        };
+    }, []);
 
     const handleLocatorSelect = (idx: number, paramName: string, locator: string) => {
         setSteps(prev => {
@@ -1163,6 +1268,40 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         );
     };
 
+    //Auto scroll highlighted suggestion into view
+    useEffect(() => {
+        if (showSuggestions && highlightIndex >= 0) {
+            // Use the new class name for the suggestion box
+            const suggestionBox = document.querySelector('.suggestion-box-overlay');
+
+            if (suggestionBox) {
+                // Get all suggestion items (direct children of the suggestion box)
+                const suggestionItems = Array.from(suggestionBox.children);
+                const highlightedItem = suggestionItems[highlightIndex] as HTMLElement;
+
+                if (highlightedItem) {
+                    const boxRect = suggestionBox.getBoundingClientRect();
+                    const itemRect = highlightedItem.getBoundingClientRect();
+
+                    // Check if item is outside visible area
+                    if (itemRect.top < boxRect.top) {
+                        // Item is above visible area
+                        suggestionBox.scrollTo({
+                            top: suggestionBox.scrollTop - (boxRect.top - itemRect.top),
+                            behavior: 'smooth'
+                        });
+                    } else if (itemRect.bottom > boxRect.bottom) {
+                        // Item is below visible area
+                        suggestionBox.scrollTo({
+                            top: suggestionBox.scrollTop + (itemRect.bottom - boxRect.bottom),
+                            behavior: 'smooth'
+                        });
+                    }
+                }
+            }
+        }
+    }, [highlightIndex, showSuggestions]);
+
     const renderActionStep = (step: EditorStep, idx: number) => {
         const indentPx = step.depth * 24;
         const isRunning = runningStepId === step.id;
@@ -1179,13 +1318,14 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     background: "transparent",
                     transition: "background 0.2s",
                     position: "relative",
-                    flexWrap: "wrap",
+                    flexWrap: "nowrap",
                     alignContent: "flex-start",
-                    height: "2rem",
+                    minHeight: "2rem",
                     mt: "0.3rem",
                     pb: "0.4rem",
                     ml: `${indentPx}px`,
                     borderLeft: step.depth > 0 ? "3px solid #e0e0e0" : "none",
+                    overflow: "visible",
                     "& .play-icon": { display: "none" },
                     "&:hover .step-text": { display: "none" },
                     "&:hover .play-icon": { display: "block" },
@@ -1266,70 +1406,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         autoComplete="off"
                     />
 
-                    {/* Suggestions */}
-                    {showSuggestions && activeInput?.stepIdx === idx && !activeInput?.paramName && suggestions.length > 0 && (
-                        <Box
-                            className="suggestion-box"
-                            sx={{
-                                position: "absolute",
-                                left: 100,
-                                ...(suggestionBoxPosition === "bottom" ? { mt: 5 } : { mb: 4 }),
-                                background: "#f3f3f3ff",
-                                border: "1px solid #9c9595ff",
-                                borderRadius: "6px",
-                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                maxHeight: "200px",
-                                maxWidth: "500px",
-                                width: "300px",
-                                overflowY: "auto",
-                                zIndex: 1000,
-                            }}
-                        >
-                            {suggestions.map((s, i) => (
-                                <Box
-                                    key={s.isStatement ? s.type : s.action}
-                                    sx={{
-                                        px: 2,
-                                        py: 1,
-                                        fontSize: "13px",
-                                        cursor: "pointer",
-                                        fontFamily: "monospace",
-                                        background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                        borderLeft: s.isStatement ? `3px solid ${s.color}` : "none",
-                                        "&:hover": {
-                                            background: "rgba(33,150,243,0.1)"
-                                        }
-                                    }}
-                                    onMouseDown={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        if (s.isStatement) {
-                                            handleStatementSelect(idx, s.type);
-                                        } else {
-                                            handleActionSelect(idx, s);
-                                        }
-                                    }}
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                    }}
-                                    onMouseOver={() => setHighlightIndex(i)}
-                                >
-                                    {s.isStatement ? (
-                                        <>
-                                            <strong style={{ color: s.color }}>{s.displayName}</strong>
-                                            <span style={{ color: "#888", fontSize: "12px", marginLeft: 4 }}>- {s.description}</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            {s.action}
-                                            <span style={{ color: "#888", fontSize: "12px" }}> - {s.description}</span>
-                                        </>
-                                    )}
-                                </Box>
-                            ))}
-                        </Box>
-                    )}
 
                     {/* Parameter inputs */}
                     {step.action && step.action.parameters && (
@@ -1390,83 +1466,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                             }}
                                             autoComplete="off"
                                         />
-
-                                        {/* Locator suggestions */}
-                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && isLocator && suggestions.length > 0 && (
-                                            <Box className="suggestion-box" sx={{
-                                                position: "absolute",
-                                                mt: 1,
-                                                background: "#fafafaff",
-                                                border: "1px solid #444",
-                                                borderRadius: "6px",
-                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                                maxHeight: "150px",
-                                                overflowY: "auto",
-                                                zIndex: 1000,
-                                            }}>
-                                                {suggestions.map((loc, i) => (
-                                                    <Box
-                                                        key={loc.locatorName}
-                                                        sx={{
-                                                            px: 2,
-                                                            py: 1,
-                                                            fontSize: "13px",
-                                                            cursor: "pointer",
-                                                            fontFamily: "monospace",
-                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff"
-                                                        }}
-                                                        onMouseDown={() => handleLocatorSelect(idx, param.name, loc.locatorName)}
-                                                        onMouseOver={() => setHighlightIndex(i)}
-                                                    >
-                                                        {loc.locatorName}
-                                                    </Box>
-                                                ))}
-                                            </Box>
-                                        )}
-
-                                        {/* API suggestions */}
-                                        {showSuggestions && activeInput?.stepIdx === idx && activeInput?.paramName === param.name && step.action?.actionId === "API_001" && param.name === "apiName" && suggestions.length > 0 && (
-                                            <Box className="suggestion-box" sx={{
-                                                position: "absolute",
-                                                mt: 1,
-                                                background: "#fafafaff",
-                                                border: "1px solid #444",
-                                                borderRadius: "6px",
-                                                boxShadow: "0 4px 12px rgba(0,0,0,0.4)",
-                                                maxHeight: "200px",
-                                                overflowY: "auto",
-                                                zIndex: 1000,
-                                                minWidth: "300px"
-                                            }}>
-                                                {suggestions.map((api: any, i) => (
-                                                    <Box
-                                                        key={api.apiName}
-                                                        sx={{
-                                                            px: 2,
-                                                            py: 1,
-                                                            fontSize: "13px",
-                                                            cursor: "pointer",
-                                                            fontFamily: "monospace",
-                                                            background: i === highlightIndex ? "rgba(33,150,243,0.2)" : "transparent",
-                                                            color: i === highlightIndex ? "#90caf9" : "#06790aff",
-                                                            display: "flex",
-                                                            flexDirection: "column",
-                                                            gap: 0.5
-                                                        }}
-                                                        onMouseDown={() => handleApiSelect(idx, param.name, api.apiName)}
-                                                        onMouseOver={() => setHighlightIndex(i)}
-                                                    >
-                                                        <Typography variant="body2" sx={{ fontWeight: 600, fontSize: "13px" }}>
-                                                            {api.apiName}
-                                                        </Typography>
-                                                        <Typography variant="caption" sx={{ color: "#888", fontSize: "11px" }}>
-                                                            {api.method} - {api.url}
-                                                        </Typography>
-                                                    </Box>
-                                                ))}
-                                            </Box>
-                                        )}
                                     </Box>
                                 );
                             })}
@@ -1474,14 +1473,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     )}
                 </Box>
 
-                {/* Delete button */}
-                {/* {
-                    steps.length > 1 && (
-                        <IconButton size="small" color="error" onClick={() => handleDeleteStep(idx)}>
-                            <DeleteIcon sx={{ fontSize: 18 }} />
-                        </IconButton>
-                    )
-                } */}
             </Box >
         );
     };
@@ -1634,6 +1625,234 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         ) : null}
                     </DragOverlay>
                 </DndContext>
+                {showSuggestions && suggestions.length > 0 && (
+                    <Box
+                        sx={{
+                            position: "fixed", // Use fixed positioning to escape all containers
+                            top: 0,
+                            left: 0,
+                            width: "100vw",
+                            height: "100vh",
+                            pointerEvents: "none", // Allow clicks to pass through the overlay
+                            zIndex: 99999,
+                        }}
+                    >
+                        <Box
+                            className="suggestion-box-overlay"
+                            sx={{
+                                position: "absolute",
+                                top: suggestionPosition.top,
+                                left: suggestionPosition.left,
+                                backgroundColor: "#ffffff",
+                                border: "1px solid #d1d5db",
+                                borderRadius: "8px",
+                                boxShadow: "0 20px 40px rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.1)",
+                                maxHeight: `${suggestionPosition.maxHeight}px`,
+                                width: activeInput?.paramName === "apiName" ? "420px" : "350px",
+                                overflowY: "auto",
+                                pointerEvents: "auto",
+                                isolation: "isolate",
+                            }}
+                            onMouseDown={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                            }}
+                        >
+                            {/* Main action/statement suggestions */}
+                            {!activeInput?.paramName && suggestions.map((s, i) => (
+                                <Box
+                                    key={s.isStatement ? s.type : s.action}
+                                    sx={{
+                                        px: 2,
+                                        py: 1.5,
+                                        fontSize: "13px",
+                                        cursor: "pointer",
+                                        fontFamily: "monospace",
+                                        backgroundColor: i === highlightIndex ? "#f3f4f6" : "transparent",
+                                        borderLeft: s.isStatement ? `3px solid ${s.color}` : "none",
+                                        "&:hover": {
+                                            backgroundColor: "#f8fafc"
+                                        },
+                                        "&:first-of-type": {
+                                            borderTopLeftRadius: "8px",
+                                            borderTopRightRadius: "8px"
+                                        },
+                                        "&:last-of-type": {
+                                            borderBottomLeftRadius: "8px",
+                                            borderBottomRightRadius: "8px"
+                                        },
+                                        color: "#374151",
+                                        transition: "background-color 0.15s ease",
+                                    }}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        console.log('Suggestion clicked:', s);
+                                        if (s.isStatement) {
+                                            handleStatementSelect(activeInput!.stepIdx, s.type);
+                                        } else {
+                                            handleActionSelect(activeInput!.stepIdx, s);
+                                        }
+                                    }}
+                                    onMouseEnter={() => setHighlightIndex(i)}
+                                >
+                                    {s.isStatement ? (
+                                        <>
+                                            <strong style={{ color: s.color }}>{s.displayName}</strong>
+                                            <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px" }}>
+                                                {s.description}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <>
+                                            <strong style={{ color: "#1976d2" }}>{s.action}</strong>
+                                            {s.description && (
+                                                <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px" }}>
+                                                    {s.description}
+                                                </div>
+                                            )}
+                                        </>
+                                    )}
+                                </Box>
+                            ))}
+
+                            {/* Locator suggestions */}
+                            {activeInput?.paramName === "locator" && suggestions.map((loc, i) => (
+                                <Box
+                                    key={loc.locatorName}
+                                    sx={{
+                                        px: 2,
+                                        py: 1.5,
+                                        fontSize: "13px",
+                                        cursor: "pointer",
+                                        fontFamily: "monospace",
+                                        backgroundColor: i === highlightIndex ? "#f3f4f6" : "transparent",
+                                        "&:hover": {
+                                            backgroundColor: "#f8fafc"
+                                        },
+                                        "&:first-of-type": {
+                                            borderTopLeftRadius: "8px",
+                                            borderTopRightRadius: "8px"
+                                        },
+                                        "&:last-of-type": {
+                                            borderBottomLeftRadius: "8px",
+                                            borderBottomRightRadius: "8px"
+                                        },
+                                        color: "#374151",
+                                        transition: "background-color 0.15s ease",
+                                        borderBottom: i < suggestions.length - 1 ? "1px solid #f3f4f6" : "none",
+                                    }}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleLocatorSelect(activeInput!.stepIdx, activeInput!.paramName!, loc.locatorName);
+                                    }}
+                                    onMouseEnter={() => setHighlightIndex(i)}
+                                >
+                                    <strong style={{ color: "#059669" }}>{loc.locatorName}</strong>
+                                    {loc.locatorType && (
+                                        <div style={{ fontSize: "11px", color: "#6b7280", marginTop: "2px" }}>
+                                            Type: {loc.locatorType}
+                                        </div>
+                                    )}
+                                </Box>
+                            ))}
+
+                            {/* API suggestions */}
+                            {activeInput?.paramName === "apiName" && suggestions.map((api: any, i) => (
+                                <Box
+                                    key={api.apiName}
+                                    sx={{
+                                        px: 2,
+                                        py: 2, // Increased padding for better spacing
+                                        fontSize: "13px",
+                                        cursor: "pointer",
+                                        fontFamily: "monospace",
+                                        backgroundColor: i === highlightIndex ? "#f3f4f6" : "transparent",
+                                        "&:hover": {
+                                            backgroundColor: "#f8fafc"
+                                        },
+                                        "&:first-of-type": {
+                                            borderTopLeftRadius: "8px",
+                                            borderTopRightRadius: "8px"
+                                        },
+                                        "&:last-of-type": {
+                                            borderBottomLeftRadius: "8px",
+                                            borderBottomRightRadius: "8px"
+                                        },
+                                        color: "#374151",
+                                        transition: "background-color 0.15s ease",
+                                        borderBottom: i < suggestions.length - 1 ? "1px solid #e5e7eb" : "none",
+                                    }}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        handleApiSelect(activeInput!.stepIdx, activeInput!.paramName!, api.apiName);
+                                    }}
+                                    onMouseEnter={() => setHighlightIndex(i)}
+                                >
+                                    {/* API Name */}
+                                    <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
+                                        <strong style={{ color: "#7c3aed", fontSize: "14px" }}>{api.apiName}</strong>
+                                        {api.method && (
+                                            <Box
+                                                sx={{
+                                                    ml: 1,
+                                                    px: 1,
+                                                    py: 0.25,
+                                                    backgroundColor: getMethodColor(api.method),
+                                                    borderRadius: "4px",
+                                                    fontSize: "10px",
+                                                    fontWeight: "bold",
+                                                    color: "#fff",
+                                                    textTransform: "uppercase",
+                                                }}
+                                            >
+                                                {api.method}
+                                            </Box>
+                                        )}
+                                    </Box>
+
+                                    {/* API Description */}
+                                    {api.description && (
+                                        <Box sx={{ fontSize: "11px", color: "#6b7280", mb: 1, lineHeight: 1.3 }}>
+                                            {api.description}
+                                        </Box>
+                                    )}
+
+                                    {/* API URL */}
+                                    {api.url && (
+                                        <Box sx={{ fontSize: "10px", color: "#9ca3af", fontFamily: "monospace", mb: 0.5 }}>
+                                            <strong>URL:</strong> {api.url.length > 40 ? api.url.substring(0, 40) + "..." : api.url}
+                                        </Box>
+                                    )}
+
+                                    {/* API Headers count */}
+                                    {api.headers && Object.keys(api.headers).length > 0 && (
+                                        <Box sx={{ fontSize: "10px", color: "#9ca3af", mb: 0.5 }}>
+                                            <strong>Headers:</strong> {Object.keys(api.headers).length} configured
+                                        </Box>
+                                    )}
+
+                                    {/* API Parameters count */}
+                                    {api.parameters && api.parameters.length > 0 && (
+                                        <Box sx={{ fontSize: "10px", color: "#9ca3af", mb: 0.5 }}>
+                                            <strong>Parameters:</strong> {api.parameters.length} defined
+                                        </Box>
+                                    )}
+
+                                    {/* Response Type */}
+                                    {api.responseType && (
+                                        <Box sx={{ fontSize: "10px", color: "#9ca3af" }}>
+                                            <strong>Response:</strong> {api.responseType}
+                                        </Box>
+                                    )}
+
+                                </Box>
+                            ))}
+                        </Box>
+                    </Box>
+                )}
             </Box>
 
             {/* Delete confirmation dialog */}
@@ -1833,7 +2052,7 @@ interface SortableStepProps {
     handleDeleteStep: (idx: number) => void;
     isStepVisible: boolean;
 }
-function SortableStep({step,index,renderStep,handleDeleteStep,isStepVisible,}: SortableStepProps) {
+function SortableStep({ step, index, renderStep, handleDeleteStep, isStepVisible, }: SortableStepProps) {
     const {
         attributes,
         listeners,

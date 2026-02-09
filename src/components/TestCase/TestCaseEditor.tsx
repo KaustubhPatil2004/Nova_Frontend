@@ -17,9 +17,12 @@ import EditStepModal from "./EditStepModal";
 interface Props {
     testActions?: testAction[];
     onStepDataUpdate: (steps: StepItemType[]) => void;
+    actionExecutionStatus: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
+    executionStatusId?: string;
+    handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
 }
 
-export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props) {
+export default function TestCaseEditor({ testActions, onStepDataUpdate, actionExecutionStatus="NOT_STARTED", executionStatusId, handleExecuteAction }: Props) {
     const [steps, setSteps] = useState<StepItemType[]>([]);
     const [open, setOpen] = useState(false);
     const [openUpdate, setOpenUpdate] = useState(false);
@@ -160,9 +163,12 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate }: Props)
                         items={steps.map((s) => s.id)}
                         strategy={verticalListSortingStrategy}
                     >
-                        {steps.map((step) => (
-                            <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction} onUpdateStepHandler={onUpdateStepHandler} />
-                        ))}
+                        {steps.map((step) => {
+                            const executionStatus = executionStatusId === step.id.split('_')[1] ? actionExecutionStatus : 'NOT_STARTED';
+                            return(
+                                <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction} onUpdateStepHandler={onUpdateStepHandler} actionExecutionStatus={executionStatus} handleExecuteAction={handleExecuteAction}/>
+                            );
+                        })}
                     </SortableContext>
                 </DndContext>
             </Stack>

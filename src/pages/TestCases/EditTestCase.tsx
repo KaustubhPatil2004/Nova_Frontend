@@ -92,10 +92,9 @@ export default function EditTestCase() {
         console.log(`Executing action: ${action}`);
         console.log("Current executeActionDetails: ", executeActionDetails);
         console.log("Current Action Parameters: ", testCaseParameters);
-        const currentVersion = executionVersion + 1;
         setExecuteActionDetails({ actionId: action, parameters: testCaseParameters });
         setStartTestCaseExecution(true);
-        setExecutionVersion(currentVersion);
+        setExecutionVersion(prev => prev + 1);
         setExecutionStatusId(action);
         setActionExecutionStatus('RUNNING');
     }

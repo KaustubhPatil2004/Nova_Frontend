@@ -73,3 +73,10 @@ export interface GetAllTestCasesResponse {
     modifiedAt: Date;
     parameters: ActionParameters[];
 }
+
+export interface OutputVariables {
+    actionId: string;
+    actionName: string;
+    value: string;
+    variableName: string;
+}

@@ -30,6 +30,7 @@ import { AddActionStepModal } from './AddActionStepModal';
 import { ActionParameters, actionSteps, BrowserStepData, LocatorData, TestCommands } from '@/types/testAction.types';
 import { addLocator } from '@/api/locator.api';
 import { toast } from 'react-toastify';
+import { OutputVariables } from '@/types/testCase.types';
 
 interface BrowserProps {
     url?: string;
@@ -109,7 +110,8 @@ export function Browser({
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
 
-    const executeActionIdRef = useRef<{actionId:string, parameters: ActionParameters[]} | undefined>(undefined);
+    const executeActionIdRef = useRef<{ actionId: string, parameters: ActionParameters[] } | undefined>(undefined);
+    const actionOutputVariblesRef = useRef<OutputVariables[]>([]);
 
     // FPS monitoring
     const updateFPS = useCallback(() => {
@@ -176,13 +178,27 @@ export function Browser({
     useEffect(() => {
         console.log("Execute Action Details changed in Browser Component", executeActionDetails, executionVersion);
         if (executeActionDetails) {
+            const updatedParameters = executeActionDetails.parameters.map(param => {
+                if (param.value?.includes("->")) {
+                    const actionName = param.value.split("->")[0];
+                    const varibaleName = param.value.split("->")[1];
+                    const outputVar = actionOutputVariblesRef.current.find(v => v.variableName === varibaleName && v.actionName === actionName);
+                    if (outputVar) {
+                        return {
+                            ...param,
+                            value: outputVar.value
+                        };
+                    }
+                }
+                return param;
+            });
             sendMessage({
                 type: 'runAction',
                 testCaseId: testCaseId,
                 actionId: executeActionDetails.actionId,
-                testCaseParameters: executeActionDetails.parameters
+                testCaseParameters: updatedParameters
             });
-        }else if (executeTestCase) {
+        } else if (executeTestCase) {
             console.log("No executeActionId, sending executeTestCase");
             sendMessage({
                 type: 'executeTestCase',
@@ -194,7 +210,7 @@ export function Browser({
     useEffect(() => {
         executeActionIdRef.current = executeActionDetails;
         console.log("executeActionIdRef updated to:", executeActionIdRef.current);
-    },[executeActionDetails]);
+    }, [executeActionDetails]);
 
     useEffect(() => {
         if (stepToRun && connectionStatus === 'connected') {
@@ -420,11 +436,23 @@ export function Browser({
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
                                 console.log("Sending runAction with actionId:", executeActionIdRef.current);
+                                const updatedParameters = executeActionIdRef.current.parameters.map(param => {
+                                    if (param.type === 'OUTPUT_VARIABLE') {
+                                        const outputVar = actionOutputVariblesRef.current.find(v => v.variableName === param.value);
+                                        if (outputVar) {
+                                            return {
+                                                ...param,
+                                                value: outputVar.value
+                                            };
+                                        }
+                                    }
+                                    return param;
+                                });
                                 sendMessage({
                                     type: 'runAction',
                                     testCaseId: testCaseId,
                                     actionId: executeActionIdRef.current.actionId,
-                                    testCaseParameters: executeActionIdRef.current.parameters
+                                    testCaseParameters: updatedParameters
                                 });
                             } else {
                                 console.log("No executeActionId, sending executeTestCase");
@@ -481,6 +509,7 @@ export function Browser({
                         } else {
                             console.log(`Action ${actionId} executed successfully.`);
                             onActionExecuted(actionId, true);
+                            actionOutputVariblesRef.current = message.outputVariables || [];
                         }
                         break;
                     }

@@ -25,7 +25,27 @@ export default function SearchableDropdown({
 }: Props) {
     const [inputValue, setInputValue] = useState('');
     const options = data || [{ label: 'No Options Available', id: '' }];
-
+    const handleBlur = () => {
+        if (allowCustomValue && inputValue.trim()) {
+            // Check if inputValue matches an existing option
+            const existingOption = options.find(
+                opt => opt.label.toLowerCase() === inputValue.toLowerCase()
+            );
+            
+            if (existingOption) {
+                existingOption.extraInfo = extraProps;
+                onSelect(existingOption);
+            } else if (inputValue !== selectedValue?.label) {
+                // Only create custom option if it's different from current selection
+                const customOption: contextOption = {
+                    label: inputValue,
+                    id: `custom-${Date.now()}`,
+                    extraInfo: extraProps
+                };
+                onSelect(customOption);
+            }
+        }
+    };
     return (
         <Autocomplete
             freeSolo={allowCustomValue}
@@ -38,6 +58,7 @@ export default function SearchableDropdown({
                 return option.label || '';
             }}
             inputValue={inputValue}
+            onBlur={handleBlur}
             onInputChange={(_, newInputValue) => {
                 setInputValue(newInputValue);
                 // Track custom input for "New" button functionality

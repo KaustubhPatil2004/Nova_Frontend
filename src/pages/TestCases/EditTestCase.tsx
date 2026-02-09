@@ -118,7 +118,7 @@ export default function EditTestCase() {
                     <Panel defaultSize={20} minSize={10}>
                         <Browser
                             testCaseId={testCaseId!}
-                            wsUrl={import.meta.env.VITE_BROWSER_WS_URL}
+                            wsUrl={import.meta.env.VITE_WS_URL}
                             executeTestCase={startTestCaseExection}
                             onBrowserClose={() => {setStartTestCaseExecution(false); setExecuteActionDetails(undefined);}}
                             onActionExecuted={handleOnActionExecuted}

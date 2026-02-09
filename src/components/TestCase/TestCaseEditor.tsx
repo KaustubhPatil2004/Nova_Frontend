@@ -19,7 +19,7 @@ interface Props {
     onStepDataUpdate: (steps: StepItemType[]) => void;
     actionExecutionStatus: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
     executionStatusId?: string;
-    handleExecuteAction?: (action: string) => void;
+    handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
 }
 
 export default function TestCaseEditor({ testActions, onStepDataUpdate, actionExecutionStatus="NOT_STARTED", executionStatusId, handleExecuteAction }: Props) {

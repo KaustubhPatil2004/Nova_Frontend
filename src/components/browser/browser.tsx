@@ -27,7 +27,7 @@ import {
 } from '@mui/icons-material';
 import { getIseStatus } from '@/api/ise.api';
 import { AddActionStepModal } from './AddActionStepModal';
-import { actionSteps, BrowserStepData, LocatorData, TestCommands } from '@/types/testAction.types';
+import { ActionParameters, actionSteps, BrowserStepData, LocatorData, TestCommands } from '@/types/testAction.types';
 import { addLocator } from '@/api/locator.api';
 import { toast } from 'react-toastify';
 
@@ -49,7 +49,7 @@ interface BrowserProps {
     onBrowserClose?: () => void;
     onActionExecuted?: (actionId: string, success: boolean, error?: string) => void;
     onActionExecutionStarted?: (actionId: string) => void;
-    executeActionId?: string;
+    executeActionDetails?: { actionId: string; parameters: ActionParameters[] } | undefined;
     executionVersion?: number;
 }
 
@@ -80,7 +80,7 @@ export function Browser({
     onBrowserClose,
     onActionExecuted,
     onActionExecutionStarted,
-    executeActionId,
+    executeActionDetails,
     executionVersion
 }: BrowserProps) {
     // Canvas and WebSocket refs
@@ -109,7 +109,7 @@ export function Browser({
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
 
-    const executeActionIdRef = useRef<string | undefined>(undefined);
+    const executeActionIdRef = useRef<{actionId:string, parameters: ActionParameters[]} | undefined>(undefined);
 
     // FPS monitoring
     const updateFPS = useCallback(() => {
@@ -174,12 +174,13 @@ export function Browser({
     }, [executeTestCase])
 
     useEffect(() => {
-        console.log("Execute Action ID changed in Browser Component", executeActionId, executionVersion);
-        if (executeActionId) {
+        console.log("Execute Action Details changed in Browser Component", executeActionDetails, executionVersion);
+        if (executeActionDetails) {
             sendMessage({
                 type: 'runAction',
                 testCaseId: testCaseId,
-                actionId: executeActionId
+                actionId: executeActionDetails.actionId,
+                testCaseParameters: executeActionDetails.parameters
             });
         }else if (executeTestCase) {
             console.log("No executeActionId, sending executeTestCase");
@@ -191,9 +192,9 @@ export function Browser({
     }, [executionVersion]);
 
     useEffect(() => {
-        executeActionIdRef.current = executeActionId;
-        console.log("executeActionIdRef updated to:", executeActionId);
-    },[executeActionId]);
+        executeActionIdRef.current = executeActionDetails;
+        console.log("executeActionIdRef updated to:", executeActionIdRef.current);
+    },[executeActionDetails]);
 
     useEffect(() => {
         if (stepToRun && connectionStatus === 'connected') {
@@ -422,7 +423,8 @@ export function Browser({
                                 sendMessage({
                                     type: 'runAction',
                                     testCaseId: testCaseId,
-                                    actionId: executeActionIdRef.current
+                                    actionId: executeActionIdRef.current.actionId,
+                                    testCaseParameters: executeActionIdRef.current.parameters
                                 });
                             } else {
                                 console.log("No executeActionId, sending executeTestCase");

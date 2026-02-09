@@ -4,12 +4,13 @@ import { CSS } from "@dnd-kit/utilities";
 import { Badge, Box, Typography, IconButton } from "@mui/material";
 import { StepItemType } from "@/types/testCase.types";
 import { Delete, PlayArrow } from "@mui/icons-material";
+import { ActionParameters } from "@/types/testAction.types";
 
 interface Props {
     step: StepItemType;
     handleDeleteAction: (step: StepItemType) => void;
     onUpdateStepHandler: (step: StepItemType) => void;
-    handleExecuteAction?: (action: string) => void;
+    handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
     actionExecutionStatus?: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
 }
 
@@ -137,7 +138,7 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandl
                             onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
                             onClick={(e) => {
                                 e.stopPropagation();       // optional but safe
-                                handleExecuteAction && handleExecuteAction(step.id.split("_")[1]);
+                                handleExecuteAction && handleExecuteAction(step.id.split("_")[1], step.parameters);
                             }}
                             >
                                 <PlayArrow/>

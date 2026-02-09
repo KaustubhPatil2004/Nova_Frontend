@@ -2,6 +2,7 @@ import { getTestCaseById, updateTestCase } from "@/api/testCase.api";
 import { Browser } from "@/components/browser/browser";
 import EditTestCaseHeader from "@/components/TestCase/EditTestCaseHeader";
 import TestCaseEditor from "@/components/TestCase/TestCaseEditor";
+import { ActionParameters } from "@/types/testAction.types";
 import { StepItemType, testAction, TestCaseData, UpdatedTestCaseData } from "@/types/testCase.types";
 import { Box, Divider, Paper } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
@@ -16,7 +17,7 @@ export default function EditTestCase() {
     const [startTestCaseExection, setStartTestCaseExecution] = useState<boolean>(false);
     const [executionStatusId, setExecutionStatusId] = useState<string | undefined>(undefined);
     const [actionExecutionStatus, setActionExecutionStatus] = useState<'RUNNING' | 'SUCCESS' | 'FAILED' | 'NOT_STARTED'>('NOT_STARTED');
-    const [executeActionId, setExecuteActionId] = useState<string | undefined>(undefined);
+    const [executeActionDetails, setExecuteActionDetails] = useState<{ actionId: string; parameters: ActionParameters[] } | undefined>(undefined);
     const [executionVersion, setExecutionVersion] = useState<number>(0);
 
     const handleStepDataUpdate = (updatedSteps: StepItemType[]) => {
@@ -59,7 +60,7 @@ export default function EditTestCase() {
 
     const runHeadedTestCase = async () => {
         console.log("Running headed test case...");
-        setExecuteActionId(undefined);
+        setExecuteActionDetails(undefined);
         setActionExecutionStatus('NOT_STARTED');
         setStartTestCaseExecution(true);
         setExecutionVersion(prev => prev + 1);
@@ -78,7 +79,7 @@ export default function EditTestCase() {
             setActionExecutionStatus('FAILED');
         }
         console.log("Action executed: ", actionId, success, error);
-        executeActionId && setExecuteActionId(undefined);
+        executeActionDetails && setExecuteActionDetails(undefined);
     }
 
     const handleOnActionExecutionStarted = (actionId: string) => {
@@ -87,11 +88,12 @@ export default function EditTestCase() {
         setActionExecutionStatus('RUNNING');
     }
 
-    const handleExecuteAction = (action: string) => {
+    const handleExecuteAction = (action: string, testCaseParameters: ActionParameters[]) => {
         console.log(`Executing action: ${action}`);
-        console.log("Current executeActionId: ", executeActionId);
+        console.log("Current executeActionDetails: ", executeActionDetails);
+        console.log("Current Action Parameters: ", testCaseParameters);
         const currentVersion = executionVersion + 1;
-        setExecuteActionId(action);
+        setExecuteActionDetails({ actionId: action, parameters: testCaseParameters });
         setStartTestCaseExecution(true);
         setExecutionVersion(currentVersion);
         setExecutionStatusId(action);
@@ -118,10 +120,10 @@ export default function EditTestCase() {
                             testCaseId={testCaseId!}
                             wsUrl={import.meta.env.VITE_BROWSER_WS_URL}
                             executeTestCase={startTestCaseExection}
-                            onBrowserClose={() => {setStartTestCaseExecution(false); setExecuteActionId(undefined);}}
+                            onBrowserClose={() => {setStartTestCaseExecution(false); setExecuteActionDetails(undefined);}}
                             onActionExecuted={handleOnActionExecuted}
                             onActionExecutionStarted={handleOnActionExecutionStarted}
-                            executeActionId={executeActionId}
+                            executeActionDetails={executeActionDetails}
                             executionVersion={executionVersion}
                         />
                     </Panel>

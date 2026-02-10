@@ -80,3 +80,10 @@ export interface OutputVariables {
     value: string;
     variableName: string;
 }
+
+export interface TestCaseSummary{
+    totalTestCases: number;
+    inProgressTestCases: number;
+    passedTestCases: number;
+    failedTestCases: number;
+}

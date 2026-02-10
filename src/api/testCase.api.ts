@@ -68,3 +68,10 @@ export const checkActionUsage = async (actionId: string) => {
     body: { id: actionId }
   });
 };
+
+export const getTestCaseSummary = async () => {
+    return ApiClient.request({
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/summary`,
+        method: 'GET',
+    });
+}

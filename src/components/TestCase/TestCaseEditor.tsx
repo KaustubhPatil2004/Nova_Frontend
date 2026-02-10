@@ -177,7 +177,6 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
                     backgroundColor: '#e8ebebff',
                     fontFamily: 'Segoe UI',
                     fontWeight: 'simple',
-                    color: '#555555ff',
 
                 }}>
                     Add Step

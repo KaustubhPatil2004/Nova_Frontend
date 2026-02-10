@@ -6,19 +6,17 @@ import {
   Typography,
   Alert,
   CircularProgress,
-  useTheme,
   Paper,
 } from "@mui/material";
 import { useLogin } from "@/hooks/useLogin";
 import { toast } from "react-toastify";
 import { validateToken } from "@/api/login.api";
-import { AutoAwesome } from "@mui/icons-material";
+import NovaIconTransparent from "@/assets/nova_logo_transparent.svg";
 
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const { handleLogin, loading, error } = useLogin();
-  const theme = useTheme();
 
   useEffect(() => {
     async function checkAuth() {
@@ -80,30 +78,26 @@ export default function Login() {
       >
         {/* Refined Logo */}
         <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-          <Box
-            sx={{
-              width: 48,
-              height: 48,
-              background: "linear-gradient(135deg, #005DAC 60%, #3383c6 100%)",
-              borderRadius: 2,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              mr: 1.5,
-              boxShadow: "0 2px 8px rgba(0,93,172,0.10)",
+          <img
+            src={NovaIconTransparent}
+            alt="NOVA Logo"
+            style={{ 
+              width: 60, 
+              height: 60, 
+              marginRight: 14,
+              verticalAlign: "middle"
             }}
-          >
-            <AutoAwesome sx={{ fontSize: 28, color: "#fff" }} />
-          </Box>
+          />
           <Typography
             variant="h5"
             sx={{
-              fontWeight: 800,
-              letterSpacing: 1.5,
+              fontWeight: 700,
+              letterSpacing: 2,
               color: "#005DAC",
-              fontFamily: "Inter, Roboto, Helvetica, Arial, sans-serif",
-              fontSize: "2rem",
-              textShadow: "0 2px 8px rgba(0,93,172,0.10)",
+              fontFamily: "'Inter', 'Roboto', sans-serif",
+              fontSize: "2.25rem",
+              lineHeight: 1,
+              mt:"3px"
             }}
           >
             NOVA

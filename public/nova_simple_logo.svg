@@ -1,0 +1,39 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Professional Tech Gradient -->
+    <linearGradient id="mainGradient" x1="0" y1="512" x2="512" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" /> <!-- Blue 600 -->
+      <stop offset="100%" stop-color="#06B6D4" /> <!-- Cyan 500 -->
+    </linearGradient>
+  </defs>
+
+  <!-- Clean Background (Optional: Remove rect for transparent logo) -->
+  <!-- Using a very subtle off-white/gray for context, or white for app icon -->
+  <!-- Let's stick to a solid shape for the icon -->
+  <rect x="0" y="0" width="512" height="512" rx="128" fill="#0F172A" />
+
+  <!-- The Symbol: "The Automated Path" -->
+  <!-- Visualizes: Input -> Processing -> Output -->
+  <!-- Shape: A stylized 'N' formed by a continuous flow -->
+  
+  <g transform="translate(96, 96)">
+    <!-- Path width 320x320 area -->
+    
+    <!-- Start Node (Bottom Left) -->
+    <circle cx="40" cy="280" r="24" fill="#3B82F6" />
+    
+    <!-- The Path (N Shape) -->
+    <!-- Up, Diagonal Down, Up -->
+    <path d="M 40 280 V 80 L 280 280 V 80" stroke="url(#mainGradient)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <!-- End Node / Arrow (Top Right) -->
+    <!-- Instead of a simple line end, an Arrowhead to signify 'Action/Run' -->
+    <path d="M 230 80 L 280 80 L 280 130" stroke="url(#mainGradient)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <!-- Optional: A small 'spark' or 'node' at the intersection to show connectivity -->
+    <!-- White circle with hole to simulate a junction -->
+    <circle cx="160" cy="180" r="16" fill="#0F172A" />
+    <circle cx="160" cy="180" r="8" fill="#06B6D4" />
+    
+  </g>
+</svg>

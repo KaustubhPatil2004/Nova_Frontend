@@ -1,0 +1,29 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Professional Tech Gradient -->
+    <linearGradient id="mainGradient" x1="0" y1="512" x2="512" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" /> <!-- Blue 600 -->
+      <stop offset="100%" stop-color="#06B6D4" /> <!-- Cyan 500 -->
+    </linearGradient>
+  </defs>
+
+  <!-- Background REMOVED for transparency -->
+  
+  <!-- The Symbol: "The Automated Path" -->
+  <g transform="translate(96, 96)">
+    <!-- Start Node (Bottom Left) -->
+    <circle cx="40" cy="280" r="24" fill="#3B82F6" />
+    
+    <!-- The Path (N Shape) -->
+    <path d="M 40 280 V 80 L 280 280 V 80" stroke="url(#mainGradient)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <!-- End Node / Arrow (Top Right) -->
+    <path d="M 230 80 L 280 80 L 280 130" stroke="url(#mainGradient)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round" />
+    
+    <!-- Optional: Intersection Detail -->
+     <!-- Changed to white stroke to cut through the gradient line since bg is transparent -->
+    <circle cx="160" cy="180" r="12" fill="white" />
+    <circle cx="160" cy="180" r="8" fill="#06B6D4" />
+    
+  </g>
+</svg>

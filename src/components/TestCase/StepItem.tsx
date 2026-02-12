@@ -3,15 +3,18 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Badge, Box, Typography, IconButton } from "@mui/material";
 import { StepItemType } from "@/types/testCase.types";
-import { Delete } from "@mui/icons-material";
+import { Delete, PlayArrow } from "@mui/icons-material";
+import { ActionParameters } from "@/types/testAction.types";
 
 interface Props {
     step: StepItemType;
     handleDeleteAction: (step: StepItemType) => void;
     onUpdateStepHandler: (step: StepItemType) => void;
+    handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
+    actionExecutionStatus?: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
 }
 
-const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandler }) => {
+const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandler, actionExecutionStatus="NOT_STARTED", handleExecuteAction }) => {
     const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
     const [isDeleteIconVisible, setIsDeleteIconVisible] = React.useState(false);
 
@@ -51,7 +54,7 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandl
                 badgeContent={step.position}
                 sx={{
                     "& .MuiBadge-badge": {
-                        backgroundColor: "#e4e4e4ff", // light grey
+                        backgroundColor: actionExecutionStatus === 'RUNNING' ? "#4ee8f0ff" : actionExecutionStatus === 'SUCCESS' ? "#5cb85c" : actionExecutionStatus === 'FAILED' ? "#d9534f" : "#e4e4e4ff", // colors for different statuses
                         color: "#333",              // dark text for contrast
                     }
                 }}
@@ -118,6 +121,28 @@ const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandl
                         >
                             <Delete />
                         </IconButton>
+
+                        <IconButton sx={{
+                                ml: 1,
+                                color: '#22dd4bff',
+                                fontSize: '16px',
+                                zIndex: 9999,
+                                border: 'none',
+                                "&:focus": {
+                                    outline: "none",
+                                    boxShadow: "none",
+                                    border: "none"
+                                },
+                                visibility: isDeleteIconVisible ? 'visible' : 'hidden',
+                            }}
+                            onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
+                            onClick={(e) => {
+                                e.stopPropagation();       // optional but safe
+                                handleExecuteAction && handleExecuteAction(step.id.split("_")[1], step.parameters);
+                            }}
+                            >
+                                <PlayArrow/>
+                            </IconButton>
                     </Box>
                     {step.parameters.length > 0 && (
                         <div

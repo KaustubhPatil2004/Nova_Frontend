@@ -1,14 +1,16 @@
 import { executeTestCase } from "@/api/testCase.api";
-import { Lock, PlayArrow, Save } from "@mui/icons-material";
-import { Box, Button, Tooltip, Typography } from "@mui/material";
-import { useState } from "react";
+import { ExpandMore, Lock, Save } from "@mui/icons-material";
+import { Box, Button, Menu, MenuItem, Tooltip, Typography } from "@mui/material";
+import { Fragment, useState } from "react";
 import { toast } from "react-toastify";
+import PopupState, { bindTrigger, bindMenu } from 'material-ui-popup-state';
 
 interface EditTestCaseHeaderProps {
     testCaseName: string;
     testCaseStatus: string;
     onSave: () => Promise<void>;
     testCaseId?: string;
+    runHeadedTestCase: () => Promise<void>;
 }
 const checkoutStatus = {
     "ACTIVE": {
@@ -19,9 +21,10 @@ const checkoutStatus = {
     },
 }
 
-export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSave, testCaseId }: EditTestCaseHeaderProps) {
-    const isCheckingOut = false;
-    const [isSaving,setIsSaving] = useState(false);
+export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSave, testCaseId, runHeadedTestCase }: EditTestCaseHeaderProps) {
+    // const isCheckingOut = false;
+    const [isSaving, setIsSaving] = useState(false);
+    // const [headless, setHeadless] = useState(false);
 
     const saveData = async () => {
         setIsSaving(true);
@@ -32,10 +35,10 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
     const runTestCase = async () => {
         // Placeholder for future run functionality
         const response = await executeTestCase(testCaseId!);
-        if(response.status === 200 || response.status === 304){
-            toast.success("Test Case execution started successfully."); 
+        if (response.status === 200 || response.status === 304) {
+            toast.success("Test Case execution started successfully.");
         }
-        else{
+        else {
             toast.error("Failed to start Test Case execution. Please try again later.");
         }
     }
@@ -88,63 +91,43 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
                 sx={{ overflowX: "hidden" }}
                 pr={1}
             >
-                <Button
-                    variant="contained"
-                    color="primary"
-                    sx={{
-                        m: 1,
-                        textTransform: 'none',
-                        backgroundColor: "#7C4DFF",        // Updated Checkout color
-                        color: "#FFFFFF",
-                        '&:hover': {
-                            backgroundColor: "#6A3DEB"     // Softer, deeper hover
-                        },
-                        '&:focus': {
-                            outline: 'none'
-                        },
-                        '&.Mui-focusVisible': {
-                            outline: 'none',
-                            boxShadow: 'none'
-                        },
-                        fontFamily: 'Segoe UI',
-                        fontWeight: 500,
-                        fontSize: '14px',
-                        pt: 0.5,
-                        pb: 0.5,
-                    }}
-                    loading={isCheckingOut}
-                    loadingPosition="start"
-                >
-                    Check Out
-                </Button>
 
-                <Button
-                    variant="contained"
-                    startIcon={<PlayArrow />}
-                    sx={{
-                        textTransform: 'none',
-                        backgroundColor: "#297AFF",        // Improved Run color
-                        color: "#FFFFFF",
-                        '&:hover': {
-                            backgroundColor: "#1F5EEA"     // Stronger action hover
-                        },
-                        '&:focus': {
-                            outline: 'none'
-                        },
-                        '&.Mui-focusVisible': {
-                            outline: 'none',
-                            boxShadow: 'none'
-                        },
-                        fontFamily: 'Segoe UI',
-                        fontWeight: 500,
-                        fontSize: '14px',
-                        pt: 0.5,
-                        pb: 0.5,
-                    }}
-                    onClick={runTestCase}
-                >
-                    Run
-                </Button>
+                <PopupState variant="popover" popupId="demo-popup-menu">
+                    {(popupState) => (
+                        <Fragment>
+                            <Button variant="contained"
+                                // startIcon={<PlayArrow />}
+                                endIcon={<ExpandMore />}
+                                sx={{
+                                    textTransform: 'none',
+                                    backgroundColor: "#297AFF",        // Improved Run color
+                                    color: "#FFFFFF",
+                                    '&:hover': {
+                                        backgroundColor: "#1F5EEA"     // Stronger action hover
+                                    },
+                                    '&:focus': {
+                                        outline: 'none'
+                                    },
+                                    '&.Mui-focusVisible': {
+                                        outline: 'none',
+                                        boxShadow: 'none'
+                                    },
+                                    fontFamily: 'Segoe UI',
+                                    fontWeight: 500,
+                                    fontSize: '14px',
+                                    pt: 0.5,
+                                    pb: 0.5,
+                                }}
+                                {...bindTrigger(popupState)}>
+                                Run
+                            </Button>
+                            <Menu {...bindMenu(popupState)}>
+                                <MenuItem onClick={() => { popupState.close(); runTestCase() }}>Headless</MenuItem>
+                                <MenuItem onClick={() => { popupState.close(); runHeadedTestCase() }}>Headed</MenuItem>
+                            </Menu>
+                        </Fragment>
+                    )}
+                </PopupState>
 
                 <Button
                     variant="outlined"

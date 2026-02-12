@@ -1,20 +1,30 @@
-import { ThemeProvider, CssBaseline } from '@mui/material';
-import { BrowserRouter } from 'react-router-dom';
-import {lavenderTheme} from '@/theme/theme';
-import Layout from '@/layout/Layout';
-import AppRoutes from '@/routes/AppRoutes';
-import { ToastContainer } from 'react-toastify';
+import { ThemeProvider, CssBaseline } from "@mui/material";
+import { blueTheme } from "@/theme/theme";
+import Layout from "@/layout/Layout";
+import AppRoutes from "@/routes/AppRoutes";
+import { ToastContainer } from "react-toastify";
+import { useLocation } from "react-router-dom";
 
 function App() {
+  const location = useLocation();
+  // List of routes that should NOT have sidebar/layout
+  const noLayoutRoutes = ["/login", "/health", "/health-check"];
+  const isNoLayout = noLayoutRoutes.includes(location.pathname);
+
   return (
-    <ThemeProvider theme={lavenderTheme}>
+    <ThemeProvider theme={blueTheme}>
       <CssBaseline />
-      <BrowserRouter>
+      {isNoLayout ? (
+        <>
+          <AppRoutes />
+          <ToastContainer />
+        </>
+      ) : (
         <Layout>
           <AppRoutes />
           <ToastContainer />
         </Layout>
-      </BrowserRouter>
+      )}
     </ThemeProvider>
   );
 }

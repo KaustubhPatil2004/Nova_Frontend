@@ -25,7 +25,7 @@ export default function MobileAppBar({ onMenuToggle }: MobileAppBarProps) {
           <MenuIcon />
         </IconButton>
         <Typography variant="h6" noWrap component="div" sx={{ fontSize: '1.125rem' }}>
-          ACCELQ
+          NOVA
         </Typography>
       </Toolbar>
     </AppBar>

@@ -3,6 +3,7 @@ import { ActionParameters, actionSteps } from "./testAction.types";
 export interface TestCaseData {
     _id: string;
     testName: string;
+    description?:string;
     testId: string;
     actions: testAction[];
     createdBy: string;

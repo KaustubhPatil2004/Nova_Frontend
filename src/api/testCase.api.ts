@@ -68,3 +68,29 @@ export const checkActionUsage = async (actionId: string) => {
     body: { id: actionId }
   });
 };
+
+export async function cloneTestCase(cloneData: { id: string; testCaseName: string; description?: string }) {
+    const response = await ApiClient.request({
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/clone`,
+        method: 'POST',
+        body: cloneData
+    });
+    return response;
+}
+
+export async function deleteTestCase(testCaseId: string) {
+    const response = await ApiClient.request({
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/delete`,
+        method: 'POST',
+        body: { id: testCaseId }
+    });
+    return response;
+}
+
+export async function checkTestCaseUsage(testCaseId: string) {
+    const response = await ApiClient.request({
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/check-usage/${testCaseId}`,
+        method: 'POST'
+    });
+    return response;
+}

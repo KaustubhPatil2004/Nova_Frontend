@@ -1,0 +1,559 @@
+import { useEffect, useState, useCallback } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { 
+    Box, 
+    Typography, 
+    Paper, 
+    IconButton, 
+    Chip, 
+    Divider, 
+    Button,
+    Table,
+    TableBody,
+    TableCell,
+    TableContainer,
+    TableHead,
+    TableRow,
+    Tooltip,
+    CircularProgress,
+    Dialog,
+    DialogTitle,
+    DialogContent,
+    DialogActions
+} from "@mui/material";
+import { 
+    ArrowBack, 
+    Edit as EditIcon, 
+    Save as SaveIcon,
+    Add as AddIcon,
+    Delete as DeleteIcon,
+    DragIndicator,
+    Folder as FolderIcon,
+    PlayArrow as PlayArrowIcon
+} from "@mui/icons-material";
+import { toast } from "react-toastify";
+import { getTestSuiteById, updateTestSuite, executeTestSuite } from "@/api/testSuite.api";
+import { getAllTestCases } from "@/api/testCase.api";
+import { TestSuiteData, TestCaseReference } from "@/types/testSuite.types";
+import { TestCaseData } from "@/types/testCase.types";
+import AddTestCaseToSuiteModal from "@/components/TestSuite/AddTestCaseToSuiteModal";
+
+interface TestCaseWithDetails extends TestCaseReference {
+    testName?: string;
+    status?: string;
+    testId?: string;
+}
+
+export default function EditTestSuite() {
+    const { suiteId } = useParams<{ suiteId: string }>();
+    const navigate = useNavigate();
+    
+    const [suiteData, setSuiteData] = useState<TestSuiteData | null>(null);
+    const [testCasesWithDetails, setTestCasesWithDetails] = useState<TestCaseWithDetails[]>([]);
+    const [allTestCases, setAllTestCases] = useState<TestCaseData[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [testCaseToDelete, setTestCaseToDelete] = useState<string | null>(null);
+    const [hasChanges, setHasChanges] = useState(false);
+    const [isRunning, setIsRunning] = useState(false);
+
+    // Helper function to truncate text
+    const truncateText = (text: string, maxLength: number) => {
+        if (!text) return '-';
+        return text.length > maxLength ? `${text.substring(0, maxLength)}...` : text;
+    };
+
+    const fetchSuiteData = useCallback(async () => {
+        if (!suiteId) {
+            toast.error("Invalid Suite ID.");
+            return;
+        }
+        
+        setLoading(true);
+        try {
+            const [suiteResponse, testCasesResponse] = await Promise.all([
+                getTestSuiteById(suiteId),
+                getAllTestCases()
+            ]);
+
+            if (suiteResponse.status === 200 || suiteResponse.status === 304) {
+                setSuiteData(suiteResponse.data.data);
+                setAllTestCases(testCasesResponse.data || []);
+                
+                // Map test cases with their details
+                const casesWithDetails: TestCaseWithDetails[] = (suiteResponse.data.data.testCases || []).map(tc => {
+                    const fullTestCase = testCasesResponse.data?.find(c => c._id === tc.testCaseId);
+                    return {
+                        ...tc,
+                        testName: fullTestCase?.testName || 'Unknown Test Case',
+                        status: fullTestCase?.status || 'N/A',
+                        testId: fullTestCase?.testId || tc.testCaseId
+                    };
+                });
+                setTestCasesWithDetails(casesWithDetails);
+            } else {
+                toast.error("Failed to fetch suite data.");
+            }
+        } catch (error) {
+            console.error("Error fetching suite data:", error);
+            toast.error("Failed to fetch suite data. Please try again later.");
+        } finally {
+            setLoading(false);
+        }
+    }, [suiteId]);
+
+    useEffect(() => {
+        fetchSuiteData();
+    }, [fetchSuiteData]);
+
+    const handleSave = async () => {
+        if (!suiteData || !suiteId) return;
+
+        setSaving(true);
+        try {
+            const updatedTestCases: TestCaseReference[] = testCasesWithDetails.map((tc, index) => ({
+                testCaseId: tc.testCaseId,
+                order: index + 1
+            }));
+
+            const response = await updateTestSuite(suiteId, {
+                testCases: updatedTestCases
+            });
+
+            if (response.status === 200 || response.status === 304) {
+                toast.success("Suite updated successfully!");
+                setHasChanges(false);
+                setIsEditing(false);
+                fetchSuiteData();
+            } else {
+                toast.error("Failed to update suite.");
+            }
+        } catch (error) {
+            console.error("Error updating suite:", error);
+            toast.error("Failed to update suite. Please try again later.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleAddTestCases = (selectedTestCases: TestCaseData[]) => {
+        const existingIds = new Set(testCasesWithDetails.map(tc => tc.testCaseId));
+        const newTestCases: TestCaseWithDetails[] = selectedTestCases
+            .filter(tc => !existingIds.has(tc._id))
+            .map((tc, index) => ({
+                testCaseId: tc._id,
+                order: testCasesWithDetails.length + index + 1,
+                testName: tc.testName,
+                status: tc.status,
+                testId: tc.testId
+            }));
+
+        if (newTestCases.length > 0) {
+            setTestCasesWithDetails(prev => [...prev, ...newTestCases]);
+            setHasChanges(true);
+            toast.info(`Added ${newTestCases.length} test case(s) to the suite.`);
+        }
+        setIsAddModalOpen(false);
+    };
+
+    const handleRemoveTestCase = (testCaseId: string) => {
+        setTestCaseToDelete(testCaseId);
+        setDeleteDialogOpen(true);
+    };
+
+    const confirmDeleteTestCase = () => {
+        if (testCaseToDelete) {
+            setTestCasesWithDetails(prev => 
+                prev.filter(tc => tc.testCaseId !== testCaseToDelete)
+                    .map((tc, index) => ({ ...tc, order: index + 1 }))
+            );
+            setHasChanges(true);
+            toast.info("Test case removed from suite.");
+        }
+        setDeleteDialogOpen(false);
+        setTestCaseToDelete(null);
+    };
+
+    const moveTestCase = (index: number, direction: 'up' | 'down') => {
+        const newIndex = direction === 'up' ? index - 1 : index + 1;
+        if (newIndex < 0 || newIndex >= testCasesWithDetails.length) return;
+
+        const newList = [...testCasesWithDetails];
+        [newList[index], newList[newIndex]] = [newList[newIndex], newList[index]];
+        
+        // Update order
+        newList.forEach((tc, idx) => tc.order = idx + 1);
+        
+        setTestCasesWithDetails(newList);
+        setHasChanges(true);
+    };
+
+    const handleRunSuite = async () => {
+        if (!suiteId || testCasesWithDetails.length === 0) {
+            toast.warning("Cannot run an empty suite. Please add test cases first.");
+            return;
+        }
+
+        setIsRunning(true);
+        try {
+            const response = await executeTestSuite(suiteId);
+            if (response.status === 200 || response.status === 201) {
+                if (response.data.success) {
+                    toast.success("Suite execution started successfully!");
+                    // Refresh to get updated lastRunAt/lastRunStatus
+                    fetchSuiteData();
+                } else {
+                    toast.error(response.data.message || "Failed to start suite execution.");
+                }
+            } else {
+                toast.error("Failed to start suite execution.");
+            }
+        } catch (error) {
+            console.error("Error executing suite:", error);
+            toast.error("Failed to start suite execution. Please try again later.");
+        } finally {
+            setIsRunning(false);
+        }
+    };
+
+    const getStatusChipColor = (status: string) => {
+        switch (status?.toUpperCase()) {
+            case 'ACTIVE': return 'success';
+            case 'INACTIVE': return 'default';
+            case 'DRAFT': return 'warning';
+            default: return 'default';
+        }
+    };
+
+    const getRunStatusChipColor = (status?: string) => {
+        switch (status?.toUpperCase()) {
+            case 'SUCCESS': return 'success';
+            case 'FAILED': return 'error';
+            case 'IN_PROGRESS': return 'info';
+            case 'PARTIAL': return 'warning';
+            default: return 'default';
+        }
+    };
+
+    if (loading) {
+        return (
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '50vh' }}>
+                <CircularProgress />
+            </Box>
+        );
+    }
+
+    if (!suiteData) {
+        return (
+            <Box sx={{ p: 3 }}>
+                <Typography variant="h6" color="error">Suite not found</Typography>
+            </Box>
+        );
+    }
+
+    // Get available test cases (not already in suite)
+    const availableTestCases = allTestCases.filter(
+        tc => !testCasesWithDetails.some(stc => stc.testCaseId === tc._id)
+    );
+
+    return (
+        <Box sx={{ p: 2 }}>
+            {/* Header */}
+            <Paper sx={{ p: 2, mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                        <IconButton onClick={() => navigate('/test-suites')} size="small">
+                            <ArrowBack />
+                        </IconButton>
+                        <FolderIcon color="primary" />
+                        <Box>
+                            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+                                {suiteData.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                                {suiteData.suiteId}
+                            </Typography>
+                        </Box>
+                        <Chip 
+                            label={suiteData.status} 
+                            color={getStatusChipColor(suiteData.status)} 
+                            size="small" 
+                        />
+                    </Box>
+                    <Box sx={{ display: 'flex', gap: 1 }}>
+                        {!isEditing && (
+                            <Button
+                                variant="contained"
+                                color="success"
+                                startIcon={isRunning ? <CircularProgress size={16} color="inherit" /> : <PlayArrowIcon />}
+                                onClick={handleRunSuite}
+                                disabled={isRunning || testCasesWithDetails.length === 0}
+                                sx={{
+                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                    '&:hover': {
+                                        background: 'linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%)',
+                                    },
+                                    '&:disabled': {
+                                        background: '#ccc',
+                                    }
+                                }}
+                            >
+                                {isRunning ? 'Running...' : 'Run Suite'}
+                            </Button>
+                        )}
+                        {isEditing ? (
+                            <Button
+                                variant="contained"
+                                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
+                                onClick={handleSave}
+                                disabled={saving || !hasChanges}
+                                sx={{
+                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                                }}
+                            >
+                                {saving ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        ) : (
+                            <Button
+                                variant="outlined"
+                                startIcon={<EditIcon />}
+                                onClick={() => setIsEditing(true)}
+                            >
+                                Edit Suite
+                            </Button>
+                        )}
+                    </Box>
+                </Box>
+
+                <Divider sx={{ my: 2 }} />
+
+                {/* Suite Details */}
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Description</Typography>
+                        <Tooltip title={suiteData.description || '-'} arrow placement="top">
+                            <Typography variant="body2" sx={{ 
+                                maxWidth: 200, 
+                                overflow: 'hidden', 
+                                textOverflow: 'ellipsis', 
+                                whiteSpace: 'nowrap' 
+                            }}>
+                                {truncateText(suiteData.description, 30)}
+                            </Typography>
+                        </Tooltip>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Execution Order</Typography>
+                        <Typography variant="body2">{suiteData.executionOrder}</Typography>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Team</Typography>
+                        <Typography variant="body2">{suiteData.team || '-'}</Typography>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Squad</Typography>
+                        <Typography variant="body2">{suiteData.squad || '-'}</Typography>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Created By</Typography>
+                        <Tooltip title={suiteData.createdBy} arrow placement="top">
+                            <Typography variant="body2" sx={{ 
+                                maxWidth: 200, 
+                                overflow: 'hidden', 
+                                textOverflow: 'ellipsis', 
+                                whiteSpace: 'nowrap' 
+                            }}>
+                                {truncateText(suiteData.createdBy, 25)}
+                            </Typography>
+                        </Tooltip>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Created At</Typography>
+                        <Typography variant="body2">{new Date(suiteData.createdAt).toLocaleString()}</Typography>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Last Run At</Typography>
+                        <Typography variant="body2">
+                            {suiteData.lastRunAt ? new Date(suiteData.lastRunAt).toLocaleString() : 'Never'}
+                        </Typography>
+                    </Box>
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">Last Run Status</Typography>
+                        {suiteData.lastRunStatus ? (
+                            <Chip 
+                                label={suiteData.lastRunStatus} 
+                                size="small" 
+                                color={getRunStatusChipColor(suiteData.lastRunStatus)}
+                            />
+                        ) : (
+                            <Typography variant="body2">-</Typography>
+                        )}
+                    </Box>
+                </Box>
+            </Paper>
+
+            {/* Test Cases Section */}
+            <Paper sx={{ p: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                    <Typography variant="h6">
+                        Test Cases ({testCasesWithDetails.length})
+                    </Typography>
+                    {isEditing && (
+                        <Button
+                            variant="outlined"
+                            startIcon={<AddIcon />}
+                            onClick={() => setIsAddModalOpen(true)}
+                            disabled={availableTestCases.length === 0}
+                        >
+                            Add Test Cases
+                        </Button>
+                    )}
+                </Box>
+
+                {testCasesWithDetails.length === 0 ? (
+                    <Box sx={{ textAlign: 'center', py: 4 }}>
+                        <Typography color="text.secondary">
+                            No test cases in this suite.
+                        </Typography>
+                        {isEditing && (
+                            <Button
+                                variant="contained"
+                                startIcon={<AddIcon />}
+                                onClick={() => setIsAddModalOpen(true)}
+                                sx={{ mt: 2 }}
+                                disabled={availableTestCases.length === 0}
+                            >
+                                Add Test Cases
+                            </Button>
+                        )}
+                    </Box>
+                ) : (
+                    <TableContainer>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    {isEditing && <TableCell width={50}>Order</TableCell>}
+                                    <TableCell width={80}>#</TableCell>
+                                    <TableCell>Test Case ID</TableCell>
+                                    <TableCell>Test Case Name</TableCell>
+                                    <TableCell>Status</TableCell>
+                                    {isEditing && <TableCell width={100} align="center">Actions</TableCell>}
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {testCasesWithDetails.map((tc, index) => (
+                                    <TableRow key={tc.testCaseId} hover>
+                                        {isEditing && (
+                                            <TableCell>
+                                                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                                                    <IconButton 
+                                                        size="small" 
+                                                        onClick={() => moveTestCase(index, 'up')}
+                                                        disabled={index === 0}
+                                                    >
+                                                        <DragIndicator sx={{ transform: 'rotate(180deg)', fontSize: 16 }} />
+                                                    </IconButton>
+                                                    <IconButton 
+                                                        size="small" 
+                                                        onClick={() => moveTestCase(index, 'down')}
+                                                        disabled={index === testCasesWithDetails.length - 1}
+                                                    >
+                                                        <DragIndicator sx={{ fontSize: 16 }} />
+                                                    </IconButton>
+                                                </Box>
+                                            </TableCell>
+                                        )}
+                                        <TableCell>{tc.order}</TableCell>
+                                        <TableCell>
+                                            <Tooltip title={tc.testId || ''} arrow placement="top">
+                                                <Typography 
+                                                    variant="body2" 
+                                                    sx={{ 
+                                                        color: '#1976d2', 
+                                                        cursor: 'pointer',
+                                                        maxWidth: 280,
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
+                                                        '&:hover': { textDecoration: 'underline' }
+                                                    }}
+                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
+                                                >
+                                                    {truncateText(tc.testId || '', 35)}
+                                                </Typography>
+                                            </Tooltip>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Tooltip title={tc.testName || ''} arrow placement="top">
+                                                <Typography 
+                                                    variant="body2" 
+                                                    sx={{ 
+                                                        cursor: 'pointer',
+                                                        maxWidth: 200,
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
+                                                        '&:hover': { textDecoration: 'underline' }
+                                                    }}
+                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
+                                                >
+                                                    {truncateText(tc.testName || '', 25)}
+                                                </Typography>
+                                            </Tooltip>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip 
+                                                label={tc.status} 
+                                                size="small" 
+                                                color={getStatusChipColor(tc.status || '')}
+                                            />
+                                        </TableCell>
+                                        {isEditing && (
+                                            <TableCell align="center">
+                                                <Tooltip title="Remove from suite">
+                                                    <IconButton 
+                                                        size="small" 
+                                                        color="error"
+                                                        onClick={() => handleRemoveTestCase(tc.testCaseId)}
+                                                    >
+                                                        <DeleteIcon fontSize="small" />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                )}
+            </Paper>
+
+            {/* Add Test Cases Modal */}
+            <AddTestCaseToSuiteModal
+                open={isAddModalOpen}
+                onClose={() => setIsAddModalOpen(false)}
+                onAdd={handleAddTestCases}
+                availableTestCases={availableTestCases}
+            />
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
+                <DialogTitle>Remove Test Case</DialogTitle>
+                <DialogContent>
+                    <Typography>
+                        Are you sure you want to remove this test case from the suite? 
+                        This action can be undone by canceling the edit.
+                    </Typography>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setDeleteDialogOpen(false)}>Cancel</Button>
+                    <Button color="error" onClick={confirmDeleteTestCase}>Remove</Button>
+                </DialogActions>
+            </Dialog>
+        </Box>
+    );
+}

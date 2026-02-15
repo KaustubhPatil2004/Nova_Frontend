@@ -2,6 +2,7 @@ import Dashboard from '@/pages/Dashboard/Dashboard';
 import TestActions from '@/pages/TestActions/TestActions';
 import TestCases from '@/pages/TestCases/TestCases';
 import TestSuites from '@/pages/TestSuites/TestSuites';
+import EditTestSuite from '@/pages/TestSuites/EditTestSuite';
 import TestExecution from '@/pages/TestExecution/TestExecution';
 import TestReports from '@/pages/TestReports/TestReports';
 import EditTestAction from '@/pages/TestActions/EditTestAction';
@@ -32,6 +33,7 @@ export const routes: AppRoute[] = [
   { path: '/test-cases', element: <TestCases />, isProtected: true },
   { path: '/test-cases/:testCaseId', element: <EditTestCase />, isProtected: true },
   { path: '/test-suites', element: <TestSuites />, isProtected: true },
+  { path: '/test-suites/:suiteId', element: <EditTestSuite />, isProtected: true },
   { path: '/test-execution', element: <TestExecution />, isProtected: true },
   { path: '/test-reports', element: <TestReports />, isProtected: true },
   { path: '/test-reports/:testCaseId', element: <TestReportsDetails />, isProtected: true },

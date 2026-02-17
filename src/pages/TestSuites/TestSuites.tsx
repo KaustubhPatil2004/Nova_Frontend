@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material';
-import { Folder } from '@mui/icons-material';
+import { Storage } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState, useCallback } from 'react';
@@ -62,7 +62,7 @@ export default function TestSuites() {
   return (
     <Box sx={{ p: 2 }}>
       <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Folder color="primary" />
+        <Storage color="primary" />
         Test Suites
       </Typography>
       <TestSuiteHeader 

@@ -28,7 +28,7 @@ import {
     Add as AddIcon,
     Delete as DeleteIcon,
     DragIndicator,
-    Folder as FolderIcon,
+    Storage as StorageIcon,
     PlayArrow as PlayArrowIcon
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
@@ -268,7 +268,7 @@ export default function EditTestSuite() {
                         <IconButton onClick={() => navigate('/test-suites')} size="small">
                             <ArrowBack />
                         </IconButton>
-                        <FolderIcon color="primary" />
+                        <StorageIcon color="primary" />
                         <Box>
                             <Typography variant="h5" sx={{ fontWeight: 600 }}>
                                 {suiteData.name}

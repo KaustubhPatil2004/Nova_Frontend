@@ -12,6 +12,7 @@ import GlobalProperties from '@/pages/Resources/GlobalProperties'; // 👈 NEW
 import Login from '@/pages/LoginPage/LoginPage';
 import NotFound from '@/pages/NotFound';
 import { JSX } from 'react';
+import TestExecutionHistory from '@/pages/TestExecution/TestExecutionHistory';
 
 export interface AppRoute {
   path: string;
@@ -35,6 +36,7 @@ export const routes: AppRoute[] = [
   { path: '/test-suites', element: <TestSuites />, isProtected: true },
   { path: '/test-suites/:suiteId', element: <EditTestSuite />, isProtected: true },
   { path: '/test-execution', element: <TestExecution />, isProtected: true },
+  { path: '/test-execution/:suiteId', element: <TestExecutionHistory/>, isProtected: true },
   { path: '/test-reports', element: <TestReports />, isProtected: true },
   { path: '/test-reports/:testCaseId', element: <TestReportsDetails />, isProtected: true },
 

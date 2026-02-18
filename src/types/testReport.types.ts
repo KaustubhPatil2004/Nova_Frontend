@@ -7,6 +7,7 @@ export interface TestExecutionHistory {
     executedBy?: string;
     browser?: string;
     trigger?: 'MANUAL' | 'SCHEDULED' | 'CI/CD';
+    executionId: string;
 }
 
 export interface ErrorDetails{

@@ -43,3 +43,32 @@ export interface GetAllTestSuitesResponse {
     success: boolean;
     data: TestSuiteData[];
 }
+
+export interface TestCaseResult {
+    testCaseId: string;
+    testName: string;
+    order: number;
+    status: "PASSED" | "FAILED" | "IN_PROGRESS" | "PARTIAL" | "NOT_RUN";
+    executionId: string;
+}
+
+export interface SuiteExecutionHistory {
+    _id: string;
+    runId: string;
+    suiteId: string;
+    suiteName: string;
+    buildId: string;
+    status: "PASSED" | "FAILED" | "IN_PROGRESS" | "PARTIAL" | "NOT_RUN";
+    trigger: "MANUAL" | "SCHEDULED" | "API";
+    triggeredBy: string;
+    testCaseResults: TestCaseResult[];
+    totalTestCases: number;
+    passedCount: number;
+    failedCount: number;
+    team: string;
+    squad: string;
+    createdAt: string;
+    updatedAt: string;
+    __v: number;
+    completedAt: string;
+}

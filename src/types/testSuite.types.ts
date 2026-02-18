@@ -52,7 +52,7 @@ export interface TestCaseResult {
     executionId: string;
 }
 
-export interface SuiteExecutionHistory {
+export interface SuiteExecutionHistoryType {
     _id: string;
     runId: string;
     suiteId: string;

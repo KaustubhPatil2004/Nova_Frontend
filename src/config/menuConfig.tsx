@@ -3,9 +3,9 @@ import {
   Assessment,
   BugReport,
   Storage,
-  PlayArrow,
   Analytics,
-  FolderShared, // 👈 NEW icon
+  FolderShared,
+  PlayArrowOutlined,
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 
@@ -16,9 +16,9 @@ export const ROUTES = {
   TEST_ACTIONS: '/test-actions',
   TEST_CASES: '/test-cases',
   TEST_SUITES: '/test-suites',
-  TEST_EXECUTION: '/test-execution',
+  SUITE_EXECUTION: '/suite-execution',
   TEST_REPORTS: '/test-reports',
-  GLOBAL_PROPERTIES: '/global-properties', // 👈 NEW
+  GLOBAL_PROPERTIES: '/global-properties',
 } as const;
 
 // Menu configuration
@@ -73,14 +73,14 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
   {
     text: 'Execution',
     shortText: 'Execution',
-    icon: <PlayArrow />,
+    icon: <PlayArrowOutlined />,
     divider: true,
   },
   {
-    text: 'Test Execution',
-    shortText: 'Execute',
-    icon: <PlayArrow />,
-    onClick: () => navigate(ROUTES.TEST_EXECUTION),
+    text: 'Suite Execution',
+    shortText: 'Execution',
+    icon: <PlayArrowOutlined />,
+    onClick: () => navigate(ROUTES.SUITE_EXECUTION),
   },
   {
     text: 'Test Reports',

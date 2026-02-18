@@ -1,13 +1,13 @@
 import { Box, Chip, Divider, Paper, Tooltip, Typography } from '@mui/material';
 import { useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import { SuiteExecutionHistory } from '@/types/testSuite.types';
+import { SuiteExecutionHistoryType } from '@/types/testSuite.types';
 import { getSuiteExecutionHistory } from '@/api/testSuite.api';
 import PaginationTable from '@/components/common/PaginationTable';
-import { headers, hyperLinkHeaders } from '@/config/testExecutionConfig';
+import { headers, hyperLinkHeaders } from '@/config/suiteExecutionConfig';
 import SearchableDropdown from '@/components/common/SearchableDropdown';
 import { contextOption } from '@/types/context.types';
-import SideDrawer from '@/components/TestExecution/SideDrawer';
+import SideDrawer from '@/components/SuiteExecution/SideDrawer';
 
 
 const getStatusChipColor = (status: string) => {
@@ -42,13 +42,13 @@ export function getTimeDiffInMinSec(createdAt: string, completedAt: string): str
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-export default function TestExecutionHistory() {
+export default function SuiteExecutionHistory() {
   const { suiteId } = useParams<{ suiteId: string }>();
-  const [suiteExecutionHistory, setSuiteExecutionHistory] = useState<SuiteExecutionHistory[] | null>(null);
+  const [suiteExecutionHistory, setSuiteExecutionHistory] = useState<SuiteExecutionHistoryType[] | null>(null);
   const [rows, setRows] = useState<any[]>([]);
   const [triggerFilter, setTriggerFilter] = useState<contextOption>({ label: 'All', id: 'all' });
   const [statusFilter, setStatusFilter] = useState<contextOption>({ label: 'All', id: 'all' });
-  const [selectedExecution, setSelectedExecution] = useState<SuiteExecutionHistory | null>(null);
+  const [selectedExecution, setSelectedExecution] = useState<SuiteExecutionHistoryType | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [buildUrl, setBuildUrl] = useState<string>("");
   
@@ -205,7 +205,7 @@ export default function TestExecutionHistory() {
           onRowClick={onRowClick}
         />
       </Paper>
-      <SideDrawer suiteExecutionData={selectedExecution as SuiteExecutionHistory} isOpen={isDrawerOpen} toggleDrawer={() => setIsDrawerOpen(false)} buildUrl={buildUrl} />
+      <SideDrawer suiteExecutionData={selectedExecution as SuiteExecutionHistoryType} isOpen={isDrawerOpen} toggleDrawer={() => setIsDrawerOpen(false)} buildUrl={buildUrl} />
     </Box>
   );
 }

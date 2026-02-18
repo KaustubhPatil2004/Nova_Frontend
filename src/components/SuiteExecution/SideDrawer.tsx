@@ -1,9 +1,9 @@
-import { SuiteExecutionHistory } from "@/types/testSuite.types";
+import { SuiteExecutionHistoryType } from "@/types/testSuite.types";
 import { Box, Divider, Drawer, LinearProgress, linearProgressClasses, styled, Typography } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 
 interface SideDrawerProps {
-    suiteExecutionData: SuiteExecutionHistory;
+    suiteExecutionData: SuiteExecutionHistoryType;
     isOpen: boolean;
     toggleDrawer: () => void;
     buildUrl: string;

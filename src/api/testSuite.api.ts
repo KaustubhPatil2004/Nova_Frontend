@@ -1,4 +1,4 @@
-import { CreateTestSuiteRequest, CreateTestSuiteResponse, GetAllTestSuitesResponse, SuiteExecutionHistory, TestSuiteData } from "@/types/testSuite.types";
+import { CreateTestSuiteRequest, CreateTestSuiteResponse, GetAllTestSuitesResponse, SuiteExecutionHistoryType, TestSuiteData } from "@/types/testSuite.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 export async function getAllTestSuites(): Promise<ApiResponse<GetAllTestSuitesResponse>> {
@@ -58,8 +58,8 @@ export async function executeTestSuite(suiteId: string): Promise<ApiResponse<Exe
     return response;
 }
 
-export async function getSuiteExecutionHistory(suiteId: string): Promise<ApiResponse<{ success: boolean; data: SuiteExecutionHistory[]; message?: string; buildUrl: string; }>> {
-    const response = await ApiClient.request<{ success: boolean; data: SuiteExecutionHistory[]; message?: string; buildUrl: string }>({
+export async function getSuiteExecutionHistory(suiteId: string): Promise<ApiResponse<{ success: boolean; data: SuiteExecutionHistoryType[]; message?: string; buildUrl: string; }>> {
+    const response = await ApiClient.request<{ success: boolean; data: SuiteExecutionHistoryType[]; message?: string; buildUrl: string }>({
         method: 'GET',
         url: `${import.meta.env.VITE_BASE_URL}/test-suites/${suiteId}/runs`,
     });

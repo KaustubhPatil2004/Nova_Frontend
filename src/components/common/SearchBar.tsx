@@ -4,13 +4,15 @@ interface props {
     sx: any;
     placeholder?: string;
     onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+    defaultValue?:string;
 }
-export default function SearchBar({ sx, placeholder, onChange }: props) {
+export default function SearchBar({ sx, placeholder, onChange, defaultValue }: props) {
     return (
         <TextField
             label="Search"
             variant="outlined"
             size="small"
+            defaultValue={defaultValue}
             sx={sx}
             slotProps={{
                 input: {

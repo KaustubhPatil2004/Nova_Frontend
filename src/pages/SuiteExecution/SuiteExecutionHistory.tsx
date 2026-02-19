@@ -1,6 +1,6 @@
 import { Box, Chip, Divider, Paper, Tooltip, Typography } from '@mui/material';
-import { useParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import { SuiteExecutionHistoryType } from '@/types/testSuite.types';
 import { getSuiteExecutionHistory } from '@/api/testSuite.api';
 import PaginationTable from '@/components/common/PaginationTable';
@@ -8,6 +8,8 @@ import { headers, hyperLinkHeaders } from '@/config/suiteExecutionConfig';
 import SearchableDropdown from '@/components/common/SearchableDropdown';
 import { contextOption } from '@/types/context.types';
 import SideDrawer from '@/components/SuiteExecution/SideDrawer';
+import SearchBar from '@/components/common/SearchBar';
+import { debounce } from '@/utils/debounce';
 
 
 const getStatusChipColor = (status: string) => {
@@ -32,7 +34,7 @@ export function getTimeDiffInMinSec(createdAt: string, completedAt: string): str
   const end = new Date(completedAt).getTime();
 
   if (isNaN(start) || isNaN(end)) {
-    throw new Error("Invalid date format");
+    return '-';
   }
 
   const diffMs = Math.abs(end - start);
@@ -51,7 +53,9 @@ export default function SuiteExecutionHistory() {
   const [selectedExecution, setSelectedExecution] = useState<SuiteExecutionHistoryType | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [buildUrl, setBuildUrl] = useState<string>("");
-  
+  const [searchParams] = useSearchParams();
+  const runId = searchParams.get("runId");
+
   useEffect(() => {
     const fetchExecutionHistory = async () => {
       try {
@@ -84,14 +88,14 @@ export default function SuiteExecutionHistory() {
         }
       });
       formattedRows = formattedRows.filter(row => {
-        if(triggerFilter.id === 'all') {
+        if (triggerFilter.id === 'all') {
           return true;
         }
         return row['Trigger'].toLowerCase() === triggerFilter.id;
       });
 
       formattedRows = formattedRows.filter(row => {
-        if(statusFilter.id === 'all') {
+        if (statusFilter.id === 'all') {
           return true;
         }
         return row['Status'].props.label.toLowerCase() === statusFilter.id;
@@ -101,6 +105,12 @@ export default function SuiteExecutionHistory() {
     }
   }, [suiteExecutionHistory, triggerFilter, statusFilter]);
 
+  useEffect(() => {
+    if (runId && suiteExecutionHistory) {
+      handleSearchChange(runId.toLocaleLowerCase());
+    }
+  }, [runId, suiteExecutionHistory]);
+
   const onRowClick = (rowData: any) => {
     console.log("Row clicked:", rowData);
     setSelectedExecution(suiteExecutionHistory?.find(execution => execution._id === rowData['_id']) || null);
@@ -109,7 +119,7 @@ export default function SuiteExecutionHistory() {
 
   const filterByTrigger = (triggerContext: contextOption | null) => {
     console.log("Filtering by trigger:", triggerContext);
-    if(!triggerContext) {
+    if (!triggerContext) {
       return;
     }
     setTriggerFilter(triggerContext);
@@ -117,12 +127,41 @@ export default function SuiteExecutionHistory() {
 
   const filterByStatus = (statusContext: contextOption | null) => {
     console.log("Filtering by status:", statusContext);
-    if(!statusContext) {
+    if (!statusContext) {
       return;
     }
     setStatusFilter(statusContext);
   }
 
+  const handleSearchChange = (searchedValue: string) => {
+    if (suiteExecutionHistory) {
+      const filteredRows = suiteExecutionHistory?.filter(execution =>
+        execution.runId.toLowerCase().includes(searchedValue) ||
+        execution.trigger?.toLowerCase().includes(searchedValue) ||
+        execution.status.toLowerCase().includes(searchedValue)
+      ).map((execution) => {
+        return {
+          'Run Id': <Tooltip title={execution.runId}><span>{execution.runId.slice(0, 20) + "..."}</span></Tooltip>,
+          'Date': new Date(execution.updatedAt).toLocaleString(),
+          'Trigger': execution.trigger || '-',
+          'Status': <Chip label={execution.status} color={getStatusChipColor(execution.status)} size="small" />,
+          'Pass %': (execution.passedCount / execution.totalTestCases) * 100, // Placeholder, replace with actual value if available
+          'Failed': execution.failedCount, // Placeholder, replace with actual value if available
+          'Duration': getTimeDiffInMinSec(execution.createdAt, execution.completedAt), // Placeholder, replace with actual value if available
+          '_id': execution._id,
+        }
+      });
+      setRows(filteredRows || []);
+    }
+  }
+
+  // Ensure debounced function updates when suiteExecutionHistory changes
+  const debouncedHandleSearch = useCallback(
+    debounce((value: string) => {
+      handleSearchChange(value.trim().toLowerCase());
+    }, 300),
+    [suiteExecutionHistory]
+  );
   return (
     <Box sx={{ p: 3 }}>
       <Paper sx={{ p: 2, mb: 2 }}>
@@ -167,7 +206,23 @@ export default function SuiteExecutionHistory() {
         </Box>
       </Paper>
       <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 2, alignItems: 'center' }}>
+          <SearchBar
+            placeholder="Search Suite Executions"
+            onChange={(e) => debouncedHandleSearch(e.target.value)}
+            sx={{
+              width: '200px',
+              mr: 2,
+              mt: 0.2,
+              height: '37px',
+              '& .MuiInputBase-root': {
+                height: '37px',
+                fontSize: '0.800rem',
+              },
+            }}
+            defaultValue={runId ? runId : undefined}
+          />
+
           <SearchableDropdown
             label="Filter by Status"
             data={[
@@ -178,7 +233,7 @@ export default function SuiteExecutionHistory() {
             onSelect={filterByStatus}
             selectedValue={statusFilter}
             sx={{
-              padding:0.5
+              padding: 0.5
             }}
           />
 
@@ -193,7 +248,7 @@ export default function SuiteExecutionHistory() {
             onSelect={filterByTrigger}
             selectedValue={triggerFilter}
             sx={{
-              padding:0.5
+              padding: 0.5
             }}
           />
         </Box>

@@ -244,6 +244,7 @@ export default function SuiteExecutionHistory() {
               { label: 'Manual', id: 'manual' },
               { label: 'Scheduled', id: 'scheduled' },
               { label: 'CI/CD', id: 'cicd' },
+              { label: 'API', id: 'api' },
             ]}
             onSelect={filterByTrigger}
             selectedValue={triggerFilter}

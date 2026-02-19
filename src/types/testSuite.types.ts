@@ -24,6 +24,7 @@ export interface TestSuiteData {
     updatedAt: string;
     lastRunAt?: string;
     lastRunStatus?: 'SUCCESS' | 'FAILED' | 'IN_PROGRESS' | 'PARTIAL' | 'NOT_RUN';
+    recipients?: string[];
 }
 
 export interface CreateTestSuiteRequest {

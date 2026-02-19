@@ -65,3 +65,21 @@ export async function getSuiteExecutionHistory(suiteId: string): Promise<ApiResp
     });
     return response;
 }
+
+export async function addRecipientsToSuite(suiteId: string, emails: string[]): Promise<ApiResponse<{ success: boolean; message: string }>> {
+    const response = await ApiClient.request<{ success: boolean; message: string }>({
+        method: 'POST',
+        url: `${import.meta.env.VITE_BASE_URL}/test-suites/${suiteId}/recipients`,
+        body: { emails },
+    });
+    return response;
+}
+
+export async function removeRecipientFromSuite(suiteId: string, emails: string[]): Promise<ApiResponse<{ success: boolean; message: string }>> {
+    const response = await ApiClient.request<{ success: boolean; message: string }>({
+        method: 'DELETE',
+        url: `${import.meta.env.VITE_BASE_URL}/test-suites/${suiteId}/recipients`,
+        body: { emails },
+    });
+    return response;
+}

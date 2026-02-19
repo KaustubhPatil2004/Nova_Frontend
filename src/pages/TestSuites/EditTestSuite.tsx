@@ -1,12 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { 
-    Box, 
-    Typography, 
-    Paper, 
-    IconButton, 
-    Chip, 
-    Divider, 
+import {
+    Box,
+    Typography,
+    Paper,
+    IconButton,
+    Chip,
+    Divider,
     Button,
     Table,
     TableBody,
@@ -21,9 +21,9 @@ import {
     DialogContent,
     DialogActions
 } from "@mui/material";
-import { 
-    ArrowBack, 
-    Edit as EditIcon, 
+import {
+    ArrowBack,
+    Edit as EditIcon,
     Save as SaveIcon,
     Add as AddIcon,
     Delete as DeleteIcon,
@@ -32,11 +32,12 @@ import {
     PlayArrow as PlayArrowIcon
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
-import { getTestSuiteById, updateTestSuite, executeTestSuite } from "@/api/testSuite.api";
+import { getTestSuiteById, updateTestSuite, executeTestSuite, addRecipientsToSuite, removeRecipientFromSuite } from "@/api/testSuite.api";
 import { getAllTestCases } from "@/api/testCase.api";
 import { TestSuiteData, TestCaseReference } from "@/types/testSuite.types";
 import { TestCaseData } from "@/types/testCase.types";
 import AddTestCaseToSuiteModal from "@/components/TestSuite/AddTestCaseToSuiteModal";
+import AddRecipientDrawer from "@/components/TestSuite/AddRecipientDrawer";
 
 interface TestCaseWithDetails extends TestCaseReference {
     testName?: string;
@@ -47,7 +48,7 @@ interface TestCaseWithDetails extends TestCaseReference {
 export default function EditTestSuite() {
     const { suiteId } = useParams<{ suiteId: string }>();
     const navigate = useNavigate();
-    
+
     const [suiteData, setSuiteData] = useState<TestSuiteData | null>(null);
     const [testCasesWithDetails, setTestCasesWithDetails] = useState<TestCaseWithDetails[]>([]);
     const [allTestCases, setAllTestCases] = useState<TestCaseData[]>([]);
@@ -59,6 +60,7 @@ export default function EditTestSuite() {
     const [testCaseToDelete, setTestCaseToDelete] = useState<string | null>(null);
     const [hasChanges, setHasChanges] = useState(false);
     const [isRunning, setIsRunning] = useState(false);
+    const [isRecipientsDrawerOpen, setIsRecipientsDrawerOpen] = useState(false);
 
     // Helper function to truncate text
     const truncateText = (text: string, maxLength: number) => {
@@ -71,7 +73,7 @@ export default function EditTestSuite() {
             toast.error("Invalid Suite ID.");
             return;
         }
-        
+
         setLoading(true);
         try {
             const [suiteResponse, testCasesResponse] = await Promise.all([
@@ -82,7 +84,7 @@ export default function EditTestSuite() {
             if (suiteResponse.status === 200 || suiteResponse.status === 304) {
                 setSuiteData(suiteResponse.data.data);
                 setAllTestCases(testCasesResponse.data || []);
-                
+
                 // Map test cases with their details
                 const casesWithDetails: TestCaseWithDetails[] = (suiteResponse.data.data.testCases || []).map(tc => {
                     const fullTestCase = testCasesResponse.data?.find(c => c._id === tc.testCaseId);
@@ -166,7 +168,7 @@ export default function EditTestSuite() {
 
     const confirmDeleteTestCase = () => {
         if (testCaseToDelete) {
-            setTestCasesWithDetails(prev => 
+            setTestCasesWithDetails(prev =>
                 prev.filter(tc => tc.testCaseId !== testCaseToDelete)
                     .map((tc, index) => ({ ...tc, order: index + 1 }))
             );
@@ -183,10 +185,10 @@ export default function EditTestSuite() {
 
         const newList = [...testCasesWithDetails];
         [newList[index], newList[newIndex]] = [newList[newIndex], newList[index]];
-        
+
         // Update order
         newList.forEach((tc, idx) => tc.order = idx + 1);
-        
+
         setTestCasesWithDetails(newList);
         setHasChanges(true);
     };
@@ -259,6 +261,43 @@ export default function EditTestSuite() {
         tc => !testCasesWithDetails.some(stc => stc.testCaseId === tc._id)
     );
 
+    const handleAddRecipients = () => {
+        setIsRecipientsDrawerOpen(true);
+    }
+
+    const handleOnAddRecipient = async (newRecipients: string[]) => {
+        if (!suiteId) return;
+        const response = await addRecipientsToSuite(suiteId, newRecipients);
+        if(response.status === 200 || response.status === 201) {
+            if(response.data.success) {
+                toast.success("Recipients added successfully!");
+                suiteData.recipients = [...(suiteData.recipients || []), ...newRecipients];
+                setSuiteData({ ...suiteData });
+            } else {                
+                toast.error(response.data.message || "Failed to add recipients.");
+            }
+        } else {
+            toast.error("Failed to add recipients.");
+        }
+    }
+
+    const handleOnDeleteRecipient = async (recipientEmail: string[]) => {
+        if (!suiteId) return;
+        const updatedRecipients = suiteData.recipients?.filter(email => !recipientEmail.includes(email)) || [];
+        const response = await removeRecipientFromSuite(suiteId, recipientEmail);
+        if(response.status === 200 || response.status === 201) {
+            if(response.data.success) {
+                toast.success("Recipient removed successfully!");
+                suiteData.recipients = updatedRecipients;
+                setSuiteData({ ...suiteData });
+            } else {
+                toast.error(response.data.message || "Failed to remove recipient.");
+            }
+        } else {
+            toast.error("Failed to remove recipient.");
+        }
+    }
+
     return (
         <Box sx={{ p: 2 }}>
             {/* Header */}
@@ -277,10 +316,10 @@ export default function EditTestSuite() {
                                 {suiteData.suiteId}
                             </Typography>
                         </Box>
-                        <Chip 
-                            label={suiteData.status} 
-                            color={getStatusChipColor(suiteData.status)} 
-                            size="small" 
+                        <Chip
+                            label={suiteData.status}
+                            color={getStatusChipColor(suiteData.status)}
+                            size="small"
                         />
                     </Box>
                     <Box sx={{ display: 'flex', gap: 1 }}>
@@ -335,11 +374,11 @@ export default function EditTestSuite() {
                     <Box>
                         <Typography variant="caption" color="text.secondary">Description</Typography>
                         <Tooltip title={suiteData.description || '-'} arrow placement="top">
-                            <Typography variant="body2" sx={{ 
-                                maxWidth: 200, 
-                                overflow: 'hidden', 
-                                textOverflow: 'ellipsis', 
-                                whiteSpace: 'nowrap' 
+                            <Typography variant="body2" sx={{
+                                maxWidth: 200,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
                             }}>
                                 {truncateText(suiteData.description, 30)}
                             </Typography>
@@ -360,11 +399,11 @@ export default function EditTestSuite() {
                     <Box>
                         <Typography variant="caption" color="text.secondary">Created By</Typography>
                         <Tooltip title={suiteData.createdBy} arrow placement="top">
-                            <Typography variant="body2" sx={{ 
-                                maxWidth: 200, 
-                                overflow: 'hidden', 
-                                textOverflow: 'ellipsis', 
-                                whiteSpace: 'nowrap' 
+                            <Typography variant="body2" sx={{
+                                maxWidth: 200,
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
                             }}>
                                 {truncateText(suiteData.createdBy, 25)}
                             </Typography>
@@ -383,14 +422,17 @@ export default function EditTestSuite() {
                     <Box>
                         <Typography variant="caption" color="text.secondary">Last Run Status</Typography>
                         {suiteData.lastRunStatus ? (
-                            <Chip 
-                                label={suiteData.lastRunStatus} 
-                                size="small" 
+                            <Chip
+                                label={suiteData.lastRunStatus}
+                                size="small"
                                 color={getRunStatusChipColor(suiteData.lastRunStatus)}
                             />
                         ) : (
                             <Typography variant="body2">-</Typography>
                         )}
+                    </Box>
+                    <Box>
+                        <Button variant="text" size="small" onClick={handleAddRecipients}>Add Recipients</Button>
                     </Box>
                 </Box>
             </Paper>
@@ -449,15 +491,15 @@ export default function EditTestSuite() {
                                         {isEditing && (
                                             <TableCell>
                                                 <Box sx={{ display: 'flex', flexDirection: 'column' }}>
-                                                    <IconButton 
-                                                        size="small" 
+                                                    <IconButton
+                                                        size="small"
                                                         onClick={() => moveTestCase(index, 'up')}
                                                         disabled={index === 0}
                                                     >
                                                         <DragIndicator sx={{ transform: 'rotate(180deg)', fontSize: 16 }} />
                                                     </IconButton>
-                                                    <IconButton 
-                                                        size="small" 
+                                                    <IconButton
+                                                        size="small"
                                                         onClick={() => moveTestCase(index, 'down')}
                                                         disabled={index === testCasesWithDetails.length - 1}
                                                     >
@@ -469,10 +511,10 @@ export default function EditTestSuite() {
                                         <TableCell>{tc.order}</TableCell>
                                         <TableCell>
                                             <Tooltip title={tc.testId || ''} arrow placement="top">
-                                                <Typography 
-                                                    variant="body2" 
-                                                    sx={{ 
-                                                        color: '#1976d2', 
+                                                <Typography
+                                                    variant="body2"
+                                                    sx={{
+                                                        color: '#1976d2',
                                                         cursor: 'pointer',
                                                         maxWidth: 280,
                                                         overflow: 'hidden',
@@ -488,9 +530,9 @@ export default function EditTestSuite() {
                                         </TableCell>
                                         <TableCell>
                                             <Tooltip title={tc.testName || ''} arrow placement="top">
-                                                <Typography 
-                                                    variant="body2" 
-                                                    sx={{ 
+                                                <Typography
+                                                    variant="body2"
+                                                    sx={{
                                                         cursor: 'pointer',
                                                         maxWidth: 200,
                                                         overflow: 'hidden',
@@ -505,17 +547,17 @@ export default function EditTestSuite() {
                                             </Tooltip>
                                         </TableCell>
                                         <TableCell>
-                                            <Chip 
-                                                label={tc.status} 
-                                                size="small" 
+                                            <Chip
+                                                label={tc.status}
+                                                size="small"
                                                 color={getStatusChipColor(tc.status || '')}
                                             />
                                         </TableCell>
                                         {isEditing && (
                                             <TableCell align="center">
                                                 <Tooltip title="Remove from suite">
-                                                    <IconButton 
-                                                        size="small" 
+                                                    <IconButton
+                                                        size="small"
                                                         color="error"
                                                         onClick={() => handleRemoveTestCase(tc.testCaseId)}
                                                     >
@@ -545,7 +587,7 @@ export default function EditTestSuite() {
                 <DialogTitle>Remove Test Case</DialogTitle>
                 <DialogContent>
                     <Typography>
-                        Are you sure you want to remove this test case from the suite? 
+                        Are you sure you want to remove this test case from the suite?
                         This action can be undone by canceling the edit.
                     </Typography>
                 </DialogContent>
@@ -554,6 +596,13 @@ export default function EditTestSuite() {
                     <Button color="error" onClick={confirmDeleteTestCase}>Remove</Button>
                 </DialogActions>
             </Dialog>
+            <AddRecipientDrawer 
+                open={isRecipientsDrawerOpen} 
+                onClose={() => setIsRecipientsDrawerOpen(false)} 
+                recipients={suiteData?.recipients || []}
+                onAddRecipients={handleOnAddRecipient}
+                onDeleteRecipient={handleOnDeleteRecipient}
+            />
         </Box>
     );
 }

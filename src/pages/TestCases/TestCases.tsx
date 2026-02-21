@@ -5,11 +5,11 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { executeTestCase, getAllTestCases, checkTestCaseUsage, deleteTestCase } from '@/api/testCase.api';
+import { executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 import { ApiResponse } from '@/utils/api-client';
 import { executeTestCaseResponse } from '@/types/testCase.types';
-import CloneTestCaseModal from '@/components/TestCase/CloneTestcaseModal';
+import CloneTestCaseModal from '@/components/TestCase/CloneTestCaseModal';
 
 interface EditTestCaseProp {
   testCaseData: {
@@ -125,7 +125,7 @@ export default function TestCases() {
 function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
   const navigate = useNavigate();
   const [openCloneModal, setOpenCloneModal] = useState(false);
-  const [usageList, setUsageList] = useState<{ id: string; name: string }[]>([]);
+  const [usageList, _setUsageList] = useState<{ id: string; name: string }[]>([]);
   const [openUsageModal, setOpenUsageModal] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
 
@@ -166,7 +166,7 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
     }
   };
 
-  const handleCloneSave = (data: {
+  const handleCloneSave = (_data: {
     testCaseId: string;
     testCaseName: string;
     description: string;

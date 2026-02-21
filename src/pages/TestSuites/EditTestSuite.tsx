@@ -125,6 +125,12 @@ export default function EditTestSuite() {
 
             if (suiteResponse.status === 200 || suiteResponse.status === 304) {
                 setSuiteData(suiteResponse.data.data);
+                setCronForm({
+                    enabled: suiteResponse.data.data.schedule?.enabled || false,
+                    expression: suiteResponse.data.data.schedule?.cronExpression || '',
+                    timezone: suiteResponse.data.data.schedule?.timezone || 'Asia/Kolkata',
+                });
+                
                 setAllTestCases(testCasesResponse.data || []);
 
                 // Map test cases with their details

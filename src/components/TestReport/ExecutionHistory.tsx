@@ -11,10 +11,11 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 interface ExecutionHistoryProps {
   testExecutionHistory: TestExecutionHistory[];
   setSelectedHistory: (id: string) => void;
+  selectedHistory: string;
 }
 
-export default function ExecutionHistory({ testExecutionHistory, setSelectedHistory }: ExecutionHistoryProps) {
-  const [selectedHistoryId, setSelectedHistoryId] = useState<string>(testExecutionHistory.length > 0 ? testExecutionHistory[0].id : "");
+export default function ExecutionHistory({ testExecutionHistory, setSelectedHistory, selectedHistory }: ExecutionHistoryProps) {
+  const [selectedHistoryId, setSelectedHistoryId] = useState<string>(selectedHistory?selectedHistory:testExecutionHistory.length > 0 ? testExecutionHistory[0].id : "");
   const [filteredHistory, setFilteredHistory] = useState<TestExecutionHistory[]>(testExecutionHistory);
 
   const handleDateChange = (date: any) => {
@@ -44,7 +45,7 @@ export default function ExecutionHistory({ testExecutionHistory, setSelectedHist
   };
   useEffect(() => {
     if (testExecutionHistory.length > 0) {
-      setSelectedHistoryId(testExecutionHistory[0].id);
+      setSelectedHistoryId(selectedHistory?selectedHistory:testExecutionHistory[0].id);
       setFilteredHistory(testExecutionHistory);
     }
   }, [testExecutionHistory]);

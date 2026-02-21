@@ -7,15 +7,16 @@ import { TestExecutionHistory } from "@/types/testReport.types";
 import { Box } from "@mui/material";
 import { useEffect, useState } from "react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
 export default function TestReportsDetails() {
     const { testCaseId } = useParams<{ testCaseId: string }>();
+    const [searchParams] = useSearchParams();
     const [testExecutionHistory, setTestExecutionHistory] = useState<TestExecutionHistory[]>([]);
     const [selectedHistoryId, setSelectedHistoryId] = useState<string>("");
     const [testCaseData, setTestCaseData] = useState<TestCaseData>({} as TestCaseData);
-
+    const executionId = searchParams.get("executionId");
 
     useEffect(() => {
         // Fetch test execution history based on testCaseId
@@ -26,7 +27,16 @@ export default function TestReportsDetails() {
                     if (response.status === 200 || response.status === 304) {
                         setTestExecutionHistory(response.data);
                         if (response.data.length > 0) {
-                            setSelectedHistoryId(response.data[0].id);
+                            if(executionId) {
+                                const matchingExecution = response.data.find((execution) => execution.executionId === executionId);
+                                if(matchingExecution) {
+                                    setSelectedHistoryId(matchingExecution.id);
+                                } else {
+                                    setSelectedHistoryId(response.data[0].id);
+                                }
+                            } else {
+                                setSelectedHistoryId(response.data[0].id);
+                            }
                         }
                     } else {
                         toast.error("Failed to fetch test execution history. Please try again later.");
@@ -64,7 +74,11 @@ export default function TestReportsDetails() {
                         minSize={30}
                         maxSize={50}
                     >
-                        <ExecutionHistory testExecutionHistory={testExecutionHistory} setSelectedHistory={setSelectedHistoryId} />
+                        <ExecutionHistory 
+                            testExecutionHistory={testExecutionHistory} 
+                            setSelectedHistory={setSelectedHistoryId} 
+                            selectedHistory={selectedHistoryId}
+                        />
                     </Panel>
                     <PanelResizeHandle style={{
                         width: "4px",

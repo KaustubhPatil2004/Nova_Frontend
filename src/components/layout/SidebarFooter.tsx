@@ -22,7 +22,7 @@ export default function SidebarFooter({
       const payload = JSON.parse(payloadJson);
       setUserDetails({
         name: payload.username || '',
-        team: (payload.team && payload.squad) ? `${payload.team}, ${payload.squad}` : '',
+        team: (payload.activeTeam && payload.activeSquad) ? `${payload.activeTeam}, ${payload.activeSquad}` : '',
       });
     }
 

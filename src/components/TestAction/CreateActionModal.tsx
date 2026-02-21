@@ -268,7 +268,10 @@ export default function CreateActionModal({
                                     variant="outlined"
                                     size="small"
                                     startIcon={<AddIcon />}
-                                    onClick={handleAddNewContext}
+                                    onMouseDown={(e) => {
+                                        e.preventDefault(); // Prevent blur from firing first
+                                        handleAddNewContext();
+                                    }}
                                     sx={{
                                         borderRadius: 2,
                                         px: 2,

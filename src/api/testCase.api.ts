@@ -101,3 +101,10 @@ export const getTestCaseSummary = async () => {
         method: 'GET',
     });
 }
+
+export const abortTestCaseExecution = async (testCaseId: string): Promise<ApiResponse<void>> => {
+    return await ApiClient.request({
+        url: `${import.meta.env.VITE_BASE_URL}/test-cases/${testCaseId}/abort`,
+        method: 'POST',
+    });
+}

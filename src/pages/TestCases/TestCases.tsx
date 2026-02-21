@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
+import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 import { ApiResponse } from '@/utils/api-client';
 import { executeTestCaseResponse } from '@/types/testCase.types';
@@ -84,18 +84,22 @@ export default function TestCases() {
     console.log("Cell clicked:", cellName, rowData);
     if (cellName === 'Test Case Name' || cellName === 'Id') {
       navigate(`/test-cases/${rowData.Id}`);
-    } else if (cellName === 'Run Test Case') {
+    }
+    else if (cellName === 'Run Test Case') {
+      const isRunning = rowData['Run Test Case'].props.children !== "Run";
+      if(isRunning){
+        await abortTestCaseExecution(rowData.Id);
+        toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
+        setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { ...r, 'Last Run Status': 'ABORTED','Run Test Case': <button style={{ backgroundColor: "#1bba5d", color: 'white' }}>Run</button> } : r));
+        return;
+      }
       const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
       if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
         if (executeTestCaseAPIResponse.data.success) {
           toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
-          setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { 
-            ...r, 
-            'Last Run At': new Date().toLocaleDateString(), 
-            'Last Run Status': 'IN_PROGRESS',
-            'Run Test Case': <button style={{ backgroundColor: "rgb(255 225 60)", color: 'white' }}>Running</button> 
-          } : r));
-        } else {
+          setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { ...r, 'Last Run At': new Date().toLocaleDateString(), 'Last Run Status': 'IN_PROGRESS','Run Test Case': <button style={{ backgroundColor: "rgb(255 225 60)", color: 'white' }}>Cancel</button> } : r));
+        }
+        else{
           toast.warn(`Test case execution could not be started for Test Case: ${rowData['Test Case Name']}. Reason: ${executeTestCaseAPIResponse.data.message}`);
         }
       } else {

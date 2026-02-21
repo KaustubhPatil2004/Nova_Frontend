@@ -19,7 +19,8 @@ import {
     Dialog,
     DialogTitle,
     DialogContent,
-    DialogActions
+    DialogActions,
+    TextField
 } from "@mui/material";
 import {
     ArrowBack,
@@ -29,15 +30,25 @@ import {
     Delete as DeleteIcon,
     DragIndicator,
     Storage as StorageIcon,
-    PlayArrow as PlayArrowIcon
+    PlayArrow as PlayArrowIcon,
+    Help,
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
-import { getTestSuiteById, updateTestSuite, executeTestSuite, addRecipientsToSuite, removeRecipientFromSuite } from "@/api/testSuite.api";
+import { getTestSuiteById, updateTestSuite, executeTestSuite, addRecipientsToSuite, removeRecipientFromSuite, updateSuiteCron } from "@/api/testSuite.api";
 import { getAllTestCases } from "@/api/testCase.api";
 import { TestSuiteData, TestCaseReference } from "@/types/testSuite.types";
 import { TestCaseData } from "@/types/testCase.types";
 import AddTestCaseToSuiteModal from "@/components/TestSuite/AddTestCaseToSuiteModal";
 import AddRecipientDrawer from "@/components/TestSuite/AddRecipientDrawer";
+import AccessTimeIcon from '@mui/icons-material/AccessTime';
+import CloseIcon from '@mui/icons-material/Close';
+import { Drawer, Switch, FormControlLabel, MenuItem, } from '@mui/material';
+import moment from 'moment-timezone';
+import { CronExpressionParser } from 'cron-parser';
+
+
+
+
 
 interface TestCaseWithDetails extends TestCaseReference {
     testName?: string;
@@ -61,6 +72,37 @@ export default function EditTestSuite() {
     const [hasChanges, setHasChanges] = useState(false);
     const [isRunning, setIsRunning] = useState(false);
     const [isRecipientsDrawerOpen, setIsRecipientsDrawerOpen] = useState(false);
+    const [openCronDrawer, setOpenCronDrawer] = useState(false);
+    const [cronForm, setCronForm] = useState({
+        enabled: suiteData?.schedule?.enabled || false,
+        expression: suiteData?.schedule?.cronExpression || '',
+        timezone: suiteData?.schedule?.timezone || 'Asia/Kolkata',
+    });
+
+
+    const timezones = moment.tz.names();
+
+
+    const formatCronLabel = (expression: string) => {
+        if (!expression) return 'Custom Schedule';
+        return expression;
+    };
+
+    const getNextRun = () => {
+        try {
+            if (!cronForm.enabled || !cronForm.expression) return '-';
+
+            const interval = CronExpressionParser.parse(cronForm.expression, {
+                tz: cronForm.timezone,
+            });
+
+            return interval.next().toDate().toLocaleString();
+        } catch {
+            return 'Invalid cron expression';
+        }
+    };
+
+
 
     // Helper function to truncate text
     const truncateText = (text: string, maxLength: number) => {
@@ -138,6 +180,50 @@ export default function EditTestSuite() {
             toast.error("Failed to update suite. Please try again later.");
         } finally {
             setSaving(false);
+        }
+    };
+
+    const handleSaveCron = async () => {
+        try {
+            // Basic validation
+            if (cronForm.enabled && !cronForm.expression) {
+                alert('Cron expression is required');
+                return;
+            }
+
+            // Optional: validate cron format
+            try {
+                if (cronForm.enabled) {
+                    CronExpressionParser.parse(cronForm.expression, {
+                        tz: cronForm.timezone,
+                    });
+                }
+            } catch {
+                alert('Invalid cron expression');
+                return;
+            }
+            console.log("Saving cron config:", cronForm);
+            if (!suiteData?._id)
+                return;
+            await updateSuiteCron(suiteData._id, {
+                enabled: cronForm.enabled,
+                cronExpression: cronForm.expression,
+                timezone: cronForm.timezone,
+            });
+
+            // Update local suite data (so UI refreshes immediately)
+            setSuiteData((prev: any) => ({
+                ...prev,
+                cron: {
+                    enabled: cronForm.enabled,
+                    cronExpression: cronForm.expression,
+                    timezone: cronForm.timezone,
+                },
+            }));
+
+            setOpenCronDrawer(false);
+        } catch (error) {
+            console.error('Failed to update cron:', error);
         }
     };
 
@@ -268,12 +354,12 @@ export default function EditTestSuite() {
     const handleOnAddRecipient = async (newRecipients: string[]) => {
         if (!suiteId) return;
         const response = await addRecipientsToSuite(suiteId, newRecipients);
-        if(response.status === 200 || response.status === 201) {
-            if(response.data.success) {
+        if (response.status === 200 || response.status === 201) {
+            if (response.data.success) {
                 toast.success("Recipients added successfully!");
                 suiteData.recipients = [...(suiteData.recipients || []), ...newRecipients];
                 setSuiteData({ ...suiteData });
-            } else {                
+            } else {
                 toast.error(response.data.message || "Failed to add recipients.");
             }
         } else {
@@ -285,8 +371,8 @@ export default function EditTestSuite() {
         if (!suiteId) return;
         const updatedRecipients = suiteData.recipients?.filter(email => !recipientEmail.includes(email)) || [];
         const response = await removeRecipientFromSuite(suiteId, recipientEmail);
-        if(response.status === 200 || response.status === 201) {
-            if(response.data.success) {
+        if (response.status === 200 || response.status === 201) {
+            if (response.data.success) {
                 toast.success("Recipient removed successfully!");
                 suiteData.recipients = updatedRecipients;
                 setSuiteData({ ...suiteData });
@@ -300,8 +386,8 @@ export default function EditTestSuite() {
 
     return (
         <Box sx={{ p: 2 }}>
-            {/* Header */}
-            <Paper sx={{ p: 2, mb: 2 }}>
+            <Paper sx={{ p: 3, mb: 2 }}>
+                {/* Top Header Row */}
                 <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         <IconButton onClick={() => navigate('/test-suites')} size="small">
@@ -369,8 +455,16 @@ export default function EditTestSuite() {
 
                 <Divider sx={{ my: 2 }} />
 
-                {/* Suite Details */}
-                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
+                {/* Metadata Grid */}
+                <Box
+                    sx={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                        gap: 3,
+                    }}
+                >
+                    {/* Existing Fields */}
+                    {/* <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}> */}
                     <Box>
                         <Typography variant="caption" color="text.secondary">Description</Typography>
                         <Tooltip title={suiteData.description || '-'} arrow placement="top">
@@ -431,11 +525,173 @@ export default function EditTestSuite() {
                             <Typography variant="body2">-</Typography>
                         )}
                     </Box>
+
+                    {/* 🟢 NEW SCHEDULE SECTION */}
+                    <Box>
+                        <Typography variant="caption" color="text.secondary">
+                            Schedule
+                        </Typography>
+
+                        {cronForm.enabled ? (
+                            <>
+                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                    <Chip
+                                        size="small"
+                                        icon={<AccessTimeIcon />}
+                                        label={formatCronLabel(cronForm.expression)}
+                                        color="success"
+                                        variant="outlined"
+                                    />
+                                    <Typography variant="caption" color="text.secondary">
+                                        ({cronForm.timezone})
+                                    </Typography>
+                                </Box>
+
+
+
+                                <Typography variant="caption" display="block" color="text.secondary">
+                                    Next Run: {getNextRun()}
+                                </Typography>
+                            </>
+                        ) : (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
+                                <Typography variant="caption" color="text.secondary">
+                                    -
+                                </Typography>
+                            </Box>
+                        )}
+
+                        <Button
+                            size="small"
+                            variant="text"
+                            sx={{ mt: 0.5 }}
+                            onClick={() => setOpenCronDrawer(true)}
+                        >
+                            Edit Schedule
+                        </Button>
+                    </Box>
                     <Box>
                         <Button variant="text" size="small" onClick={handleAddRecipients}>Add Recipients</Button>
                     </Box>
                 </Box>
             </Paper>
+            <Drawer
+                anchor="right"
+                open={openCronDrawer}
+                onClose={() => setOpenCronDrawer(false)}
+            >
+                <Box sx={{ width: 420, p: 3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <Typography variant="h6">Schedule Configuration</Typography>
+                        <IconButton onClick={() => setOpenCronDrawer(false)}>
+                            <CloseIcon />
+                        </IconButton>
+                    </Box>
+
+                    <Divider sx={{ my: 2 }} />
+                    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
+
+                        <FormControlLabel
+                            control={
+                                <Switch
+                                    checked={cronForm.enabled}
+                                    onChange={(e) =>
+                                        setCronForm({ ...cronForm, enabled: e.target.checked })
+                                    }
+                                />
+                            }
+                            label="Enable Schedule"
+                        />
+                        <Tooltip
+                            placement="right"
+                            arrow
+                            title={
+                                <Box sx={{ fontSize: 12, lineHeight: 1.6 }}>
+                                    <Typography fontWeight="bold" gutterBottom>
+                                        Cron Format
+                                    </Typography>
+
+                                    <Typography component="pre" sx={{ fontFamily: "monospace", fontSize: 12 }}>
+                                        {`* * * * * *
+| | | | | |
+| | | | | └── Day of week (0-7 or SUN-SAT)
+| | | | └──── Month (1-12)
+| | | └────── Day of month (1-31)
+| | └──────── Hour (0-23)
+| └────────── Minute (0-59)
+└──────────── Second (0-59)`}
+                                    </Typography>
+
+                                    <Typography sx={{ mt: 1 }}>
+                                        <strong>Examples:</strong>
+                                    </Typography>
+
+                                    <Typography component="div" sx={{ fontFamily: "monospace" }}>
+                                        0 0 2 * * * → Daily at 2 AM <br />
+                                        0 */15 * * * * → Every 15 minutes <br />
+                                        0 0 9 * * 1 → Every Monday at 9 AM
+                                    </Typography>
+                                </Box>
+                            }
+                        >
+                            <Help sx={{
+                                color: "#888",
+                            }} />
+                        </Tooltip>
+                    </Box>
+
+                    <TextField
+                        fullWidth
+                        label="Cron Expression"
+                        placeholder=""
+                        value={cronForm.expression}
+                        disabled={!cronForm.enabled}
+                        onChange={(e) =>
+                            setCronForm({ ...cronForm, expression: e.target.value })
+                        }
+                        sx={{ mt: 2 }}
+                        helperText="Example: 0 0 2 * * * (Daily at 2 AM)"
+                    />
+
+                    <TextField
+                        select
+                        fullWidth
+                        label="Timezone"
+                        value={cronForm.timezone}
+                        disabled={!cronForm.enabled}
+                        onChange={(e) =>
+                            setCronForm({ ...cronForm, timezone: e.target.value })
+                        }
+                        sx={{ mt: 2 }}
+                    >
+                        {timezones.map((tz) => (
+                            <MenuItem key={tz} value={tz}>
+                                {tz}
+                            </MenuItem>
+                        ))}
+                    </TextField>
+
+                    <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ mt: 2 }}
+                    >
+                        Next Run: {getNextRun()}
+                    </Typography>
+
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 3 }}>
+                        <Button onClick={() => setOpenCronDrawer(false)}>Cancel</Button>
+                        <Button
+                            variant="contained"
+                            sx={{ ml: 2 }}
+                            onClick={handleSaveCron}
+                        >
+                            Save
+                        </Button>
+                    </Box>
+                </Box>
+            </Drawer>
+
 
             {/* Test Cases Section */}
             <Paper sx={{ p: 2 }}>
@@ -596,9 +852,9 @@ export default function EditTestSuite() {
                     <Button color="error" onClick={confirmDeleteTestCase}>Remove</Button>
                 </DialogActions>
             </Dialog>
-            <AddRecipientDrawer 
-                open={isRecipientsDrawerOpen} 
-                onClose={() => setIsRecipientsDrawerOpen(false)} 
+            <AddRecipientDrawer
+                open={isRecipientsDrawerOpen}
+                onClose={() => setIsRecipientsDrawerOpen(false)}
                 recipients={suiteData?.recipients || []}
                 onAddRecipients={handleOnAddRecipient}
                 onDeleteRecipient={handleOnDeleteRecipient}

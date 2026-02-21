@@ -5,7 +5,8 @@ export interface TestCaseReference {
 
 export interface Schedule {
     enabled: boolean;
-    cron?: string;
+    cronExpression?: string;
+    timezone?: string;
 }
 
 export interface TestSuiteData {

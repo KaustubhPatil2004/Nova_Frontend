@@ -83,3 +83,12 @@ export async function removeRecipientFromSuite(suiteId: string, emails: string[]
     });
     return response;
 }
+
+export async function updateSuiteCron(suiteId: string, cronConfig: { enabled: boolean; cronExpression?: string; timezone?: string }): Promise<ApiResponse<{ success: boolean; message: string }>> {
+    const response = await ApiClient.request<{ success: boolean; message: string }>({
+        method: 'PUT',
+        url: `${import.meta.env.VITE_BASE_URL}/test-suites/${suiteId}/cron`,
+        body: cronConfig,
+    });
+    return response;
+}

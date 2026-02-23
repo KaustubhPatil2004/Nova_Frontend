@@ -32,6 +32,7 @@ import {
     Storage as StorageIcon,
     PlayArrow as PlayArrowIcon,
     Help,
+    Cancel,
 } from "@mui/icons-material";
 import { toast } from "react-toastify";
 import { getTestSuiteById, updateTestSuite, executeTestSuite, addRecipientsToSuite, removeRecipientFromSuite, updateSuiteCron } from "@/api/testSuite.api";
@@ -45,6 +46,9 @@ import CloseIcon from '@mui/icons-material/Close';
 import { Drawer, Switch, FormControlLabel, MenuItem, } from '@mui/material';
 import moment from 'moment-timezone';
 import { CronExpressionParser } from 'cron-parser';
+import SearchableDropdown from "@/components/common/SearchableDropdown";
+import { executionOrderData } from "@/config/testSuite.config";
+import { contextOption } from "@/types/context.types";
 
 
 
@@ -130,7 +134,7 @@ export default function EditTestSuite() {
                     expression: suiteResponse.data.data.schedule?.cronExpression || '',
                     timezone: suiteResponse.data.data.schedule?.timezone || 'Asia/Kolkata',
                 });
-                
+
                 setAllTestCases(testCasesResponse.data || []);
 
                 // Map test cases with their details
@@ -170,6 +174,7 @@ export default function EditTestSuite() {
             }));
 
             const response = await updateTestSuite(suiteId, {
+                executionOrder: suiteData.executionOrder,
                 testCases: updatedTestCases
             });
 
@@ -390,6 +395,17 @@ export default function EditTestSuite() {
         }
     }
 
+    const handleExecutionOrderChange = (option: contextOption | null) => {
+        console.log("Selected execution order: ", option);
+        if (option && option.id !== suiteData.executionOrder) {
+            setHasChanges(true);
+            setSuiteData(prev => ({
+                ...prev!,
+                executionOrder: option.id as 'PARALLEL' | 'SEQUENTIAL'
+            }));
+        }
+    }
+
     return (
         <Box sx={{ p: 2 }}>
             <Paper sx={{ p: 3, mb: 2 }}>
@@ -423,10 +439,6 @@ export default function EditTestSuite() {
                                 onClick={handleRunSuite}
                                 disabled={isRunning || testCasesWithDetails.length === 0}
                                 sx={{
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                    '&:hover': {
-                                        background: 'linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%)',
-                                    },
                                     '&:disabled': {
                                         background: '#ccc',
                                     }
@@ -436,17 +448,29 @@ export default function EditTestSuite() {
                             </Button>
                         )}
                         {isEditing ? (
-                            <Button
-                                variant="contained"
-                                startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
-                                onClick={handleSave}
-                                disabled={saving || !hasChanges}
-                                sx={{
-                                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                }}
-                            >
-                                {saving ? 'Saving...' : 'Save Changes'}
-                            </Button>
+                            <Box sx={{ display: 'flex', gap: 1 }}>
+                                <Button
+                                    startIcon={<Cancel />}
+                                    onClick={()=>{setIsEditing(false); fetchSuiteData(); setHasChanges(false);}}
+                                    sx={{
+                                        background: '#f44336',
+                                        color: '#fff',
+                                    }}
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    variant="contained"
+                                    startIcon={saving ? <CircularProgress size={16} color="inherit" /> : <SaveIcon />}
+                                    onClick={handleSave}
+                                    disabled={saving || !hasChanges}
+                                    sx={{
+                                        background: !hasChanges ? '#ccc' : undefined,
+                                    }}
+                                >
+                                    {saving ? 'Saving...' : 'Save Changes'}
+                                </Button>
+                            </Box>
                         ) : (
                             <Button
                                 variant="outlined"
@@ -486,7 +510,16 @@ export default function EditTestSuite() {
                     </Box>
                     <Box>
                         <Typography variant="caption" color="text.secondary">Execution Order</Typography>
-                        <Typography variant="body2">{suiteData.executionOrder}</Typography>
+                        {isEditing ? (
+                            <SearchableDropdown
+                                label=""
+                                data={executionOrderData}
+                                onSelect={handleExecutionOrderChange}
+                                selectedValue={executionOrderData.find(option => option.id === suiteData.executionOrder.toUpperCase()) || null}
+                            />
+                        ) :
+                            (<Typography variant="body2">{suiteData.executionOrder}</Typography>)
+                        }
                     </Box>
                     <Box>
                         <Typography variant="caption" color="text.secondary">Team</Typography>

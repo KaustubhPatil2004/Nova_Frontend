@@ -1,5 +1,5 @@
 import { Box, Chip, Divider, Paper, Tooltip, Typography } from '@mui/material';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useCallback, useEffect, useState } from 'react';
 import { SuiteExecutionHistoryType } from '@/types/testSuite.types';
 import { getSuiteExecutionHistory } from '@/api/testSuite.api';
@@ -10,6 +10,7 @@ import { contextOption } from '@/types/context.types';
 import SideDrawer from '@/components/SuiteExecution/SideDrawer';
 import SearchBar from '@/components/common/SearchBar';
 import { debounce } from '@/utils/debounce';
+import { ArrowBack } from '@mui/icons-material';
 
 
 const getStatusChipColor = (status: string) => {
@@ -55,6 +56,7 @@ export default function SuiteExecutionHistory() {
   const [buildUrl, setBuildUrl] = useState<string>("");
   const [searchParams] = useSearchParams();
   const runId = searchParams.get("runId");
+  const navigate = useNavigate();
 
   useEffect(() => {
     const fetchExecutionHistory = async () => {
@@ -162,6 +164,15 @@ export default function SuiteExecutionHistory() {
     }, 300),
     [suiteExecutionHistory]
   );
+
+  if (!suiteExecutionHistory || suiteExecutionHistory.length === 0) {
+    return (
+      <Box sx={{ p: 2 }} display={"flex"} alignItems={"center"}>
+        <ArrowBack sx={{ mr: 1, cursor: 'pointer', color: 'primary.main', '&:hover': { color: 'primary.dark' } }} onClick={() => navigate(-1)} />
+        No execution history available for this test suite.
+      </Box>
+    )
+  }
   return (
     <Box sx={{ p: 3 }}>
       <Paper sx={{ p: 2, mb: 2 }}>

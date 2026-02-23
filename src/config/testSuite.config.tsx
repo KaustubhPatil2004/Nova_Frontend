@@ -1,3 +1,5 @@
+import { contextOption } from "@/types/context.types";
+
 export const headers = [
     { headerName: 'Suite ID', minWidth: 200 },
     { headerName: 'Name', minWidth: 200 },
@@ -25,4 +27,9 @@ export const hyperLinkHeaders = [
             cursor: 'pointer'
         }
     }
+];
+
+export const executionOrderData:contextOption[]=[
+    { label: 'SEQUENTIAL', id: 'SEQUENTIAL' },
+    { label: 'PARALLEL', id: 'PARALLEL' }
 ];

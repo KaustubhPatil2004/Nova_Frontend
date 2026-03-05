@@ -83,6 +83,8 @@ export interface OutputVariables {
 }
 
 export interface TestCaseSummary{
+    team: string;
+    squad: string;
     totalTestCases: number;
     inProgressTestCases: number;
     passedTestCases: number;

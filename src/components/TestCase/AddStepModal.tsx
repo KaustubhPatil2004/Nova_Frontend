@@ -13,6 +13,9 @@ import SearchableDropdown from "../common/SearchableDropdown";
 import { ActionParameters, ActionSummary } from "@/types/testAction.types";
 import { contextOption } from "@/types/context.types";
 import { StepItemType } from "@/types/testCase.types";
+import { getGlobalProperties } from "@/api/globalProperties.api";  // ADD THIS
+import { GlobalProperty } from "@/types/globalProperty";           // ADD THIS
+
 
 interface Props {
   open: boolean;
@@ -26,6 +29,7 @@ const AddStepModal: React.FC<Props> = ({ open, onClose, onAdd, allActions, exist
   const [action, setAction] = useState<{ _id: string, name: string }>({ _id: "", name: "" });
   const [parameters, setParameters] = useState<ActionParameters[]>([]);
   const [exisitngOutputParams, setExistingOutputParams] = useState<{ label: string; id: string }[]>([]);
+  const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);  // ADD THIS
 
 
   const handleSubmit = () => {
@@ -55,21 +59,41 @@ const AddStepModal: React.FC<Props> = ({ open, onClose, onAdd, allActions, exist
 
   const onOutputParameterSelect = (option: contextOption | null) => {
     if(option){
-      const outputParameterActionId = option.id.split('__')[0].split('_')[1];
-      updateParam(option.extraInfo as number, "value", option ? `${option.label}` : "", outputParameterActionId);
+      const isGlobal = option.id.startsWith('global__');
+      const outputParameterActionId = isGlobal
+        ? undefined
+        : option.id.split('__')[0].split('_')[1];
+      const value = isGlobal
+        ? option.id.replace('global__', '')   // save plain name e.g. "BASE_URL"
+        : `${option.label}`;
+      updateParam(option.extraInfo as number, "value", value, outputParameterActionId);
       console.log("Selected output parameter:", option);
     }
   }
 
-  
+  useEffect(() => {
+    const fetchGlobalProperties = async () => {
+      const response = await getGlobalProperties();
+      if (response.data?.data) {
+        setGlobalProperties(response.data.data);
+      }
+    };
+    fetchGlobalProperties();
+  }, []);
+
+
   useEffect(()=>{
     const outputParams = existingSteps.flatMap(step => 
       step.parameters
         .filter(p => p.paramType === "output" || p.paramType === "inputoutput")
         .map(p => ({ label: `${step.action}->${p.name}`, id: `${step.id}__${p.name}`}))
     );
-    setExistingOutputParams(outputParams);
-  },[existingSteps]);
+    const globalParams = globalProperties.map(gp => ({
+      label: `${gp.globalProperty} | GLOBAL`,
+      id: `global__${gp.globalProperty}`,
+    }));
+    setExistingOutputParams([...outputParams, ...globalParams]);
+  },[existingSteps, globalProperties]); 
 
 
 

@@ -4,7 +4,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import { ExpandMore, ExpandLess, PlayCircleOutline, DragIndicator } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
-import { updateAction } from "@/api/testAction.api";
+import { exportActionApi, updateAction } from "@/api/testAction.api";
 import { toast } from "react-toastify";
 import { ReplayRounded, Settings } from "@mui/icons-material";
 import ActionParameterModal from "./ActionParameterModal";
@@ -262,6 +262,28 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
 
     const containerRef = useRef<HTMLDivElement>(null);
     const hasInitialized = useRef(false);
+
+    const exportAction = async () => {
+        try {
+            const response = await exportActionApi(actionId!);
+            if (response.data.statusCode >= 400) {
+                toast.error('Failed to export action');
+            } else {
+                const blob = new Blob([JSON.stringify(response.data.data)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = `${actionNameValue || 'test-action'}.json`;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                URL.revokeObjectURL(url);
+                toast.success('Action exported successfully');
+            }
+        } catch (err) {
+            toast.error('Failed to export action');
+        }
+    }
 
     const getTextWidth = (text: string, font: string = "13px monospace") => {
         const span = document.createElement("span");
@@ -1555,6 +1577,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={saveAction}>
                         <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#fff", textTransform: "none" }}>
                             Save Action
+                        </Typography>
+                    </Button>
+
+                    <Button variant="contained" sx={{ backgroundColor: "#1bba5d" }} onClick={exportAction}>
+                        <Typography sx={{ fontWeight: 600, fontSize: "13px", color: "#fff", textTransform: "none" }}>
+                            Export
                         </Typography>
                     </Button>
                 </Box>

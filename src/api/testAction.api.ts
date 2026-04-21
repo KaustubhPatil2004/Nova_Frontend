@@ -86,3 +86,10 @@ export async function deleteAction(actionId: string) {
   });
 }
 
+export async function exportActionApi(actionId: string) {
+  const response = await ApiClient.request({
+    url: `${import.meta.env.VITE_BASE_URL}/test-actions/export/${actionId}`,
+    method: 'GET'
+  });
+  return response;
+}

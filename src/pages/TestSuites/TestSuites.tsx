@@ -13,13 +13,41 @@ export default function TestSuites() {
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
+  // Premium UI Status Pill Component
+  const renderStatusBadge = (statusStr: string) => {
+    const isRunning = statusStr?.toUpperCase() === 'RUNNING';
+    const isActive = statusStr?.toUpperCase() === 'ACTIVE' || isRunning;
+
+    return (
+      <Box
+        component="span"
+        sx={{
+          px: 1.5,
+          py: 0.5,
+          borderRadius: '6px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          backgroundColor: isRunning ? 'rgba(59, 130, 246, 0.12)' : (isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'),
+          color: isRunning ? '#3b82f6' : (isActive ? '#10b981' : '#ef4444'),
+          border: `1px solid ${isRunning ? 'rgba(59, 130, 246, 0.2)' : (isActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)')}`,
+        }}
+      >
+        {statusStr || 'INACTIVE'}
+      </Box>
+    );
+  };
+
+  // Dynamically remove Suite ID column
+  const filteredHeaders = headers.filter(h => h.headerName !== 'Suite ID');
+
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
       row['Name'].toLowerCase().includes(searchTerm) ||
-      row['Suite ID'].toLowerCase().includes(searchTerm) ||
       row['Description'].toLowerCase().includes(searchTerm) ||
-      row['Status'].toLowerCase().includes(searchTerm)
+      row['Status'].props.children.toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
   };
@@ -29,13 +57,19 @@ export default function TestSuites() {
       const response = await getAllTestSuites();
       if (response.data.success) {
         const suites = response.data.data;
-        const formattedRows = suites.map((suite) => ({
+
+        // Sort descending by createdAt (newest suites first)
+        const sortedSuites = [...suites].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
+        const formattedRows = sortedSuites.map((suite) => ({
           'Suite ID': suite.suiteId,
           'Name': suite.name,
           'Description': suite.description || '-',
           'Test Cases': suite.testCases?.length || 0,
           'Execution Order': suite.executionOrder,
-          'Status': suite.status,
+          'Status': renderStatusBadge(suite.status),
           'Created By': suite.createdBy,
           'Created At': new Date(suite.createdAt).toLocaleDateString(),
           '_id': suite._id,
@@ -60,21 +94,25 @@ export default function TestSuites() {
   };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Storage color="primary" />
-        Test Suites
-      </Typography>
-      <TestSuiteHeader 
-        searchOnchange={handleSearchOnChange} 
-        onSuiteCreated={fetchSuites}
-      />
-      <PaginationTable 
-        headers={headers} 
-        rows={rows} 
-        rowsPerPageProp={10} 
-        hyperLinkHeaders={hyperLinkHeaders} 
-        onCellClick={onCellClick} 
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <Storage sx={{ color: '#0f172a', fontSize: '1.75rem' }} />
+          Test Suites
+        </Typography>
+      </Box>
+      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
+        <TestSuiteHeader
+          searchOnchange={handleSearchOnChange}
+          onSuiteCreated={fetchSuites}
+        />
+      </Box>
+      <PaginationTable
+        headers={filteredHeaders}
+        rows={rows}
+        rowsPerPageProp={10}
+        hyperLinkHeaders={hyperLinkHeaders}
+        onCellClick={onCellClick}
       />
     </Box>
   );

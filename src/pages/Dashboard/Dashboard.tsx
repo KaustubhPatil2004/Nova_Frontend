@@ -23,9 +23,8 @@ export default function Dashboard() {
     passedTestCases: 0,
     failedTestCases: 0
   } as TestCaseSummary]);
-  // Demo summaries (provided sample) — passed into Overview for preview
+  
   const [isAdmin, setIsAdmin] = useState(false);
-
   const [users, setUsers] = useState<User[]>([]);
   const [newFirstName, setNewFirstName] = useState('');
   const [newLastName, setNewLastName] = useState('');
@@ -49,6 +48,7 @@ export default function Dashboard() {
     const total = Number(s.total ?? (passed + failed));
     return { name: s.name || 'Unassigned', total, passed, failed };
   });
+  
   const normalizeStatsSorted = (arr: any[]) => normalizeStats(arr).sort((a, b) => b.total - a.total);
   const theme = useTheme();
   const isSm = useMediaQuery(theme.breakpoints.down('sm'));
@@ -71,7 +71,6 @@ export default function Dashboard() {
           setSquadStatsNew([]);
           setTeamStatsNew([]);
         }
-
       } else {
         toast.error('Invalid token format: role not found');
       }
@@ -79,7 +78,6 @@ export default function Dashboard() {
       console.error('Error parsing token:', error);
       toast.error('Error parsing auth token, please log in again');
     }
-
   }, []);
 
   useEffect(() => {
@@ -97,6 +95,7 @@ export default function Dashboard() {
           passed: s.passedTestCases,
           failed: s.failedTestCases
         }))));
+        
         const teamMap = response.data.reduce((acc: any, s: TestCaseSummary) => {
           const team = s.team || 'Unassigned';
           const existing = acc.find((t: any) => t.name === team);
@@ -104,8 +103,7 @@ export default function Dashboard() {
             existing.total += s.totalTestCases;
             existing.passed += s.passedTestCases;
             existing.failed += s.failedTestCases;
-          }
-          else {
+          } else {
             acc.push({
               name: team,
               total: s.totalTestCases,
@@ -134,12 +132,11 @@ export default function Dashboard() {
           return;
         }
         setUsers(response.data);
-      }
+      };
       fetchUserDetails();
     }
   }, [isAdmin]);
 
-  // Admin handlers (operate on local dummy state)
   const addUser = async () => {
     const first = newFirstName.trim();
     const last = newLastName.trim();
@@ -161,10 +158,11 @@ export default function Dashboard() {
     setOpenAddDialog(false);
     toast.success('User added');
   };
+
   const setNewRole = (role: contextOption | null) => {
     if (!role) return;
     setRole(role.id);
-  }
+  };
 
   const removeUser = async (id: string) => {
     const response = await deleteUser(id);
@@ -177,9 +175,7 @@ export default function Dashboard() {
     toast.success('User removed');
   };
 
-  // New: add/remove pair (team + squad) to match `User.teams: TeamSquad[]` shape
   const addTeamSquadToUser = async (id: string, team: string, squad: string) => {
-    console.log('Adding team/squad to user:', id, team, squad);
     const response = await addTeamSquadToUserApi(id, team, squad);
     if (response.status >= 400) {
       toast.error('Failed to add team/squad to user');
@@ -214,77 +210,120 @@ export default function Dashboard() {
 
   const closeEditDialog = () => setEditUser(null);
 
-  // ensure dialog inputs reset when opening
   const openEditDialogReset = (u: User) => {
     setEditNewSquad(''); setEditNewTeam(''); setEditUser(u);
   };
 
   return (
-    <Box sx={{ p: 3 }}>
-      <Typography variant="h4" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <DashboardIcon color="primary" />
-        Dashboard
-      </Typography>
+    // UPDATED: Shifted to light gray SaaS background matching table configurations perfectly
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      
+      {/* Premium Dashboard Title Block */}
+      <Box sx={{ mb: 3 }}>
+        <Typography 
+          variant="h5" 
+          component="h1" 
+          sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}
+        >
+          <DashboardIcon sx={{ color: '#0f172a', fontSize: '1.75rem' }} />
+          Dashboard
+        </Typography>
+      </Box>
 
-      {/* Overview for non-admin users: modern KPI tiles */}
-
-      <Box sx={{ mt: 2 }}>
+      {/* KPI Tiles Layer */}
+      <Box sx={{ mb: 4 }}>
         <Overview squadStats={squadStatsNew} teamStats={teamStatsNew} testCaseSummary={testCaseSummary} />
       </Box>
 
-      {/* Dashboard: user management (UI visible to all users; admin-only actions gated) */}
+      {/* User Management Actions Section */}
       <Box sx={{ mt: 2 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
-          {isAdmin && (<Typography variant="h5">User & Squad/Team Management</Typography>)}
-          {isAdmin && <Button variant="contained" startIcon={<Add />} onClick={() => setOpenAddDialog(true)}>Add User</Button>}
-        </Stack>
-        {
-          isAdmin && (
-            <Box sx={{ width: '100%' }}>
-              <UsersTable
-                users={users}
-                searchQuery={searchQuery}
-                setSearchQuery={(v: string) => { setSearchQuery(v); setPage(0); }}
-                page={page}
-                rowsPerPage={rowsPerPage}
-                setPage={setPage}
-                setRowsPerPage={setRowsPerPage}
-                openEditDialogReset={openEditDialogReset}
-                confirmDeleteUser={(id: string) => setConfirmDelete({ open: true, id })}
-                isSm={isSm}
-              />
-            </Box>
-          )
-        }
+        {isAdmin && (
+          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.25rem' }}>
+              User & Squad/Team Management
+            </Typography>
+            <Button 
+              variant="contained" 
+              startIcon={<Add />} 
+              onClick={() => setOpenAddDialog(true)}
+              sx={{
+                textTransform: 'none',
+                borderRadius: '8px',
+                fontWeight: 600,
+                boxShadow: 'none',
+                backgroundColor: '#2563eb',
+                px: 2.5,
+                py: 1,
+                '&:hover': {
+                  backgroundColor: '#1d4ed8',
+                  boxShadow: 'none'
+                }
+              }}
+            >
+              Add User
+            </Button>
+          </Stack>
+        )}
 
-        <Box sx={{ mt: 2 }}>
+        {isAdmin && (
+          <Box sx={{ width: '100%', mb: 4 }}>
+            <UsersTable
+              users={users}
+              searchQuery={searchQuery}
+              setSearchQuery={(v: string) => { setSearchQuery(v); setPage(0); }}
+              page={page}
+              rowsPerPage={rowsPerPage}
+              setPage={setPage}
+              setRowsPerPage={setRowsPerPage}
+              openEditDialogReset={openEditDialogReset}
+              confirmDeleteUser={(id: string) => setConfirmDelete({ open: true, id })}
+              isSm={isSm}
+            />
+          </Box>
+        )}
+
+        {/* Analytics Section Wrapper */}
+        <Box sx={{ mt: 3 }}>
           <Charts squadStats={squadStatsNew} teamStats={teamStatsNew} isSm={isSm} />
         </Box>
+
+        {/* Premium Modals Form Integration */}
         {isAdmin && (
-          <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} fullWidth maxWidth="sm">
-            <DialogTitle>Add New User</DialogTitle>
+          <Dialog 
+            open={openAddDialog} 
+            onClose={() => setOpenAddDialog(false)} 
+            fullWidth 
+            maxWidth="sm"
+            PaperProps={{ sx: { borderRadius: '14px', p: 1, boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)' } }}
+          >
+            <DialogTitle sx={{ fontWeight: 700, color: '#0f172a', pb: 1 }}>Add New User</DialogTitle>
             <DialogContent>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 1 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 1, mb: 2 }}>
                 <TextField label="First Name" value={newFirstName} fullWidth required onChange={e => setNewFirstName(e.target.value)} />
                 <TextField label="Last Name" value={newLastName} fullWidth required onChange={e => setNewLastName(e.target.value)} />
               </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 1 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
                 <TextField label="Username" value={newUsername} fullWidth required onChange={e => setNewUsername(e.target.value)} />
                 <TextField label="Email" value={newEmail} fullWidth required onChange={e => setNewEmail(e.target.value)} />
               </Stack>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 1 }}>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mb: 2 }}>
                 <TextField label="Squad" value={newUserSquad} fullWidth required onChange={e => setNewUserSquad(e.target.value)} />
                 <TextField label="Team" value={newUserTeam} fullWidth required onChange={e => setNewUserTeam(e.target.value)} />
               </Stack>
-              <SearchableDropdown label="Role" data={roles} onSelect={(role) => setNewRole(role)} />
+              <Box sx={{ mt: 1 }}>
+                <SearchableDropdown label="Role" data={roles} onSelect={(role) => setNewRole(role)} />
+              </Box>
             </DialogContent>
-            <DialogActions>
-              <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
+            <DialogActions sx={{ px: 3, pb: 2 }}>
+              <Button onClick={() => setOpenAddDialog(false)} sx={{ textTransform: 'none', fontWeight: 600, color: '#64748b' }}>Cancel</Button>
               <Button
                 variant="contained"
                 onClick={addUser}
                 disabled={!newFirstName.trim() || !newLastName.trim() || !newUsername.trim() || !newEmail.trim() || !newUserSquad.trim() || !newUserTeam.trim()}
-              >Add</Button>
+                sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}
+              >
+                Add User
+              </Button>
             </DialogActions>
           </Dialog>
         )}
@@ -302,18 +341,28 @@ export default function Dashboard() {
           />
         )}
 
-        <Dialog open={confirmDelete.open} onClose={() => setConfirmDelete({ open: false })}>
-          <DialogTitle>Confirm Delete</DialogTitle>
+        <Dialog 
+          open={confirmDelete.open} 
+          onClose={() => setConfirmDelete({ open: false })}
+          PaperProps={{ sx: { borderRadius: '12px' } }}
+        >
+          <DialogTitle sx={{ fontWeight: 700 }}>Confirm Delete</DialogTitle>
           <DialogContent>
-            <Typography>Are you sure you want to remove this user?</Typography>
+            <Typography sx={{ color: '#475569' }}>Are you sure you want to remove this user from the platform?</Typography>
           </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setConfirmDelete({ open: false })}>Cancel</Button>
-            <Button color="error" variant="contained" onClick={() => confirmDelete.id && removeUser(confirmDelete.id)}>Remove</Button>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setConfirmDelete({ open: false })} sx={{ textTransform: 'none', fontWeight: 600, color: '#64748b' }}>Cancel</Button>
+            <Button 
+              color="error" 
+              variant="contained" 
+              onClick={() => confirmDelete.id && removeUser(confirmDelete.id)}
+              sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600, boxShadow: 'none', '&:hover': { boxShadow: 'none' } }}
+            >
+              Remove User
+            </Button>
           </DialogActions>
         </Dialog>
       </Box>
-
     </Box>
   );
 }

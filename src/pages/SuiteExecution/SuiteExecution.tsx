@@ -6,7 +6,6 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { getAllTestSuites } from '@/api/testSuite.api';
-import { executionHyperLinkHeaders } from '@/config/suiteExecutionConfig';
 import { executionHeaders } from '@/config/suiteExecutionConfig';
 
 export default function SuiteExecution() {
@@ -14,17 +13,55 @@ export default function SuiteExecution() {
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
+  // Premium UI Status Pill Component
+  const renderStatusBadge = (statusStr: string) => {
+    const isRunning = statusStr?.toUpperCase() === 'RUNNING';
+    const isActive = statusStr?.toUpperCase() === 'ACTIVE' || isRunning;
+    
+    return (
+      <Box
+        component="span"
+        sx={{
+          px: 1.5,
+          py: 0.5,
+          borderRadius: '6px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          backgroundColor: isRunning ? 'rgba(59, 130, 246, 0.12)' : (isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)'),
+          color: isRunning ? '#3b82f6' : (isActive ? '#10b981' : '#ef4444'),
+          border: `1px solid ${isRunning ? 'rgba(59, 130, 246, 0.2)' : (isActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)')}`,
+        }}
+      >
+        {statusStr || 'INACTIVE'}
+      </Box>
+    );
+  };
+
+  // Dynamically filter out Id header column
+  const filteredHeaders = executionHeaders.filter(h => h.headerName !== 'Id');
+
+  // Declares Suite Name as an actionable link column without injecting cluttering styles
+  const updatedHyperLinkHeaders = [{ headerName: 'Suite Name', sxStyle: {} }];
+
   useEffect(() => {
     async function fetchExecutedSuites() {
       try {
         const response = await getAllTestSuites();
         const testSuites = response.data.data;
-        const formattedRows = testSuites.map((suite) => ({
+
+        // Sort descending by creation timestamp (newest runs first)
+        const sortedSuites = [...testSuites].sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+        );
+
+        const formattedRows = sortedSuites.map((suite) => ({
           'Id': suite._id,
           'Suite Name': suite.name,
           'Execution Order': suite.executionOrder,
-          'Status': suite.status,
-          'Squad': suite.squad,
+          'Status': renderStatusBadge(suite.status),
+          'Squad': suite.squad || 'UNASSIGNED',
         }));
         setOldData(formattedRows);
         setRows(formattedRows);
@@ -41,42 +78,49 @@ export default function SuiteExecution() {
     const filteredRows = oldData.filter(row =>
       row['Suite Name'].toLowerCase().includes(searchTerm) ||
       row['Id'].toLowerCase().includes(searchTerm) ||
-      row['Status'].toLowerCase().includes(searchTerm) ||
+      row['Status'].props.children.toLowerCase().includes(searchTerm) ||
       row['Squad'].toLowerCase().includes(searchTerm) || 
       row['Execution Order'].toString().toLowerCase().includes(searchTerm)
     );
-    console.log("Filtered Rows:", filteredRows);
     setRows(filteredRows);
-  }
+  };
 
   const onCellClick = (rowData: any, cellName: string): void => {
-    if (cellName === 'Name' || cellName === 'Id') {
+    if (cellName === 'Suite Name' || cellName === 'Id') {
       navigate(`/suite-execution/${rowData['Id']}`);
     }
-  }
+  };
 
   const searchFieldStyle = {
-    minWidth: '150px',
+    minWidth: '240px',
     '& .MuiInputBase-root': {
-      height: '35px', // Example height
-      fontSize: '0.85rem',
+      height: '38px',
+      fontSize: '0.875rem',
+      backgroundColor: '#fff',
     },
-    '& .MuiInputLabel-root.Mui-focused': {
-      color: 'blue',         // label color when focused
-    },
-    mb: 2
-  }
+    mb: 0
+  };
+
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <PlayArrowOutlined color="primary" />
-        Suite Executions
-      </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', alignContent: 'center' }}>
-        <SearchBar sx={searchFieldStyle} placeholder="Search Test Execution" onChange={handleSearchOnChange} />
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <PlayArrowOutlined sx={{ color: '#0f172a', fontSize: '1.75rem' }} />
+          Suite Executions
+        </Typography>
       </Box>
 
-      <PaginationTable headers={executionHeaders} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={executionHyperLinkHeaders} onCellClick={onCellClick} />
+      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3, display: 'flex', alignItems: 'center' }}>
+        <SearchBar sx={searchFieldStyle} placeholder="Search Test Execution..." onChange={handleSearchOnChange} />
+      </Box>
+
+      <PaginationTable 
+        headers={filteredHeaders} 
+        rows={rows} 
+        rowsPerPageProp={10} 
+        hyperLinkHeaders={updatedHyperLinkHeaders} 
+        onCellClick={onCellClick} 
+      />
     </Box>
   );
 }

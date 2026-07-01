@@ -10,6 +10,15 @@ type Props = {
 };
 
 export default function Overview({ squadStats, teamStats, testCaseSummary }: Props) {
+  // FIX: React hooks moved to the top before conditional returns
+  const [hovered, setHovered] = useState<GroupStat | null>(null);
+  
+  const squadTotals = useMemo(() => {
+    if (!squadStats) return [];
+    return squadStats.map(s => ({ name: s.name, total: s.total, passed: s.passed || 0, failed: s.failed || 0 }));
+  }, [squadStats]);
+
+  // Early layout fallback condition logic
   if (!squadStats || squadStats.length === 0) {
     return (
       <Card sx={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: 'none', backgroundColor: '#fff', p: 3 }}>
@@ -17,6 +26,9 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
       </Card>
     );
   }
+
+  const maxSquad = Math.max(1, ...squadTotals.map(s => s.total));
+  const shown = hovered || { name: 'All', total: 0, passed: 0, failed: 0 };
 
   let total = 0;
   let passed = 0;
@@ -38,11 +50,11 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
     failed = squadStats.reduce((s, x) => s + (x.failed || 0), 0);
   }
 
-  const [hovered, setHovered] = useState<GroupStat | null>(null);
-  const shown = hovered || { name: 'All', total, passed, failed };
-  
-  const squadTotals = useMemo(() => squadStats.map(s => ({ name: s.name, total: s.total, passed: s.passed || 0, failed: s.failed || 0 })), [squadStats]);
-  const maxSquad = Math.max(1, ...squadTotals.map(s => s.total));
+  if (!hovered) {
+    shown.total = total;
+    shown.passed = passed;
+    shown.failed = failed;
+  }
 
   return (
     <Box>
@@ -58,7 +70,6 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
           <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Passed Tests{hovered ? ` — ${hovered.name}` : ''}
           </Typography>
-          {/* UPDATED: Count color changed to premium black (#0f172a) */}
           <Typography variant="h3" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{shown.passed}</Typography>
         </Card>
 
@@ -66,7 +77,6 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
           <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Failed Tests{hovered ? ` — ${hovered.name}` : ''}
           </Typography>
-          {/* UPDATED: Count color changed to premium black (#0f172a) */}
           <Typography variant="h3" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{shown.failed}</Typography>
         </Card>
       </Stack>
@@ -98,7 +108,6 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
                   {s.name}
                 </Box>
                 <Box sx={{ flex: 1, background: '#f1f5f9', height: 8, borderRadius: '4px', overflow: 'hidden' }}>
-                  {/* UPDATED: Background bar tracking changed from violet to themed corporate blue (#2563eb) */}
                   <Box sx={{ height: '100%', background: '#2563eb', borderRadius: '4px', width: `${Math.min(100, Math.round((s.total / maxSquad) * 100))}%`, transition: 'width 0.3s ease' }} />
                 </Box>
                 <Box sx={{ width: 45, textAlign: 'right', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>

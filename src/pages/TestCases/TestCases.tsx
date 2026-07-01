@@ -25,7 +25,6 @@ export default function TestCases() {
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
-  // Premium UI Status Pill Component
   const renderStatusBadge = (statusStr: string) => {
     const isActive = statusStr?.toUpperCase() === 'ACTIVE';
     return (
@@ -49,13 +48,12 @@ export default function TestCases() {
     );
   };
 
-  // Premium Execution Status Badges
   const renderRunStatusBadge = (status?: string) => {
     if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8' }}>—</Typography>;
-
+    
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
-
+    
     if (status === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
     else if (status === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
     else if (status === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
@@ -68,14 +66,13 @@ export default function TestCases() {
     );
   };
 
-  // Dynamically remove Id column
   const filteredHeaders = headers.filter(h => h.headerName !== 'Id');
 
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
       row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Status'].props.children.toLowerCase().includes(searchTerm) ||
+      row['Status'].props.children.toLowerCase().includes(searchTerm) || 
       row['Id'].toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
@@ -85,8 +82,7 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-
-      // Sort descending by modifiedAt (newest first)
+      
       const sortedTestCases = [...testCases].sort(
         (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
       );
@@ -153,9 +149,10 @@ export default function TestCases() {
       navigate(`/test-cases/${rowData.Id}`);
     }
     else if (cellName === 'Run Test Case') {
-      // Logic targets child structure safely based on updated button representation
-      const isRunning = rowData.Status.props.children?.toUpperCase() !== "ACTIVE";
-      if (isRunning) {
+      // FIX: Check runtime state inside the Last Run Status component accurately
+      const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
+      
+      if(isRunning){
         await abortTestCaseExecution(rowData.Id);
         toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
         fetchTestCases();
@@ -186,75 +183,28 @@ export default function TestCases() {
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <TestCaseHeader searchOnchange={handleSearchOnChange} />
       </Box>
-      <PaginationTable
-        headers={filteredHeaders}
-        rows={rows}
-        rowsPerPageProp={10}
-        hyperLinkHeaders={hyperLinkHeaders}
-        onCellClick={onCellClick}
+      <PaginationTable 
+        headers={filteredHeaders} 
+        rows={rows} 
+        rowsPerPageProp={10} 
+        hyperLinkHeaders={hyperLinkHeaders} 
+        onCellClick={onCellClick} 
       />
     </Box>
   );
 }
 
 function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
-  const navigate = useNavigate();
   const [openCloneModal, setOpenCloneModal] = useState(false);
-  const [usageList, _setUsageList] = useState<{ id: string; name: string }[]>([]);
-  const [openUsageModal, setOpenUsageModal] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
-
-  const handleCloneButton = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setOpenCloneModal(true);
-  };
-
-  const handleDeleteClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setOpenConfirmDelete(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    try {
-      await deleteTestCase(testCaseData.id);
-      toast.success('Test Case deleted successfully');
-      setOpenConfirmDelete(false);
-      onRefresh();
-    } catch (error) {
-      console.error('Error deleting test case:', error);
-      toast.error('Failed to delete test case');
-    }
-  };
-
-  const handleCloneSave = () => {
-    onRefresh();
-    setOpenCloneModal(false);
-    toast.success('Test Case cloned successfully');
-  };
-
-  const handleTestSuiteClick = (testSuiteId: string) => {
-    setOpenUsageModal(false);
-    navigate(`/test-suites/${testSuiteId}`);
-  };
 
   return (
     <>
-      <Box
-        onClick={(e) => e.stopPropagation()}
-        display="flex"
-        flexDirection="row"
-        flexWrap="nowrap"
-        justifyContent="center"
-        alignItems="center"
-        sx={{ gap: 0.5 }} // Smoothly spaces out the small buttons
-      >
-        {/* UPDATED: Added size="small" and scaled down the icon graphic */}
-        <IconButton onClick={handleCloneButton} size="small" sx={{ color: '#64748b' }}>
+      <Box onClick={(e) => e.stopPropagation()} display="flex" flexDirection="row" flexWrap="nowrap" justifyContent="center" alignItems="center" sx={{ gap: 0.5 }}>
+        <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b' }}>
           <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
         </IconButton>
-
-        {/* UPDATED: Added size="small" and scaled down the icon graphic */}
-        <IconButton onClick={handleDeleteClick} size="small" color="error">
+        <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error">
           <Delete sx={{ fontSize: '1.15rem' }} />
         </IconButton>
 
@@ -262,38 +212,27 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
           open={openCloneModal}
           onClose={() => setOpenCloneModal(false)}
           testCaseData={testCaseData}
-          onSave={handleCloneSave}
+          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Test Case cloned successfully'); }}
         />
       </Box>
 
-      <Dialog open={openUsageModal} onClose={() => setOpenUsageModal(false)} onClick={(e) => e.stopPropagation()}>
-        <DialogTitle>Cannot Delete Test Case</DialogTitle>
-        <DialogContent>
-          <Typography gutterBottom>This test case is used in the following test suites:</Typography>
-          <Box component="ul" sx={{ pl: 2 }}>
-            {usageList.map((ts) => (
-              <li key={ts.id}>
-                <Link component="button" variant="body1" onClick={() => handleTestSuiteClick(ts.id)} sx={{ cursor: 'pointer', textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
-                  {ts.name}
-                </Link>
-              </li>
-            ))}
-          </Box>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenUsageModal(false)}>Close</Button>
-        </DialogActions>
-      </Dialog>
-
       <Dialog open={openConfirmDelete} onClose={() => setOpenConfirmDelete(false)} onClick={(e) => e.stopPropagation()}>
-        <DialogTitle>Confirm Delete</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Confirm Delete</DialogTitle>
         <DialogContent>
           <Typography>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>This test case will be soft deleted and marked as inactive.</Typography>
         </DialogContent>
-        <DialogActions>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setOpenConfirmDelete(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={handleConfirmDelete} sx={{ boxShadow: 'none' }}>Delete</Button>
+          <Button color="error" variant="contained" onClick={async () => {
+            try {
+              await deleteTestCase(testCaseData.id);
+              toast.success('Test Case deleted successfully');
+              setOpenConfirmDelete(false);
+              onRefresh();
+            } catch {
+              toast.error('Failed to delete test case');
+            }
+          }} sx={{ boxShadow: 'none' }}>Delete</Button>
         </DialogActions>
       </Dialog>
     </>

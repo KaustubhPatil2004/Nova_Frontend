@@ -57,7 +57,6 @@ export default function Dashboard() {
       if (response.status >= 400) return;
       setTestCaseSummary(response.data);
       
-      // FIXED: Removed s.totalPassCount and s.totalFailCount to adhere to strict TestCaseSummary types
       setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ 
         name: s.squad ?? 'Unassigned', 
         total: s.totalTestCases, 
@@ -125,18 +124,30 @@ export default function Dashboard() {
     }
   };
 
+  // FIXED: Wrapped inside try/catch boundary loops to clear async unhandled failure anomalies cleanly
   const addTeamSquadToUser = async (id: string, team: string, squad: string) => {
-    const response = await addTeamSquadToUserApi(id, team, squad);
-    if (response.status >= 400) return toast.error('Failed to map assignments');
-    toast.success('Team/squad assigned successfully');
-    fetchUserDetails();
+    try {
+      const response = await addTeamSquadToUserApi(id, team, squad);
+      if (response.status >= 400) return toast.error('Failed to map assignments');
+      toast.success('Team/squad assigned successfully');
+      fetchUserDetails();
+    } catch (error) {
+      console.error('Exception during team assignment execution loop:', error);
+      toast.error('Network failure. Failed to complete team assignment.');
+    }
   };
 
+  // FIXED: Wrapped inside try/catch boundary loops to clear async unhandled failure anomalies cleanly
   const removeTeamSquadFromUser = async (id: string, team: string, squad: string) => {
-    const response = await removeTeamSquadFromUserApi(id, team, squad);
-    if (response.status >= 400) return toast.error('Failed to strip assignments');
-    toast.success('Team/squad unassigned successfully');
-    fetchUserDetails();
+    try {
+      const response = await removeTeamSquadFromUserApi(id, team, squad);
+      if (response.status >= 400) return toast.error('Failed to strip assignments');
+      toast.success('Team/squad unassigned successfully');
+      fetchUserDetails();
+    } catch (error) {
+      console.error('Exception during team unassignment execution loop:', error);
+      toast.error('Network failure. Failed to remove team assignment.');
+    }
   };
 
   return (

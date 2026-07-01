@@ -160,14 +160,13 @@ export default function TestCases() {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
       
       if (isRunning) {
-        // FIXED: Wrapped in a try/catch error boundary to manage structural network/transport timeouts cleanly
         try {
           const response = await abortTestCaseExecution(rowData.Id) as any;
-          if (response?.status === 200 || response?.data?.success) {
+          if (response?.status === 200 && response?.data?.success) {
             toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
             fetchTestCases();
           } else {
-            toast.error(`Failed to abort execution: ${response?.data?.message || 'Server rejected request'}`);
+            toast.error(`Failed to abort execution: ${response?.data?.message || 'Server error'}`);
           }
         } catch (err) {
           console.error("Network rejection during runtime abort action:", err);
@@ -176,7 +175,6 @@ export default function TestCases() {
         return;
       }
       
-      // FIXED: Wrapped in a try/catch error boundary to handle runtime execution failures safely
       try {
         const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
         if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
@@ -250,8 +248,8 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
           <Button color="error" variant="contained" onClick={async () => {
             try {
               const response = await deleteTestCase(testCaseData.id) as any;
-              // FIXED: Validating server payload response properties instead of processing unconditionally
-              if (response?.status === 200 || response?.data?.success) {
+              // FIXED: Uses strict conditional logic check to process logical backend outcomes safely
+              if (response?.status === 200 && response?.data?.success) {
                 toast.success('Test Case deleted successfully');
                 setOpenConfirmDelete(false);
                 onRefresh();

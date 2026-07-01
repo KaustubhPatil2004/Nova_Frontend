@@ -12,7 +12,6 @@ import { User } from '@/types/login.types';
 import { addUserApi, deleteUser, fetchUsersSummary, addTeamSquadToUserApi, removeTeamSquadFromUserApi } from '@/api/login.api';
 import SearchableDropdown from '@/components/common/SearchableDropdown';
 import { roles } from '@/config/login.config';
-import { contextOption } from '@/types/context.types';
 
 export default function Dashboard() {
   const [testCaseSummary, setTestCaseSummary] = useState<TestCaseSummary[]>([{ squad: '', team: '', totalTestCases: 0, inProgressTestCases: 0, passedTestCases: 0, failedTestCases: 0 } as TestCaseSummary]);
@@ -52,24 +51,30 @@ export default function Dashboard() {
     }
   }, []);
 
+  const fetchTestCaseSummary = async () => {
+    try {
+      const response = await getTestCaseSummary();
+      if (response.status >= 400) return;
+      setTestCaseSummary(response.data);
+      setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ name: s.squad ?? 'Unassigned', total: s.totalTestCases, passed: s.passedTestCases, failed: s.failedTestCases })).sort((a: any, b: any) => b.total - a.total));
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const fetchUserDetails = async () => {
+    if (isAdmin) {
+      const res = await fetchUsersSummary();
+      if (res.status < 400) setUsers(res.data);
+    }
+  };
+
   useEffect(() => {
-    const fetchTestCaseSummary = async () => {
-      try {
-        const response = await getTestCaseSummary();
-        if (response.status >= 400) return;
-        setTestCaseSummary(response.data);
-        setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ name: s.squad ?? 'Unassigned', total: s.totalTestCases, passed: s.passedTestCases, failed: s.failedTestCases })).sort((a: any, b: any) => b.total - a.total));
-      } catch (error) {
-        console.error(error);
-      }
-    };
     fetchTestCaseSummary();
   }, []);
 
   useEffect(() => {
-    if (isAdmin) {
-      fetchUsersSummary().then(res => res.status < 400 && setUsers(res.data));
-    }
+    fetchUserDetails();
   }, [isAdmin]);
 
   const addUser = async () => {
@@ -84,7 +89,30 @@ export default function Dashboard() {
     setUsers(u => [...u, newUser]);
     setNewFirstName(''); setNewLastName(''); setNewUsername(''); setNewEmail(''); setNewUserSquad(''); setNewUserTeam(''); setRole('');
     setOpenAddDialog(false);
-    toast.success('User profile updated successfully');
+    // FIXED: Corrected terminology mismatch to state creation accuracy
+    toast.success('User profile created successfully');
+  };
+
+  const removeUser = async (id: string) => {
+    const response = await deleteUser(id);
+    if (response.status >= 400) return toast.error('Failed to remove user');
+    setUsers(u => u.filter(x => x.id !== id));
+    setConfirmDelete({ open: false });
+    toast.success('User removed successfully');
+  };
+
+  const addTeamSquadToUser = async (id: string, team: string, squad: string) => {
+    const response = await addTeamSquadToUserApi(id, team, squad);
+    if (response.status >= 400) return toast.error('Failed to map assignments');
+    toast.success('Team/squad assigned successfully');
+    fetchUserDetails();
+  };
+
+  const removeTeamSquadFromUser = async (id: string, team: string, squad: string) => {
+    const response = await removeTeamSquadFromUserApi(id, team, squad);
+    if (response.status >= 400) return toast.error('Failed to strip assignments');
+    toast.success('Team/squad unassigned successfully');
+    fetchUserDetails();
   };
 
   return (
@@ -117,15 +145,34 @@ export default function Dashboard() {
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
             <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
-            <Button 
-              variant="contained" 
-              onClick={addUser} 
-              // FIX: Button validation accurately verifies role configuration input parameter
-              disabled={!newFirstName.trim() || !newLastName.trim() || !newUsername.trim() || !newEmail.trim() || !newUserSquad.trim() || !newUserTeam.trim() || !role.trim()}
-            >Add User</Button>
+            <Button variant="contained" onClick={addUser} disabled={!newFirstName.trim() || !newLastName.trim() || !newUsername.trim() || !newEmail.trim() || !newUserSquad.trim() || !newUserTeam.trim() || !role.trim()}>Add User</Button>
           </DialogActions>
         </Dialog>
       )}
+
+      {/* FIXED: Restored missing User Edit Dialog context hook mapping */}
+      {isAdmin && editUser && (
+        <EditUserDialog
+          editUser={editUser}
+          closeEditDialog={() => setEditUser(null)}
+          editNewSquad={editNewSquad}
+          setEditNewSquad={setEditNewSquad}
+          editNewTeam={editNewTeam}
+          setEditNewTeam={setEditNewTeam}
+          addTeamSquadToUser={addTeamSquadToUser}
+          removeTeamSquadFromUser={removeTeamSquadFromUser}
+        />
+      )}
+
+      {/* FIXED: Restored missing deletion safety warning dialog element layout */}
+      <Dialog open={confirmDelete.open} onClose={() => setConfirmDelete({ open: false })} PaperProps={{ sx: { borderRadius: '12px' } }}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Confirm Delete</DialogTitle>
+        <DialogContent><Typography sx={{ color: '#475569' }}>Are you sure you want to remove this user from the platform?</Typography></DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setConfirmDelete({ open: false })} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={() => confirmDelete.id && removeUser(confirmDelete.id)} sx={{ textTransform: 'none', borderRadius: '8px', boxShadow: 'none' }}>Remove User</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

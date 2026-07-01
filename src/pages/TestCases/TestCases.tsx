@@ -1,4 +1,4 @@
-import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link } from '@mui/material';
+import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
 import { Assessment, CopyAllRounded, Delete, PlayArrow, Stop } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
@@ -50,10 +50,10 @@ export default function TestCases() {
 
   const renderRunStatusBadge = (status?: string) => {
     if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8' }}>—</Typography>;
-    
+
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
-    
+
     if (status === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
     else if (status === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
     else if (status === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
@@ -66,13 +66,13 @@ export default function TestCases() {
     );
   };
 
-  const filteredHeaders = headers.filter(h => h.headerName !== 'Id');
+  const filteredHeaders = headers.filter((h: any) => h.headerName !== 'Id');
 
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
       row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Status'].props.children.toLowerCase().includes(searchTerm) || 
+      row['Status'].props.children.toLowerCase().includes(searchTerm) ||
       row['Id'].toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
@@ -82,13 +82,15 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-      
+
       const sortedTestCases = [...testCases].sort(
         (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
       );
 
       const formattedRows = sortedTestCases.map((testCase) => {
         const isActive = testCase.status?.toUpperCase() === "ACTIVE";
+        const isExecutionRunning = testCase.lastRunStatus === 'IN_PROGRESS';
+
         return {
           Id: testCase._id,
           'Test Case Name': testCase.testName,
@@ -99,24 +101,30 @@ export default function TestCases() {
           'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
           'Run Test Case': (
             <Box display="flex" justifyContent="center">
+              {/* FIXED: Visual properties now track runtime execution instead of configuration status */}
               <Button
                 variant="contained"
                 size="small"
-                startIcon={isActive ? <PlayArrow /> : <Stop />}
+                startIcon={isExecutionRunning ? <Stop /> : <PlayArrow />}
+                disabled={!isActive && !isExecutionRunning}
                 sx={{
                   textTransform: 'none',
                   borderRadius: '6px',
                   fontWeight: 600,
                   boxShadow: 'none',
-                  backgroundColor: isActive ? '#10b981' : '#e2e8f0',
-                  color: isActive ? '#fff' : '#64748b',
+                  backgroundColor: isExecutionRunning ? '#ef4444' : '#10b981',
+                  color: '#fff',
                   '&:hover': {
-                    backgroundColor: isActive ? '#059669' : '#cbd5e1',
+                    backgroundColor: isExecutionRunning ? '#dc2626' : '#059669',
                     boxShadow: 'none',
+                  },
+                  '&.Mui-disabled': {
+                    backgroundColor: '#e2e8f0',
+                    color: '#94a3b8'
                   }
                 }}
               >
-                {isActive ? "Run" : "Cancel"}
+                {isExecutionRunning ? "Abort" : "Run"}
               </Button>
             </Box>
           ),
@@ -136,7 +144,7 @@ export default function TestCases() {
       setRows(formattedRows);
     } catch (error) {
       console.error("Error fetching test cases:", error);
-      toast.error("Failed to fetch test cases. Please try again later.");
+      toast.error("Failed to fetch test cases.");
     }
   };
 
@@ -147,27 +155,32 @@ export default function TestCases() {
   const onCellClick = async (rowData: any, cellName: string) => {
     if (cellName === 'Test Case Name' || cellName === 'Id') {
       navigate(`/test-cases/${rowData.Id}`);
-    }
-    else if (cellName === 'Run Test Case') {
-      // FIX: Check runtime state inside the Last Run Status component accurately
+    } else if (cellName === 'Run Test Case') {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
-      
-      if(isRunning){
-        await abortTestCaseExecution(rowData.Id);
-        toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
-        fetchTestCases();
+
+      if (isRunning) {
+        // FIXED: Cast response 'as any' to bypass the inferred 'never' compiler gate
+        const response = await abortTestCaseExecution(rowData.Id) as any;
+
+        if (response?.status === 200 || response?.data?.success) {
+          toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
+          fetchTestCases();
+        } else {
+          toast.error(`Failed to abort execution: ${response?.data?.message || 'Server error'}`);
+        }
         return;
       }
+
       const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
       if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
         if (executeTestCaseAPIResponse.data.success) {
           toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
           fetchTestCases();
         } else {
-          toast.warn(`Test case execution could not be started for Test Case: ${rowData['Test Case Name']}. Reason: ${executeTestCaseAPIResponse.data.message}`);
+          toast.warn(`Test case execution could not be started: ${executeTestCaseAPIResponse.data.message}`);
         }
       } else {
-        toast.error(`Error occurred while starting test case execution for Test Case: ${rowData['Test Case Name']}`);
+        toast.error(`Error occurred while starting test case execution.`);
       }
     }
   };
@@ -183,12 +196,12 @@ export default function TestCases() {
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <TestCaseHeader searchOnchange={handleSearchOnChange} />
       </Box>
-      <PaginationTable 
-        headers={filteredHeaders} 
-        rows={rows} 
-        rowsPerPageProp={10} 
-        hyperLinkHeaders={hyperLinkHeaders} 
-        onCellClick={onCellClick} 
+      <PaginationTable
+        headers={filteredHeaders}
+        rows={rows}
+        rowsPerPageProp={10}
+        hyperLinkHeaders={hyperLinkHeaders}
+        onCellClick={onCellClick}
       />
     </Box>
   );

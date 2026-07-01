@@ -64,41 +64,50 @@ export default function Dashboard() {
 
   const fetchUserDetails = async () => {
     if (isAdmin) {
-      const res = await fetchUsersSummary();
-      if (res.status < 400) setUsers(res.data);
+      try {
+        const res = await fetchUsersSummary();
+        if (res.status < 400) setUsers(res.data);
+      } catch (error) {
+        console.error('Failed to synchronize user directory listings:', error);
+        toast.error('Failed to fetch user profiles directory securely.');
+      }
     }
   };
 
-  useEffect(() => {
-    fetchTestCaseSummary();
-  }, []);
-
-  useEffect(() => {
-    fetchUserDetails();
-  }, [isAdmin]);
+  useEffect(() => { fetchTestCaseSummary(); }, []);
+  useEffect(() => { fetchUserDetails(); }, [isAdmin]);
 
   const addUser = async () => {
     const first = newFirstName.trim(); const last = newLastName.trim(); const username = newUsername.trim(); const email = newEmail.trim(); const userRole = role.trim();
     if (!first || !last || !username || !email || !userRole) return toast.error('Please fill all mandatory user fields');
     
     const newUser = { id: `${Date.now()}`, name: `${first} ${last}`, firstName: first, lastName: last, username, email, role: userRole, teams: newUserTeam && newUserSquad ? [{ team: newUserTeam.trim(), squad: newUserSquad.trim() }] : [] };
-    const response = await addUserApi(newUser);
-    if (response.status >= 400) return toast.error('Failed to append profile records');
     
-    newUser.id = response.data.userId;
-    setUsers(u => [...u, newUser]);
-    setNewFirstName(''); setNewLastName(''); setNewUsername(''); setNewEmail(''); setNewUserSquad(''); setNewUserTeam(''); setRole('');
-    setOpenAddDialog(false);
-    // FIXED: Corrected terminology mismatch to state creation accuracy
-    toast.success('User profile created successfully');
+    try {
+      const response = await addUserApi(newUser);
+      if (response.status >= 400) return toast.error('Failed to append profile records');
+      
+      newUser.id = response.data.userId;
+      setUsers(u => [...u, newUser]);
+      setNewFirstName(''); setNewLastName(''); setNewUsername(''); setNewEmail(''); setNewUserSquad(''); setNewUserTeam(''); setRole('');
+      setOpenAddDialog(false);
+      toast.success('User profile created successfully');
+    } catch (error) {
+      console.error('Network failure during creation routine executions:', error);
+      toast.error('Network connection timeout. Failed to commit user profile.');
+    }
   };
 
   const removeUser = async (id: string) => {
-    const response = await deleteUser(id);
-    if (response.status >= 400) return toast.error('Failed to remove user');
-    setUsers(u => u.filter(x => x.id !== id));
-    setConfirmDelete({ open: false });
-    toast.success('User removed successfully');
+    try {
+      const response = await deleteUser(id);
+      if (response.status >= 400) return toast.error('Failed to remove user');
+      setUsers(u => u.filter(x => x.id !== id));
+      setConfirmDelete({ open: false });
+      toast.success('User removed successfully');
+    } catch {
+      toast.error('Network exception encountered during execution loops.');
+    }
   };
 
   const addTeamSquadToUser = async (id: string, team: string, squad: string) => {
@@ -150,7 +159,6 @@ export default function Dashboard() {
         </Dialog>
       )}
 
-      {/* FIXED: Restored missing User Edit Dialog context hook mapping */}
       {isAdmin && editUser && (
         <EditUserDialog
           editUser={editUser}
@@ -164,7 +172,6 @@ export default function Dashboard() {
         />
       )}
 
-      {/* FIXED: Restored missing deletion safety warning dialog element layout */}
       <Dialog open={confirmDelete.open} onClose={() => setConfirmDelete({ open: false })} PaperProps={{ sx: { borderRadius: '12px' } }}>
         <DialogTitle sx={{ fontWeight: 700 }}>Confirm Delete</DialogTitle>
         <DialogContent><Typography sx={{ color: '#475569' }}>Are you sure you want to remove this user from the platform?</Typography></DialogContent>

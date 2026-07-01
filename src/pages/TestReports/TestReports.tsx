@@ -67,7 +67,7 @@ export default function TestReports() {
         setRows(formattedRows);
         setTotalExecutions(executedTestCases.length);
         
-        const passedCount = executedTestCases.filter(tc => tc.lastExecutionStatus.toUpperCase() === 'PASSED').length;
+        const passedCount = executedTestCases.filter(tc => tc.lastExecutionStatus?.toUpperCase() === 'PASSED').length;
         setPassedExecutions(passedCount);
       } catch (error) {
         console.error("Error fetching executed test cases:", error);

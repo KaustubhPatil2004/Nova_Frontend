@@ -5,6 +5,7 @@ import PaginationTable from '@/components/common/PaginationTable';
 import GlobalPropertyModal from '@/components/ResourcesModal/GlobalPropertyModal';
 import { GlobalProperty } from '@/types/globalProperty';
 import { editGlobalProperty, getGlobalProperties, saveGlobalProperty } from '@/api/globalProperties.api';
+import { toast } from 'react-toastify';
 
 export default function GlobalProperties() {
   const [rows, setRows] = useState<GlobalProperty[]>([]);
@@ -20,12 +21,13 @@ export default function GlobalProperties() {
 
   const renderEnvironmentBadge = (env: string) => {
     const upper = env?.toUpperCase() || 'DEFAULT';
-    let bg = 'rgba(148, 163, 184, 0.08)'; let color = '#64748b';
+    let bg = 'rgba(148, 163, 184, 0.08)'; 
+    let color = '#64748b';
     if (upper === 'PROD' || upper === 'PRODUCTION') { bg = 'rgba(239, 68, 68, 0.08)'; color = '#dc2626'; }
     else if (upper === 'UAT') { bg = 'rgba(59, 130, 246, 0.08)'; color = '#2563eb'; }
     else if (upper === 'BETA') { bg = 'rgba(139, 92, 246, 0.08)'; color = '#7c3aed'; }
     return (
-      <Box component="span" sx={{ px: 1.5, py: 0.5, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color, border: `1px solid ${color}20` }}>
+      <Box component="span" sx={{ px: 1.5, py: 0.5, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color, border: `1px solid ${color}20`, display: 'inline-block' }}>
         {env}
       </Box>
     );
@@ -33,12 +35,16 @@ export default function GlobalProperties() {
 
   useEffect(() => {
     async function fetchGlobalProperties() {
-      const response = await getGlobalProperties();
-      if (response?.data?.success && response?.data?.data) {
-        response.data.data.forEach((prop: GlobalProperty) => {
-          prop.value = prop.isProtected ? '••••••' : prop.value;
-        });
-        setRows(response.data.data);
+      try {
+        const response = await getGlobalProperties();
+        if (response?.data?.success && response?.data?.data) {
+          response.data.data.forEach((prop: GlobalProperty) => {
+            prop.value = prop.isProtected ? '••••••' : prop.value;
+          });
+          setRows(response.data.data);
+        }
+      } catch (error) {
+        console.error("Error synchronizing resources overview grid:", error);
       }
     }
     fetchGlobalProperties();
@@ -59,37 +65,43 @@ export default function GlobalProperties() {
   }));
 
   const handleSave = async (data: GlobalProperty, isEdit: boolean) => {
-    // FIXED: Protect underlying encryption hashes from mask placeholders overwriting them
     const payload = { ...data };
     if (payload.isProtected && payload.value === '••••••') {
       payload.value = ''; 
     }
 
-    if (!isEdit) {
-      const response = await saveGlobalProperty(payload);
-      if (response?.data) {
-        response.data.value = response.data.isProtected ? '••••••' : response.data.value;
-        setRows((prev) => [...prev, response.data]);
+    try {
+      if (!isEdit) {
+        const response = await saveGlobalProperty(payload);
+        if (response?.data) {
+          response.data.value = response.data.isProtected ? '••••••' : response.data.value;
+          setRows((prev) => [...prev, response.data]);
+          toast.success('Global property created successfully');
+        }
+      } else {
+        const response = await editGlobalProperty(payload);
+        if (response?.data) {
+          response.data.value = response.data.isProtected ? '••••••' : response.data.value;
+          setRows((prev) => prev.map((p) => (p.id === data.id ? response.data : p)));
+          toast.success('Global property updated successfully');
+        }
       }
-    } {
-      const response = await editGlobalProperty(payload);
-      if (response?.data) {
-        response.data.value = response.data.isProtected ? '••••••' : response.data.value;
-        // FIXED: Replaces payload array target updates with server-normalized response values
-        setRows((prev) => prev.map((p) => (p.id === data.id ? response.data : p)));
-      }
+      setOpenModal(false);
+    } catch (error) {
+      console.error("Error writing global configurations:", error);
+      toast.error("Failed to process transaction logic.");
     }
-    setOpenModal(false);
   };
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
         <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b' }}>Resources</Typography>
-        <Button variant="contained" startIcon={<Add />} onClick={() => { setEditRow(null); setOpenModal(true); }} sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600, boxShadow: 'none', backgroundColor: '#2563eb', px: 2.5, py: 1, '&:hover': { backgroundColor: '#1d4ed8' } }}>
+        <Button variant="contained" startIcon={<Add />} onClick={() => { setEditRow(null); setOpenModal(true); }} sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600, boxShadow: 'none', backgroundColor: '#2563eb', px: 2.5, py: 1, '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}>
           Add Global Property
         </Button>
       </Box>
+
       <PaginationTable headers={headers} rows={tableRows} rowsPerPageProp={10} />
       <GlobalPropertyModal open={openModal} onClose={() => setOpenModal(false)} onSave={handleSave} editData={editRow} />
     </Box>

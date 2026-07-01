@@ -56,9 +56,24 @@ export default function Dashboard() {
       const response = await getTestCaseSummary();
       if (response.status >= 400) return;
       setTestCaseSummary(response.data);
-      setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ name: s.squad ?? 'Unassigned', total: s.totalTestCases, passed: s.passedTestCases, failed: s.failedTestCases })).sort((a: any, b: any) => b.total - a.total));
+      
+      // FIXED: Removed s.totalPassCount and s.totalFailCount to adhere to strict TestCaseSummary types
+      setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ 
+        name: s.squad ?? 'Unassigned', 
+        total: s.totalTestCases, 
+        passed: s.passedTestCases || 0, 
+        failed: s.failedTestCases || 0 
+      })).sort((a: any, b: any) => b.total - a.total));
+
+      setTeamStatsNew(response.data.map((s: TestCaseSummary) => ({ 
+        name: s.team ?? 'Unassigned', 
+        total: s.totalTestCases, 
+        passed: s.passedTestCases || 0, 
+        failed: s.failedTestCases || 0 
+      })).sort((a: any, b: any) => b.total - a.total));
+
     } catch (error) {
-      console.error(error);
+      console.error('Error fetching test case metrics data:', error);
     }
   };
 

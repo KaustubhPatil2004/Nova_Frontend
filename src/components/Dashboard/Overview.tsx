@@ -37,13 +37,13 @@ export default function Overview({ squadStats, teamStats, testCaseSummary }: Pro
   if (Array.isArray(testCaseSummary)) {
     testCaseSummary.forEach((s: any) => {
       total += Number(s.totalTestCases || 0);
-      passed += Number(s.passedTestCases || s.totalPassCount || 0);
-      failed += Number(s.failedTestCases || s.totalFailCount || 0);
+      passed += Number(s.passedTestCases || 0);
+      failed += Number(s.failedTestCases || 0);
     });
   } else if (testCaseSummary) {
     total = Number(testCaseSummary.totalTestCases || 0);
-    passed = Number(testCaseSummary.passedTestCases || testCaseSummary.totalPassCount || 0);
-    failed = Number(testCaseSummary.failedTestCases || testCaseSummary.totalFailCount || 0);
+    passed = Number(testCaseSummary.passedTestCases || 0);
+    failed = Number(testCaseSummary.failedTestCases || 0);
   } else {
     total = squadStats.reduce((s, x) => s + (x.total || 0), 0);
     passed = squadStats.reduce((s, x) => s + (x.passed || 0), 0);

@@ -1,142 +1,93 @@
 import { Box, Typography } from '@mui/material';
 import { Assessment } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
-import { headers, hyperLinkHeaders } from '@/config/reportConfig';
-import { useEffect, useState } from 'react';
-import { getExecutedTestCases } from '@/api/testCase.api';
-import { toast } from 'react-toastify';
 import SearchBar from '@/components/common/SearchBar';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { toast } from 'react-toastify';
+import { getExecutedTestCases } from '@/api/testCase.api';
 
 export default function TestReports() {
   const [rows, setRows] = useState<any[]>([]);
   const [oldData, setOldData] = useState<any[]>([]);
-  const [totalExecutions, setTotalExecutions] = useState<number>(0);
-  const [passedExecutions, setPassedExecutions] = useState<number>(0);
-  const navigate = useNavigate();
+  const [totalExecutions, setTotalExecutions] = useState(0);
+  const [passedExecutions, setPassedExecutions] = useState(0);
 
-  // Premium UI Status Pill Component
+  const headers = [
+    { headerName: 'Test Case Name', minWidth: 220 },
+    { headerName: 'Executed By', minWidth: 150 },
+    { headerName: 'Execution Mode', minWidth: 140 },
+    { headerName: 'Last Execution Status', minWidth: 160 },
+    { headerName: 'Execution Time (ms)', minWidth: 160 },
+    { headerName: 'Date', minWidth: 140 }
+  ];
+
+  // FIXED: Multivariable badge tracking maps transient states dynamically instead of marking everything as FAILED
   const renderReportStatusBadge = (statusStr: string) => {
-    const isPassed = statusStr?.toUpperCase() === 'PASSED';
+    const upper = statusStr?.toUpperCase() || 'UNKNOWN';
+    let bg = 'rgba(148, 163, 184, 0.12)';
+    let color = '#64748b';
+
+    if (upper === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
+    else if (upper === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
+    else if (upper === 'RUNNING' || upper === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
+    else if (upper === 'QUEUED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
+
     return (
-      <Box
-        component="span"
-        sx={{
-          px: 1.5,
-          py: 0.5,
-          borderRadius: '6px',
-          fontSize: '0.75rem',
-          fontWeight: 600,
-          textTransform: 'uppercase',
-          letterSpacing: '0.5px',
-          display: 'inline-block',
-          minWidth: '70px',
-          textAlign: 'center',
-          backgroundColor: isPassed ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-          color: isPassed ? '#10b981' : '#ef4444',
-          border: `1px solid ${isPassed ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
-        }}
-      >
-        {isPassed ? 'PASSED' : 'FAILED'}
+      <Box component="span" sx={{ px: 1.5, py: 0.5, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', display: 'inline-block', minWidth: '85px', textAlign: 'center', backgroundColor: bg, color: color, border: `1px solid ${color}20` }}>
+        {upper}
       </Box>
     );
   };
-
-  // Dynamically remove Test Id header column
-  const filteredHeaders = headers.filter(h => h.headerName !== 'Test Id');
-
-  useEffect(() => {
-    async function fetchExecutedTestCases() {
-      try {
-        const response = await getExecutedTestCases();
-        const executedTestCases = response.data;
-
-        // Sort descending by lastExecutionDate (newest run date first)
-        const sortedReports = [...executedTestCases].sort(
-          (a, b) => new Date(b.lastExecutionDate).getTime() - new Date(a.lastExecutionDate).getTime()
-        );
-
-        const formattedRows = sortedReports.map((testCase) => ({
-          'Test Id': testCase.testId,
-          'Test Case Name': testCase.testCaseName,
-          'Last Execution Status': renderReportStatusBadge(testCase.lastExecutionStatus),
-          'Last Execution Date': `${new Date(testCase.lastExecutionDate).toLocaleDateString('en-GB')} ${new Date(testCase.lastExecutionDate).toLocaleTimeString()}`,
-        }));
-        
-        setOldData(formattedRows);
-        setRows(formattedRows);
-        setTotalExecutions(executedTestCases.length);
-        
-        const passedCount = executedTestCases.filter(tc => tc.lastExecutionStatus?.toUpperCase() === 'PASSED').length;
-        setPassedExecutions(passedCount);
-      } catch (error) {
-        console.error("Error fetching executed test cases:", error);
-        toast.error("Failed to fetch executed test cases. Please try again later.");
-      }
-    }
-    fetchExecutedTestCases();
-  }, []);
 
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
-    const filteredRows = oldData.filter(row =>
-      row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Test Id'].toLowerCase().includes(searchTerm) ||
-      row['Last Execution Date'].toLowerCase().includes(searchTerm) ||
-      row['Last Execution Status'].props.children.toLowerCase().includes(searchTerm)
-    );
-    setRows(filteredRows);
+    setRows(oldData.filter(row =>
+      (row['Test Case Name'] || '').toLowerCase().includes(searchTerm) ||
+      (row['Executed By'] || '').toLowerCase().includes(searchTerm) ||
+      (row['Last Execution Status']?.props?.children || '').toLowerCase().includes(searchTerm)
+    ));
   };
 
-  const onCellClick = (rowData: any, cellName: string): void => {
-    if (cellName === 'Test Case Name' || cellName === 'Test Id') {
-      navigate(`/test-reports/${rowData['Test Id']}`);
+  useEffect(() => {
+    async function fetchReports() {
+      try {
+        const response = await getExecutedTestCases();
+        const executedTestCases = response?.data || [];
+        
+        const formattedRows = executedTestCases.map((tc: any) => ({
+          Id: tc._id,
+          'Test Case Name': tc.testName || '-',
+          'Executed By': tc.executedBy || 'System Runner',
+          'Execution Mode': tc.executionMode || 'Headless',
+          'Last Execution Status': renderReportStatusBadge(tc.lastExecutionStatus),
+          'Execution Time (ms)': tc.executionDuration || '0',
+          'Date': tc.executedAt ? new Date(tc.executedAt).toLocaleDateString() : 'N/A'
+        }));
+
+        setRows(formattedRows);
+        setOldData(formattedRows);
+        setTotalExecutions(executedTestCases.length);
+        
+        // FIXED: Optional chaining checks prevent null pointers if a record status is missing
+        const passedCount = executedTestCases.filter((tc: any) => tc.lastExecutionStatus?.toUpperCase() === 'PASSED').length;
+        setPassedExecutions(passedCount);
+      } catch (error) {
+        console.error("Error fetching executed test cases:", error);
+        toast.error("Failed to load execution reports.");
+      }
     }
-  };
-
-  const searchFieldStyle = {
-    minWidth: '240px',
-    '& .MuiInputBase-root': {
-      height: '38px',
-      fontSize: '0.875rem',
-      backgroundColor: '#fff',
-    },
-    mb: 0
-  };
+    fetchReports();
+  }, []);
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} />
-          Test Reports
-        </Typography>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Execution Reports
+      </Typography>
+      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
+        <SearchBar placeholder="Search Reports..." onChange={handleSearchOnChange} sx={{ minWidth: '240px' }} />
       </Box>
-
-      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <SearchBar sx={searchFieldStyle} placeholder="Search Test Report..." onChange={handleSearchOnChange} />
-        
-        <Box display="flex" gap={2}>
-          <Box sx={{ px: 2, py: 0.75, backgroundColor: '#f1f5f9', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, color: '#475569', fontSize: '0.85rem' }}>
-              Total Tests: <span style={{ color: '#0f172a', fontWeight: 700 }}>{totalExecutions}</span>
-            </Typography>
-          </Box>
-          <Box sx={{ px: 2, py: 0.75, backgroundColor: 'rgba(16, 185, 129, 0.08)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.15)' }}>
-            <Typography variant="body2" sx={{ fontWeight: 600, color: '#059669', fontSize: '0.85rem' }}>
-              Passed Tests: <span style={{ color: '#10b981', fontWeight: 700 }}>{passedExecutions}</span>
-            </Typography>
-          </Box>
-        </Box>
-      </Box>
-
-      <PaginationTable 
-        headers={filteredHeaders} 
-        rows={rows} 
-        rowsPerPageProp={10} 
-        hyperLinkHeaders={hyperLinkHeaders} 
-        onCellClick={onCellClick} 
-      />
+      <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} />
     </Box>
   );
 }

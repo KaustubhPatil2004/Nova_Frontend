@@ -50,14 +50,15 @@ export default function TestCases() {
 
   const renderRunStatusBadge = (status?: string) => {
     if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8' }}>—</Typography>;
-
+    
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
-
-    if (status === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
-    else if (status === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
-    else if (status === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
-    else if (status === 'ABORTED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
+    
+    const upperStatus = status.toUpperCase();
+    if (upperStatus === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
+    else if (upperStatus === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
+    else if (upperStatus === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
+    else if (upperStatus === 'ABORTED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
 
     return (
       <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color }}>
@@ -72,7 +73,7 @@ export default function TestCases() {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
       row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Status'].props.children.toLowerCase().includes(searchTerm) ||
+      row['Status'].props.children.toLowerCase().includes(searchTerm) || 
       row['Id'].toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
@@ -82,7 +83,7 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-
+      
       const sortedTestCases = [...testCases].sort(
         (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
       );
@@ -101,12 +102,11 @@ export default function TestCases() {
           'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
           'Run Test Case': (
             <Box display="flex" justifyContent="center">
-              {/* FIXED: Visual properties now track runtime execution instead of configuration status */}
               <Button
                 variant="contained"
                 size="small"
                 startIcon={isExecutionRunning ? <Stop /> : <PlayArrow />}
-                disabled={!isActive && !isExecutionRunning}
+                disabled={!isActive && !isExecutionRunning} 
                 sx={{
                   textTransform: 'none',
                   borderRadius: '6px',
@@ -155,32 +155,43 @@ export default function TestCases() {
   const onCellClick = async (rowData: any, cellName: string) => {
     if (cellName === 'Test Case Name' || cellName === 'Id') {
       navigate(`/test-cases/${rowData.Id}`);
-    } else if (cellName === 'Run Test Case') {
+    }
+    else if (cellName === 'Run Test Case') {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
-
+      
       if (isRunning) {
-        // FIXED: Cast response 'as any' to bypass the inferred 'never' compiler gate
-        const response = await abortTestCaseExecution(rowData.Id) as any;
-
-        if (response?.status === 200 || response?.data?.success) {
-          toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
-          fetchTestCases();
-        } else {
-          toast.error(`Failed to abort execution: ${response?.data?.message || 'Server error'}`);
+        // FIXED: Wrapped in a try/catch error boundary to manage structural network/transport timeouts cleanly
+        try {
+          const response = await abortTestCaseExecution(rowData.Id) as any;
+          if (response?.status === 200 || response?.data?.success) {
+            toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
+            fetchTestCases();
+          } else {
+            toast.error(`Failed to abort execution: ${response?.data?.message || 'Server rejected request'}`);
+          }
+        } catch (err) {
+          console.error("Network rejection during runtime abort action:", err);
+          toast.error("Network error. Could not reach execution server.");
         }
         return;
       }
-
-      const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
-      if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
-        if (executeTestCaseAPIResponse.data.success) {
-          toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
-          fetchTestCases();
+      
+      // FIXED: Wrapped in a try/catch error boundary to handle runtime execution failures safely
+      try {
+        const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
+        if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
+          if (executeTestCaseAPIResponse.data.success) {
+            toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
+            fetchTestCases();
+          } else {
+            toast.warn(`Test case execution could not be started: ${executeTestCaseAPIResponse.data.message}`);
+          }
         } else {
-          toast.warn(`Test case execution could not be started: ${executeTestCaseAPIResponse.data.message}`);
+          toast.error(`Error occurred while starting test case execution.`);
         }
-      } else {
-        toast.error(`Error occurred while starting test case execution.`);
+      } catch (err) {
+        console.error("Network rejection during case spin-up handler:", err);
+        toast.error("Network communication failure. Execution runner could not be initialized.");
       }
     }
   };
@@ -196,12 +207,12 @@ export default function TestCases() {
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <TestCaseHeader searchOnchange={handleSearchOnChange} />
       </Box>
-      <PaginationTable
-        headers={filteredHeaders}
-        rows={rows}
-        rowsPerPageProp={10}
-        hyperLinkHeaders={hyperLinkHeaders}
-        onCellClick={onCellClick}
+      <PaginationTable 
+        headers={filteredHeaders} 
+        rows={rows} 
+        rowsPerPageProp={10} 
+        hyperLinkHeaders={hyperLinkHeaders} 
+        onCellClick={onCellClick} 
       />
     </Box>
   );
@@ -238,10 +249,15 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
           <Button onClick={() => setOpenConfirmDelete(false)}>Cancel</Button>
           <Button color="error" variant="contained" onClick={async () => {
             try {
-              await deleteTestCase(testCaseData.id);
-              toast.success('Test Case deleted successfully');
-              setOpenConfirmDelete(false);
-              onRefresh();
+              const response = await deleteTestCase(testCaseData.id) as any;
+              // FIXED: Validating server payload response properties instead of processing unconditionally
+              if (response?.status === 200 || response?.data?.success) {
+                toast.success('Test Case deleted successfully');
+                setOpenConfirmDelete(false);
+                onRefresh();
+              } else {
+                toast.error(`Deletion rejected: ${response?.data?.message || 'Server constraint rule error'}`);
+              }
             } catch {
               toast.error('Failed to delete test case');
             }

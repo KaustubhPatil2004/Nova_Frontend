@@ -5,10 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
+import { getAllTestCases, deleteTestCase } from '@/api/testCase.api'; // Cleaned unused API imports
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
-import { ApiResponse } from '@/utils/api-client';
-import { executeTestCaseResponse } from '@/types/testCase.types';
 import CloneTestCaseModal from '@/components/TestCase/CloneTestCaseModal';
 
 interface EditTestCaseProp {

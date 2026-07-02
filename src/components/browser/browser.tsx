@@ -8,20 +8,17 @@ import {
     Select,
     MenuItem,
     FormControl,
-    InputLabel,
     Chip,
     IconButton,
     Tooltip,
     Alert,
     CircularProgress,
-    Divider,
     Stack,
     InputAdornment
 } from '@mui/material';
 import {
     Refresh as RefreshIcon,
     Screenshot as ScreenshotIcon,
-    OpenInNew as OpenIcon,
     ArrowBack as BackIcon,
     PowerSettingsNew as PowerSettingsNewIcon,
     Close,
@@ -94,7 +91,7 @@ export function Browser({
 
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
     const [currentUrl, setCurrentUrl] = useState(url);
-    const [currentContext, setCurrentContext] = useState(context);
+    const [currentContext] = useState(context);
     const [canvasWidth, setCanvasWidth] = useState(1280);
     const [canvasHeight, setCanvasHeight] = useState(800);
     const [isLoading, setIsLoading] = useState(false);

@@ -12,7 +12,6 @@ import SearchBar from '@/components/common/SearchBar';
 import { debounce } from '@/utils/debounce';
 import { ArrowBack } from '@mui/icons-material';
 
-
 const getStatusChipColor = (status: string) => {
   switch (status) {
     case 'PASSED':
@@ -56,6 +55,9 @@ export default function SuiteExecutionHistory() {
   const [buildUrl, setBuildUrl] = useState<string>("");
   const [searchParams] = useSearchParams();
   const runId = searchParams.get("runId");
+  
+  // FIXED: Track the search text state to cleanly resolve defaultValue issues
+  const [searchValue, setSearchValue] = useState<string>(runId || "");
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -83,9 +85,9 @@ export default function SuiteExecutionHistory() {
           'Date': new Date(execution.updatedAt).toLocaleString(),
           'Trigger': execution.trigger || '-',
           'Status': <Chip label={execution.status} color={getStatusChipColor(execution.status)} size="small" />,
-          'Pass %': (execution.passedCount / execution.totalTestCases) * 100, // Placeholder, replace with actual value if available
-          'Failed': execution.failedCount, // Placeholder, replace with actual value if available
-          'Duration': getTimeDiffInMinSec(execution.createdAt, execution.completedAt), // Placeholder, replace with actual value if available
+          'Pass %': (execution.passedCount / execution.totalTestCases) * 100, 
+          'Failed': execution.failedCount, 
+          'Duration': getTimeDiffInMinSec(execution.createdAt, execution.completedAt), 
           '_id': execution._id,
         }
       });
@@ -102,7 +104,6 @@ export default function SuiteExecutionHistory() {
         }
         return row['Status'].props.label.toLowerCase() === statusFilter.id;
       });
-      console.log("Formatted Rows:", formattedRows);
       setRows(formattedRows);
     }
   }, [suiteExecutionHistory, triggerFilter, statusFilter]);
@@ -110,28 +111,22 @@ export default function SuiteExecutionHistory() {
   useEffect(() => {
     if (runId && suiteExecutionHistory) {
       handleSearchChange(runId.toLocaleLowerCase());
+      setSearchValue(runId);
     }
   }, [runId, suiteExecutionHistory]);
 
   const onRowClick = (rowData: any) => {
-    console.log("Row clicked:", rowData);
     setSelectedExecution(suiteExecutionHistory?.find(execution => execution._id === rowData['_id']) || null);
     setIsDrawerOpen(true);
   }
 
   const filterByTrigger = (triggerContext: contextOption | null) => {
-    console.log("Filtering by trigger:", triggerContext);
-    if (!triggerContext) {
-      return;
-    }
+    if (!triggerContext) return;
     setTriggerFilter(triggerContext);
   }
 
   const filterByStatus = (statusContext: contextOption | null) => {
-    console.log("Filtering by status:", statusContext);
-    if (!statusContext) {
-      return;
-    }
+    if (!statusContext) return;
     setStatusFilter(statusContext);
   }
 
@@ -147,9 +142,9 @@ export default function SuiteExecutionHistory() {
           'Date': new Date(execution.updatedAt).toLocaleString(),
           'Trigger': execution.trigger || '-',
           'Status': <Chip label={execution.status} color={getStatusChipColor(execution.status)} size="small" />,
-          'Pass %': (execution.passedCount / execution.totalTestCases) * 100, // Placeholder, replace with actual value if available
-          'Failed': execution.failedCount, // Placeholder, replace with actual value if available
-          'Duration': getTimeDiffInMinSec(execution.createdAt, execution.completedAt), // Placeholder, replace with actual value if available
+          'Pass %': (execution.passedCount / execution.totalTestCases) * 100, 
+          'Failed': execution.failedCount, 
+          'Duration': getTimeDiffInMinSec(execution.createdAt, execution.completedAt), 
           '_id': execution._id,
         }
       });
@@ -157,7 +152,6 @@ export default function SuiteExecutionHistory() {
     }
   }
 
-  // Ensure debounced function updates when suiteExecutionHistory changes
   const debouncedHandleSearch = useCallback(
     debounce((value: string) => {
       handleSearchChange(value.trim().toLowerCase());
@@ -167,103 +161,106 @@ export default function SuiteExecutionHistory() {
 
   if (!suiteExecutionHistory || suiteExecutionHistory.length === 0) {
     return (
-      <Box sx={{ p: 2 }} display={"flex"} alignItems={"center"}>
-        <ArrowBack sx={{ mr: 1, cursor: 'pointer', color: 'primary.main', '&:hover': { color: 'primary.dark' } }} onClick={() => navigate(-1)} />
+      <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh', display: 'flex', alignItems: 'center', fontFamily: 'Segoe UI' }}>
+        <ArrowBack sx={{ mr: 1.5, cursor: 'pointer', color: '#0f172a', '&:hover': { color: '#2563eb' } }} onClick={() => navigate(-1)} />
         No execution history available for this test suite.
       </Box>
     )
   }
+
   return (
-    <Box sx={{ p: 3 }}>
-      <Paper sx={{ p: 2, mb: 2 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      {/* Dynamic Header Metrics Dashboard Card */}
+      <Paper elevation={0} sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <Box>
-              <Typography variant="h5" sx={{ fontWeight: 600 }}>
-                {suiteExecutionHistory?.[0]?.suiteName}
-              </Typography>
-            </Box>
+            <ArrowBack sx={{ cursor: 'pointer', color: '#0f172a', '&:hover': { color: '#2563eb' } }} onClick={() => navigate(-1)} />
+            <Typography variant="h5" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b' }}>
+              {suiteExecutionHistory?.[0]?.suiteName}
+            </Typography>
             <Chip
               label={suiteExecutionHistory?.[0]?.status}
               color={getStatusChipColor(suiteExecutionHistory?.[0]?.status || '')}
               size="small"
+              sx={{ fontWeight: 600, borderRadius: '6px' }}
             />
           </Box>
         </Box>
-        <Divider sx={{ my: 2 }} />
+        <Divider sx={{ my: 2, borderColor: '#f1f5f9' }} />
 
-        {/* Suite Details */}
+        {/* Dynamic Metadata Split Grid */}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
           <Box>
-            <Typography variant="caption" color="text.secondary">Team</Typography>
-            <Typography variant="body2">{suiteExecutionHistory?.[0]?.team || '-'}</Typography>
+            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Team</Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.team || '-'}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Squad</Typography>
-            <Typography variant="body2">{suiteExecutionHistory?.[0]?.squad || '-'}</Typography>
+            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Squad</Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.squad || '-'}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Last Run At</Typography>
-            <Typography variant="body2">
+            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Last Run At</Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>
               {suiteExecutionHistory?.[suiteExecutionHistory?.length - 1]?.updatedAt ? new Date(suiteExecutionHistory?.[suiteExecutionHistory?.length - 1]?.updatedAt).toLocaleString() : 'Never'}
             </Typography>
           </Box>
           <Box>
-            <Typography variant="caption" color="text.secondary">Total Runs</Typography>
-            <Typography variant="body2">
+            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Total Runs</Typography>
+            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>
               {suiteExecutionHistory?.length || 0}
             </Typography>
           </Box>
         </Box>
       </Paper>
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'flex-start', mb: 2, alignItems: 'center' }}>
+
+      {/* Primary Data Grid Card Wrapper */}
+      <Paper elevation={0} sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+        <Box 
+          sx={{ 
+            display: 'flex', 
+            justifyContent: 'flex-start', 
+            mb: 3, 
+            alignItems: 'center',
+            gap: 2,
+            // Standardized form fields height control mappings
+            '& .MuiOutlinedInput-root': {
+                height: '35px !important',
+                borderRadius: '6px !important',
+                fontFamily: 'Segoe UI',
+                fontSize: '0.85rem'
+            },
+            '& .MuiInputLabel-root': {
+                fontFamily: 'Segoe UI',
+                fontSize: '0.85rem',
+                transform: 'translate(14px, 8px) scale(1)', 
+                '&.MuiInputLabel-shrink': { transform: 'translate(14px, -8px) scale(0.75)' }
+            }
+          }}
+        >
+          {/* FIXED: Swapped 'defaultValue' for strict state controlled 'value' flag */}
           <SearchBar
-            placeholder="Search Suite Executions"
-            onChange={(e) => debouncedHandleSearch(e.target.value)}
-            sx={{
-              width: '200px',
-              mr: 2,
-              mt: 0.2,
-              height: '37px',
-              '& .MuiInputBase-root': {
-                height: '37px',
-                fontSize: '0.800rem',
-              },
+            placeholder="Search Suite Executions..."
+            value={searchValue}
+            onChange={(e) => {
+              setSearchValue(e.target.value);
+              debouncedHandleSearch(e.target.value);
             }}
-            defaultValue={runId ? runId : undefined}
-          />
-
-          <SearchableDropdown
-            label="Filter by Status"
-            data={[
-              { label: 'All', id: 'all' },
-              { label: 'Passed', id: 'passed' },
-              { label: 'Failed', id: 'failed' },
-            ]}
-            onSelect={filterByStatus}
-            selectedValue={statusFilter}
             sx={{
-              padding: 0.5
+              width: '240px',
+              height: '35px',
+              '& .MuiInputBase-root': { height: '35px', borderRadius: '6px' },
             }}
           />
 
-          <SearchableDropdown
-            label="Filter by Trigger"
-            data={[
-              { label: 'All', id: 'all' },
-              { label: 'Manual', id: 'manual' },
-              { label: 'Scheduled', id: 'scheduled' },
-              { label: 'CI/CD', id: 'cicd' },
-              { label: 'API', id: 'api' },
-            ]}
-            onSelect={filterByTrigger}
-            selectedValue={triggerFilter}
-            sx={{
-              padding: 0.5
-            }}
-          />
+          <Box sx={{ width: '200px' }}>
+            <SearchableDropdown label="Filter by Status" data={[{ label: 'All', id: 'all' }, { label: 'Passed', id: 'passed' }, { label: 'Failed', id: 'failed' }]} onSelect={filterByStatus} selectedValue={statusFilter} />
+          </Box>
+
+          <Box sx={{ width: '200px' }}>
+            <SearchableDropdown label="Filter by Trigger" data={[{ label: 'All', id: 'all' }, { label: 'Manual', id: 'manual' }, { label: 'Scheduled', id: 'scheduled' }, { label: 'CI/CD', id: 'cicd' }, { label: 'API', id: 'api' }]} onSelect={filterByTrigger} selectedValue={triggerFilter} />
+          </Box>
         </Box>
+
         <PaginationTable
           headers={headers}
           rows={rows}

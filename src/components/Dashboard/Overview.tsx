@@ -9,7 +9,7 @@ type Props = {
   testCaseSummary: any | Array<{ totalTestCases?: number; totalPassCount?: number; totalFailCount?: number; team?: string; squad?: string }>;
 };
 
-export default function Overview({ squadStats, teamStats, testCaseSummary }: Props) {
+export default function Overview({ squadStats, testCaseSummary }: Props) {
   // FIX: React hooks moved to the top before conditional returns
   const [hovered, setHovered] = useState<GroupStat | null>(null);
   

@@ -1,4 +1,4 @@
-import { Box, Chip, Typography, Link } from '@mui/material';
+import { Box, Typography, Link } from '@mui/material'; // Cleaned unused 'Chip' import
 import { Assessment } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { headers, hyperLinkHeaders } from '@/config/reportConfig';

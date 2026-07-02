@@ -1,21 +1,11 @@
 import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  TextField,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Dialog, DialogTitle, DialogContent, DialogActions, Button, TextField, Stack, Typography } from "@mui/material";
 import SearchableDropdown from "../common/SearchableDropdown";
 import { ActionParameters, ActionSummary } from "@/types/testAction.types";
 import { contextOption } from "@/types/context.types";
 import { StepItemType } from "@/types/testCase.types";
-import { getGlobalProperties } from "@/api/globalProperties.api";  // ADD THIS
-import { GlobalProperty } from "@/types/globalProperty";           // ADD THIS
-
+import { getGlobalProperties } from "@/api/globalProperties.api";  
+import { GlobalProperty } from "@/types/globalProperty";           
 
 interface Props {
   open: boolean;
@@ -26,34 +16,20 @@ interface Props {
   existingSteps: StepItemType[];
 }
 
-const EditStepModal: React.FC<Props> = ({
-  open,
-  onClose,
-  selectedStep,
-  onUpdate,
-  allActions,
-  existingSteps,
-}) => {
-  const [action, setAction] = useState<{ _id: string; name: string }>({
-    _id: "",
-    name: "",
-  });
-
+const EditStepModal: React.FC<Props> = ({ open, onClose, selectedStep, onUpdate, allActions, existingSteps }) => {
+  const [action, setAction] = useState<{ _id: string; name: string }>({ _id: "", name: "" });
   const [parameters, setParameters] = useState<ActionParameters[]>([]);
   const [exisitngOutputParams, setExistingOutputParams] = useState<{ label: string; id: string }[]>([]);
-    const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);  // ADD THIS
+  const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);  
 
-    useEffect(() => {
+  useEffect(() => {
     const fetchGlobalProperties = async () => {
       const response = await getGlobalProperties();
-      if (response.data?.data) {
-        setGlobalProperties(response.data.data);
-      }
+      if (response.data?.data) { setGlobalProperties(response.data.data); }
     };
     fetchGlobalProperties();
   }, []);
 
-  // Pre-fill values when modal opens
   useEffect(() => {
     if (selectedStep) {
       setAction(selectedStep.action);
@@ -64,8 +40,6 @@ const EditStepModal: React.FC<Props> = ({
   const onActionSelect = (option: contextOption | null) => {
     if (option) {
       setAction({ _id: option.id, name: option.label });
-
-      // Load default parameters for selected action
       const params = allActions.find((a) => a._id === option.id)?.parameters || [];
       setParameters(params);
     }
@@ -85,22 +59,14 @@ const EditStepModal: React.FC<Props> = ({
   const onOutputParameterSelect = (option: contextOption | null) => {
     if (option) {
       const isGlobal = option.id.startsWith('global__');
-      const outputParameterActionId = isGlobal
-        ? undefined
-        : option.id.split('__')[0].split('_')[1];
-      const value = isGlobal
-        ? option.id.replace('global__', '')   // save plain name e.g. "BASE_URL"
-        : `${option.label}`;
+      const outputParameterActionId = isGlobal ? undefined : option.id.split('__')[0].split('_')[1];
+      const value = isGlobal ? option.id.replace('global__', '') : `${option.label}`;
       updateParam(option.extraInfo as number, "value", value, outputParameterActionId);
-      console.log("Selected output parameter:", option);
     }
-  }
-
+  };
 
   useEffect(() => {
     const selectedStepIndex = existingSteps.findIndex(step => step.id.includes(selectedStep.action._id));
-    console.log("Selected Step Index:", selectedStep);
-    console.log("Existing Steps:", existingSteps);
     const outputParams = existingSteps
       .filter((_step, index) => index < selectedStepIndex)
       .flatMap(step =>
@@ -108,46 +74,27 @@ const EditStepModal: React.FC<Props> = ({
           .filter(p => p.paramType === "output" || p.paramType === "inputoutput")
           .map(p => ({ label: `${step.action}->${p.name}`, id: `${step.id}__${p.name}` }))
       );
-    console.log("Output Params:", outputParams);
-    const globalParams = globalProperties.map(gp => ({
-      label: `${gp.globalProperty} | GLOBAL`,
-      id: `global__${gp.globalProperty}`,
-    }));
-
+    const globalParams = globalProperties.map(gp => ({ label: `${gp.globalProperty} | GLOBAL`, id: `global__${gp.globalProperty}` }));
     setExistingOutputParams([...outputParams, ...globalParams]);
   }, [existingSteps, selectedStep, globalProperties]);
 
-
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Edit Step</DialogTitle>
-
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: '10px' } }}>
+      <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700 }}>Edit Step</DialogTitle>
       <DialogContent>
         <Stack spacing={2} mt={1}>
-          {/* Action dropdown does NOT need pre-selected value inside SearchableDropdown */}
           <SearchableDropdown
             label="Action Name"
-            data={allActions.map((a) => ({
-              label: a.actionName,
-              id: a._id,
-            }))}
+            data={allActions.map((a) => ({ label: a.actionName, id: a._id }))}
             onSelect={onActionSelect}
             selectedValue={{ label: action.name, id: action._id }}
           />
-
-          <Typography variant="subtitle2">Parameters:</Typography>
-
+          <Typography variant="subtitle2" sx={{ fontFamily: 'Segoe UI', fontWeight: 600, color: '#475569' }}>Parameters:</Typography>
           {parameters.map((p, idx) => {
             if (p.paramType === "input" || p.paramType === "inputoutput")
               return (
-                <Stack key={idx} direction="row" spacing={1}>
-                  <TextField label="Name" value={p.name} disabled fullWidth />
-                  {/* <TextField
-                  label="Value"
-                  value={p.value}
-                  onChange={(e) => updateParam(idx, "value", e.target.value)}
-                  fullWidth
-                /> */}
+                <Stack key={idx} direction="row" spacing={1} alignItems="center">
+                  <TextField label="Name" value={p.name} disabled fullWidth size="small" InputProps={{ sx: { fontFamily: 'Segoe UI', backgroundColor: '#f8fafc' } }} />
                   <SearchableDropdown
                     label="Value"
                     data={exisitngOutputParams}
@@ -155,27 +102,15 @@ const EditStepModal: React.FC<Props> = ({
                     allowCustomValue={true}
                     extraProps={idx}
                     selectedValue={p.value ? { label: p.value, id: p.value, extraInfo: idx } : null}
-                    sx={{
-                      width: '100%',
-                      '& .MuiOutlinedInput-root': {
-                        height: "9.5vh"
-                      }
-                    }}
                   />
                 </Stack>
               )
           })}
         </Stack>
-        <Typography variant="caption" color="text.secondary">
-          * Hit Enter after entering a custom value
-        </Typography>
       </DialogContent>
-
-      <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={handleSubmit}>
-          Update
-        </Button>
+      <DialogActions sx={{ p: 2, pt: 0 }}>
+        <Button onClick={onClose} sx={{ textTransform: 'none', fontFamily: 'Segoe UI', color: '#64748b' }}>Cancel</Button>
+        <Button variant="contained" onClick={handleSubmit} sx={{ textTransform: 'none', fontFamily: 'Segoe UI', backgroundColor: '#2563eb', boxShadow: 'none' }}>Update</Button>
       </DialogActions>
     </Dialog>
   );

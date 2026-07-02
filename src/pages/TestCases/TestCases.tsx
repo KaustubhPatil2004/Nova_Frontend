@@ -1,5 +1,5 @@
 import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link } from '@mui/material';
-import { Assessment, CopyAllRounded, Delete } from '@mui/icons-material';
+import { Assessment, CopyAllRounded, Delete, PlayArrow, Stop } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
@@ -25,12 +25,55 @@ export default function TestCases() {
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
+  const renderStatusBadge = (statusStr: string) => {
+    const isActive = statusStr?.toUpperCase() === 'ACTIVE';
+    return (
+      <Box
+        component="span"
+        sx={{
+          px: 1.5,
+          py: 0.5,
+          borderRadius: '6px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          backgroundColor: isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+          color: isActive ? '#10b981' : '#ef4444',
+          border: `1px solid ${isActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`,
+        }}
+      >
+        {statusStr || 'INACTIVE'}
+      </Box>
+    );
+  };
+
+  const renderRunStatusBadge = (status?: string) => {
+    if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8', fontFamily: 'Segoe UI' }}>—</Typography>;
+    
+    let bg = 'rgba(148, 163, 184, 0.12)';
+    let color = '#64748b';
+    
+    const upperStatus = status.toUpperCase();
+    if (upperStatus === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
+    else if (upperStatus === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
+    else if (upperStatus === 'IN_PROGRESS') { bg = 'rgba(59, 130, 246, 0.12)'; color = '#3b82f6'; }
+    else if (upperStatus === 'ABORTED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
+
+    return (
+      <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color, fontFamily: 'Segoe UI' }}>
+        {status}
+      </Box>
+    );
+  };
+
+  const filteredHeaders = headers.filter((h: any) => h.headerName !== 'Id');
+
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
-      row['Test Case Name'].toLowerCase().includes(searchTerm) ||
-      row['Status'].toLowerCase().includes(searchTerm) || 
-      row['Id'].toLowerCase().includes(searchTerm)
+      (row['Test Case Name']?.props?.children || row['Test Case Name'] || '').toString().toLowerCase().includes(searchTerm) ||
+      row['Status'].props.children.toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
   };
@@ -39,40 +82,86 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-      const formattedRows = testCases.map((testCase) => ({
-        Id: testCase._id,
-        'Test Case Name': testCase.testName,
-        Status: testCase.status,
-        'Created At': new Date(testCase.createdAt).toLocaleDateString(),
-        'Modified At': new Date(testCase.modifiedAt).toLocaleDateString(),
-        'Last Run At': testCase.lastRunAt ? new Date(testCase.lastRunAt).toLocaleDateString() : 'N/A',
-        'Last Run Status': testCase.lastRunStatus || 'N/A',
-        'Run Test Case': (
-          <button 
-            style={{ 
-              backgroundColor: testCase.status.toUpperCase() === "ACTIVE" ? "#1bba5d" : "rgb(255 225 60)", 
-              color: 'white' 
-            }}
-          >
-            {testCase.status.toUpperCase() === "ACTIVE" ? "Run" : testCase.status}
-          </button>
-        ),
-        'Edit': (
-          <EditTestCase
-            testCaseData={{
-              id: testCase._id,
-              testCaseName: testCase.testName,
-              description: testCase.description || '',
-            }}
-            onRefresh={fetchTestCases}
-          />
-        ),
-      }));
+      
+      const sortedTestCases = [...testCases].sort(
+        (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
+      );
+
+      const formattedRows = sortedTestCases.map((testCase) => {
+        const isActive = testCase.status?.toUpperCase() === "ACTIVE";
+        const isExecutionRunning = testCase.lastRunStatus === 'IN_PROGRESS';
+
+        return {
+          Id: testCase._id,
+          'Test Case Name': (
+            <Link
+              component="button"
+              variant="body2"
+              onClick={() => navigate(`/test-cases/${testCase._id}`)}
+              sx={{
+                textAlign: 'left',
+                fontFamily: 'Segoe UI',
+                fontSize: '14px',
+                fontWeight: 600,
+                color: '#2a2a2a',
+                textDecoration: 'none',
+                '&:hover': { textDecoration: 'underline', color: '#2563eb' }
+              }}
+            >
+              {testCase.testName}
+            </Link>
+          ),
+          Status: renderStatusBadge(testCase.status),
+          'Created At': new Date(testCase.createdAt).toLocaleDateString(),
+          'Modified At': new Date(testCase.modifiedAt).toLocaleDateString(),
+          'Last Run At': testCase.lastRunAt ? new Date(testCase.lastRunAt).toLocaleDateString() : 'N/A',
+          'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
+          'Run Test Case': (
+            <Box display="flex" justifyContent="center">
+              <Button
+                variant="contained"
+                size="small"
+                startIcon={isExecutionRunning ? <Stop /> : <PlayArrow />}
+                disabled={!isActive && !isExecutionRunning} 
+                sx={{
+                  textTransform: 'none',
+                  borderRadius: '6px',
+                  fontWeight: 600,
+                  boxShadow: 'none',
+                  fontFamily: 'Segoe UI',
+                  backgroundColor: isExecutionRunning ? '#ef4444' : '#10b981',
+                  color: '#fff',
+                  '&:hover': {
+                    backgroundColor: isExecutionRunning ? '#dc2626' : '#059669',
+                    boxShadow: 'none',
+                  },
+                  '&.Mui-disabled': {
+                    backgroundColor: '#e2e8f0',
+                    color: '#94a3b8'
+                  }
+                }}
+              >
+                {isExecutionRunning ? "Abort" : "Run"}
+              </Button>
+            </Box>
+          ),
+          'Edit': (
+            <EditTestCase
+              testCaseData={{
+                id: testCase._id,
+                testCaseName: testCase.testName,
+                description: testCase.description || '',
+              }}
+              onRefresh={fetchTestCases}
+            />
+          ),
+        };
+      });
       setOldData(formattedRows);
       setRows(formattedRows);
     } catch (error) {
       console.error("Error fetching test cases:", error);
-      toast.error("Failed to fetch test cases. Please try again later.");
+      toast.error("Failed to fetch test cases.");
     }
   };
 
@@ -81,42 +170,23 @@ export default function TestCases() {
   }, []);
 
   const onCellClick = async (rowData: any, cellName: string) => {
-    console.log("Cell clicked:", cellName, rowData);
     if (cellName === 'Test Case Name' || cellName === 'Id') {
       navigate(`/test-cases/${rowData.Id}`);
-    }
-    else if (cellName === 'Run Test Case') {
-      const isRunning = rowData['Run Test Case'].props.children !== "Run";
-      if(isRunning){
-        await abortTestCaseExecution(rowData.Id);
-        toast.info(`Test case execution aborted for Test Case: ${rowData['Test Case Name']}`);
-        setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { ...r, 'Last Run Status': 'ABORTED','Run Test Case': <button style={{ backgroundColor: "#1bba5d", color: 'white' }}>Run</button> } : r));
-        return;
-      }
-      const executeTestCaseAPIResponse: ApiResponse<executeTestCaseResponse> = await executeTestCase(rowData.Id);
-      if (executeTestCaseAPIResponse.status === 200 || executeTestCaseAPIResponse.status === 304) {
-        if (executeTestCaseAPIResponse.data.success) {
-          toast.info(`Test case execution started successfully for Test Case: ${rowData['Test Case Name']}`);
-          setRows(prevRows => prevRows.map(r => r.Id === rowData.Id ? { ...r, 'Last Run At': new Date().toLocaleDateString(), 'Last Run Status': 'IN_PROGRESS','Run Test Case': <button style={{ backgroundColor: "rgb(255 225 60)", color: 'white' }}>Cancel</button> } : r));
-        }
-        else{
-          toast.warn(`Test case execution could not be started for Test Case: ${rowData['Test Case Name']}. Reason: ${executeTestCaseAPIResponse.data.message}`);
-        }
-      } else {
-        toast.error(`Error occurred while starting test case execution for Test Case: ${rowData['Test Case Name']}`);
-      }
     }
   };
 
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <Assessment color="primary" />
-        Test Cases
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Test Cases
       </Typography>
-      <TestCaseHeader searchOnchange={handleSearchOnChange} />
+
+      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
+        <TestCaseHeader searchOnchange={handleSearchOnChange} />
+      </Box>
+
       <PaginationTable 
-        headers={headers} 
+        headers={filteredHeaders} 
         rows={rows} 
         rowsPerPageProp={10} 
         hyperLinkHeaders={hyperLinkHeaders} 
@@ -127,137 +197,48 @@ export default function TestCases() {
 }
 
 function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
-  const navigate = useNavigate();
   const [openCloneModal, setOpenCloneModal] = useState(false);
-  const [usageList, _setUsageList] = useState<{ id: string; name: string }[]>([]);
-  const [openUsageModal, setOpenUsageModal] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
-
-  const handleCloneButton = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault(); // Add this
-    setOpenCloneModal(true);
-  };
-
-  const handleDeleteClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault(); // Add this
-    // try {
-    //   const res = await checkTestCaseUsage(testCaseData.id);
-    //   console.log("Check test case usage response: ", res);
-    //   if (res.data.data && res.data.data.length > 0) {
-    //     setUsageList(res.data.data);
-    //     setOpenUsageModal(true);
-    //   } else {
-    //     setOpenConfirmDelete(true);
-    //   }
-    // } catch (error) {
-    //   console.error('Error checking test case usage:', error);
-    //   toast.error('Failed to check test case usage');
-    // }
-    setOpenConfirmDelete(true);
-  };
-
-  const handleConfirmDelete = async () => {
-    try {
-      await deleteTestCase(testCaseData.id);
-      toast.success('Test Case deleted successfully');
-      setOpenConfirmDelete(false);
-      onRefresh();
-    } catch (error) {
-      console.error('Error deleting test case:', error);
-      toast.error('Failed to delete test case');
-    }
-  };
-
-  const handleCloneSave = (_data: {
-    testCaseId: string;
-    testCaseName: string;
-    description: string;
-  }) => {
-    onRefresh();
-    setOpenCloneModal(false);
-    toast.success('Test Case cloned successfully');
-  };
-
-  const handleTestSuiteClick = (testSuiteId: string) => {
-    setOpenUsageModal(false);
-    navigate(`/test-suites/${testSuiteId}`);
-  };
 
   return (
     <>
-      <Box onClick={(e) => e.stopPropagation()}>
-        <IconButton onClick={handleCloneButton}>
-          <CopyAllRounded />
+      <Box onClick={(e) => e.stopPropagation()} display="flex" flexDirection="row" flexWrap="nowrap" justifyContent="center" alignItems="center" sx={{ gap: 0.5 }}>
+        <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b', p: '4px' }}>
+          <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
         </IconButton>
-        <IconButton onClick={handleDeleteClick} color="error">
-          <Delete />
+        <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error" sx={{ p: '4px' }}>
+          <Delete sx={{ fontSize: '1.15rem' }} />
         </IconButton>
 
         <CloneTestCaseModal
           open={openCloneModal}
           onClose={() => setOpenCloneModal(false)}
           testCaseData={testCaseData}
-          onSave={handleCloneSave}
+          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Test Case cloned successfully'); }}
         />
       </Box>
 
-      <Dialog 
-        open={openUsageModal} 
-        onClose={() => setOpenUsageModal(false)}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DialogTitle>Cannot Delete Test Case</DialogTitle>
+      <Dialog open={openConfirmDelete} onClose={() => setOpenConfirmDelete(false)} onClick={(e) => e.stopPropagation()} PaperProps={{ sx: { borderRadius: '10px' } }}>
+        <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
         <DialogContent>
-          <Typography gutterBottom>
-            This test case is used in the following test suites:
-          </Typography>
-          <Box component="ul" sx={{ pl: 2 }}>
-            {usageList.map((ts) => (
-              <li key={ts.id}>
-                <Link
-                  component="button"
-                  variant="body1"
-                  onClick={() => handleTestSuiteClick(ts.id)}
-                  sx={{
-                    cursor: 'pointer',
-                    textDecoration: 'none',
-                    '&:hover': {
-                      textDecoration: 'underline',
-                    },
-                  }}
-                >
-                  {ts.name}
-                </Link>
-              </li>
-            ))}
-          </Box>
+          <Typography sx={{ fontFamily: 'Segoe UI', fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenUsageModal(false)}>Close</Button>
-        </DialogActions>
-      </Dialog>
-
-      <Dialog 
-        open={openConfirmDelete} 
-        onClose={() => setOpenConfirmDelete(false)}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <DialogTitle>Confirm Delete</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            This test case will be soft deleted and marked as inactive.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpenConfirmDelete(false)}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={handleConfirmDelete}>
-            Delete
-          </Button>
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={async () => {
+            try {
+              const response = await deleteTestCase(testCaseData.id) as any;
+              if (response?.status === 200 && response?.data?.success) {
+                toast.success('Test Case deleted successfully');
+                setOpenConfirmDelete(false);
+                onRefresh();
+              } else {
+                toast.error(`Deletion rejected: ${response?.data?.message || 'Server error'}`);
+              }
+            } catch {
+              toast.error('Failed to delete test case');
+            }
+          }} sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}>Delete</Button>
         </DialogActions>
       </Dialog>
     </>

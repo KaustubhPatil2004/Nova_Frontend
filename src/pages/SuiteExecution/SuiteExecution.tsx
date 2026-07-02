@@ -1,82 +1,125 @@
-import { Box, Typography } from '@mui/material';
-import { PlayArrowOutlined } from '@mui/icons-material';
+import { Box, Typography, Link } from '@mui/material';
+import { PlayCircleOutline } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import SearchBar from '@/components/common/SearchBar';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { toast } from 'react-toastify';
 import { getAllTestSuites } from '@/api/testSuite.api';
-import { executionHyperLinkHeaders } from '@/config/suiteExecutionConfig';
-import { executionHeaders } from '@/config/suiteExecutionConfig';
 
 export default function SuiteExecution() {
   const [rows, setRows] = useState<any[]>([]);
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
+  const headers = [
+    { headerName: 'Suite Name', minWidth: 200 },
+    { headerName: 'Squad', minWidth: 140 },
+    { headerName: 'Execution Order', minWidth: 150 },
+    { headerName: 'Status', minWidth: 130 }
+  ];
+
+  const hyperLinkHeaders = [{ headerName: 'Suite Name', sxStyle: {} }];
+
+  const renderStatusBadge = (statusStr: string) => {
+    const isActive = statusStr?.toUpperCase() === 'ACTIVE';
+    const isRunning = statusStr?.toUpperCase() === 'RUNNING';
+    
+    let bg = 'rgba(148, 163, 184, 0.12)';
+    let color = '#64748b';
+
+    if (isActive) {
+      bg = 'rgba(16, 185, 129, 0.12)';
+      color = '#10b981';
+    } else if (isRunning) {
+      bg = 'rgba(59, 130, 246, 0.12)';
+      color = '#3b82f6';
+    }
+
+    return (
+      <Box 
+        component="span" 
+        sx={{ 
+          px: 1.5, 
+          py: 0.5, 
+          borderRadius: '6px', 
+          fontSize: '0.75rem', 
+          fontWeight: 600, 
+          textTransform: 'uppercase', 
+          letterSpacing: '0.5px',
+          backgroundColor: bg, 
+          color: color 
+        }}
+      >
+        {statusStr || 'INACTIVE'}
+      </Box>
+    );
+  };
+
+  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const searchTerm = event.target.value.toLowerCase();
+    setRows(oldData.filter(row =>
+      (row['Suite Name']?.props?.children || '').toString().toLowerCase().includes(searchTerm) ||
+      (row['Squad'] || '').toLowerCase().includes(searchTerm) || 
+      (row['Status']?.props?.children || '').toLowerCase().includes(searchTerm)
+    ));
+  };
+
   useEffect(() => {
     async function fetchExecutedSuites() {
       try {
         const response = await getAllTestSuites();
-        const testSuites = response.data.data;
-        const formattedRows = testSuites.map((suite) => ({
-          'Id': suite._id,
-          'Suite Name': suite.name,
-          'Execution Order': suite.executionOrder,
-          'Status': suite.status,
-          'Squad': suite.squad,
-        }));
-        setOldData(formattedRows);
-        setRows(formattedRows);
+        const suiteList = response?.data?.data || response?.data || [];
+        
+        if (Array.isArray(suiteList)) {
+          const formattedRows = suiteList.map((suite: any) => {
+            const targetReportId = suite.lastReportId || suite.reportId || suite.latestReportId || suite._id;
+            return {
+              Id: suite._id,
+              lastReportId: targetReportId,
+              'Suite Name': (
+                <Link
+                  component="button"
+                  variant="body2"
+                  onClick={() => navigate(`/suite-execution/${targetReportId}`)}
+                  sx={{
+                    textAlign: 'left',
+                    fontFamily: 'Segoe UI',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    color: '#2a2a2a',
+                    textDecoration: 'none',
+                    '&:hover': { textDecoration: 'underline', color: '#2563eb' }
+                  }}
+                >
+                  {suite.name || suite.suiteName || '-'}
+                </Link>
+              ),
+              Squad: suite.squad || 'Unassigned',
+              'Execution Order': suite.executionOrder !== undefined && suite.executionOrder !== null ? suite.executionOrder : '-',
+              Status: renderStatusBadge(suite.status)
+            };
+          });
+          setRows(formattedRows);
+          setOldData(formattedRows);
+        }
       } catch (error) {
-        console.error("Error fetching executed test cases:", error);
-        toast.error("Failed to fetch executed test cases. Please try again later.");
+        console.error("Error syncing suites:", error);
       }
     }
     fetchExecutedSuites();
-  }, []);
+  }, [navigate]);
 
-  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const searchTerm = event.target.value.toLowerCase();
-    const filteredRows = oldData.filter(row =>
-      row['Suite Name'].toLowerCase().includes(searchTerm) ||
-      row['Id'].toLowerCase().includes(searchTerm) ||
-      row['Status'].toLowerCase().includes(searchTerm) ||
-      row['Squad'].toLowerCase().includes(searchTerm) || 
-      row['Execution Order'].toString().toLowerCase().includes(searchTerm)
-    );
-    console.log("Filtered Rows:", filteredRows);
-    setRows(filteredRows);
-  }
-
-  const onCellClick = (rowData: any, cellName: string): void => {
-    if (cellName === 'Name' || cellName === 'Id') {
-      navigate(`/suite-execution/${rowData['Id']}`);
-    }
-  }
-
-  const searchFieldStyle = {
-    minWidth: '150px',
-    '& .MuiInputBase-root': {
-      height: '35px', // Example height
-      fontSize: '0.85rem',
-    },
-    '& .MuiInputLabel-root.Mui-focused': {
-      color: 'blue',         // label color when focused
-    },
-    mb: 2
-  }
   return (
-    <Box sx={{ p: 2 }}>
-      <Typography variant="h5" component="h1" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        <PlayArrowOutlined color="primary" />
-        Suite Executions
+    <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
+      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <PlayCircleOutline sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Suite Executions
       </Typography>
-      <Box sx={{ display: 'flex', alignItems: 'flex-start', alignContent: 'center' }}>
-        <SearchBar sx={searchFieldStyle} placeholder="Search Test Execution" onChange={handleSearchOnChange} />
+      
+      <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
+        <SearchBar placeholder="Search Suite Executions..." onChange={handleSearchOnChange} sx={{ minWidth: '240px', '& .MuiInputBase-root': { height: '35px', borderRadius: '20px' } }} />
       </Box>
-
-      <PaginationTable headers={executionHeaders} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={executionHyperLinkHeaders} onCellClick={onCellClick} />
+      
+      <PaginationTable headers={headers} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} />
     </Box>
   );
 }

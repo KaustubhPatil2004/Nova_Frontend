@@ -15,7 +15,8 @@ import {
     Alert,
     CircularProgress,
     Divider,
-    Stack
+    Stack,
+    InputAdornment
 } from '@mui/material';
 import {
     Refresh as RefreshIcon,
@@ -23,7 +24,8 @@ import {
     OpenInNew as OpenIcon,
     ArrowBack as BackIcon,
     PowerSettingsNew as PowerSettingsNewIcon,
-    Close
+    Close,
+    Language as GlobeIcon
 } from '@mui/icons-material';
 import { getIseStatus } from '@/api/ise.api';
 import { AddActionStepModal } from './AddActionStepModal';
@@ -84,14 +86,12 @@ export function Browser({
     executeActionDetails,
     executionVersion
 }: BrowserProps) {
-    // Canvas and WebSocket refs
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
     const defaultCanvasWidth = 1280;
     const defaultCanvasHeight = 720;
 
-    // State management
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
     const [currentUrl, setCurrentUrl] = useState(url);
     const [currentContext, setCurrentContext] = useState(context);
@@ -106,31 +106,25 @@ export function Browser({
     const [isSavedLocator, setIsSavedLocator] = useState<boolean>(false);
     const [addActionModalErrorMessage, setAddActionModalErrorMessage] = useState<string>('');
 
-    // Performance tracking and optimization
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
-
     const executeActionIdRef = useRef<{ actionId: string, parameters: ActionParameters[] } | undefined>(undefined);
     const actionOutputVariblesRef = useRef<OutputVariables[]>([]);
 
-    // FPS monitoring
     const updateFPS = useCallback(() => {
         frameCountRef.current++;
         const now = Date.now();
         const elapsed = now - lastFrameTimeRef.current;
-
         if (elapsed >= 1000) {
             frameCountRef.current = 0;
             lastFrameTimeRef.current = now;
         }
     }, []);
 
-    // Mouse interaction state - optimized for real-time
     const lastMouseMoveRef = useRef(0);
-    const mouseMoveThrottleRef = useRef(4); // ~240 FPS for near real-time
+    const mouseMoveThrottleRef = useRef(4);
     const pendingMouseMoveRef = useRef<CanvasCoordinates | null>(null);
 
-    // Preset canvas sizes - optimized for better rendering
     const presetSizes = [
         { label: 'Desktop (1366x768)', width: 1366, height: 768 },
         { label: 'Laptop (1280x720)', width: 1280, height: 720 },
@@ -139,20 +133,18 @@ export function Browser({
         { label: 'Small Desktop (1200x800)', width: 1200, height: 800 }
     ];
 
-    // Initialize canvas context optimized for real-time rendering
     useEffect(() => {
         const canvas = canvasRef.current;
         if (canvas) {
             const ctx = canvas.getContext('2d', {
-                alpha: false, // Better performance
-                desynchronized: true, // Reduced input lag
-                willReadFrequently: false, // Optimize for writing
-                powerPreference: 'high-performance' // Use dedicated GPU if available
+                alpha: false,
+                desynchronized: true,
+                willReadFrequently: false,
+                powerPreference: 'high-performance'
             }) as CanvasRenderingContext2D | null;
 
             if (ctx) {
                 ctxRef.current = ctx;
-                // Optimize for speed over quality for real-time updates
                 ctx.imageSmoothingEnabled = false;
                 ctx.globalCompositeOperation = 'source-over';
                 resizeCanvas(canvasWidth, canvasHeight);
@@ -167,16 +159,14 @@ export function Browser({
     }, []);
 
     useEffect(() => {
-        console.log("Execute Test Case changed in Browser Component", executeTestCase);
         if (executeTestCase) {
             connectWebSocket();
         } else {
             disconnectWebSocket();
         }
-    }, [executeTestCase])
+    }, [executeTestCase]);
 
     useEffect(() => {
-        console.log("Execute Action Details changed in Browser Component", executeActionDetails, executionVersion);
         if (executeActionDetails) {
             const updatedParameters = executeActionDetails.parameters.map(param => {
                 if (param.value?.includes("->")) {
@@ -184,10 +174,7 @@ export function Browser({
                     const varibaleName = param.value.split("->")[1];
                     const outputVar = actionOutputVariblesRef.current.find(v => v.variableName === varibaleName && v.actionName === actionName);
                     if (outputVar) {
-                        return {
-                            ...param,
-                            value: outputVar.value
-                        };
+                        return { ...param, value: outputVar.value };
                     }
                 }
                 return param;
@@ -199,50 +186,38 @@ export function Browser({
                 testCaseParameters: updatedParameters
             });
         } else if (executeTestCase) {
-            console.log("No executeActionId, sending executeTestCase");
-            sendMessage({
-                type: 'executeTestCase',
-                testCaseId: testCaseId
-            });
+            sendMessage({ type: 'executeTestCase', testCaseId: testCaseId });
         }
     }, [executionVersion]);
 
     useEffect(() => {
         executeActionIdRef.current = executeActionDetails;
-        console.log("executeActionIdRef updated to:", executeActionIdRef.current);
     }, [executeActionDetails]);
 
     useEffect(() => {
         if (stepToRun && connectionStatus === 'connected') {
-            console.log('Sending step to browser:', stepToRun);
             sendMessage({
                 type: 'runStep',
                 step: stepToRun,
                 actionId: actionId,
                 context: currentContext,
                 testCaseParameters: testCaseParameters
-            })
+            });
         }
     }, [stepToRun]);
 
-    // Auto-connect if specified
     useEffect(() => {
         if (autoConnect && currentUrl && currentContext) {
             connectWebSocket();
         }
-
-        return () => {
-            disconnectWebSocket();
-        };
+        return () => { disconnectWebSocket(); };
     }, [autoConnect, currentUrl, currentContext]);
 
-    // Update connection status
     const updateConnectionStatus = useCallback((status: 'connecting' | 'connected' | 'disconnected') => {
         setConnectionStatus(status);
         onConnectionChange?.(status);
     }, [onConnectionChange]);
 
-    // WebSocket connection management
     const connectWebSocket = useCallback(async () => {
         if ((!currentUrl || !currentContext) && !testCaseId) {
             setError('URL and Context are required');
@@ -254,18 +229,15 @@ export function Browser({
             setError(null);
             updateConnectionStatus('connecting');
 
-            // Check server availability first
             const response = await getIseStatus();
             if (response.status !== 200 && response.status !== 304) {
                 throw new Error('Server not available');
             }
 
-            // Disconnect existing connection
             disconnectWebSocket();
             resizeCanvas(canvasWidth, canvasHeight);
-            // Create WebSocket connection like ISE controller
             const token = document.cookie.split(";").find(c => c.split("=")[0].includes("Authorization"))?.split("=")[1];
-            console.log("Local storage ", token)
+            
             const params = new URLSearchParams({
                 url: currentUrl,
                 width: canvasWidth.toString(),
@@ -281,18 +253,9 @@ export function Browser({
             wsConnection.onopen = () => {
                 updateConnectionStatus('connected');
                 setIsLoading(false);
-                console.log('WebSocket connected');
-                // Set canvas size immediately
                 setTimeout(() => {
                     resizeCanvas(canvasWidth, canvasHeight);
-                    console.log('Canvas resized on connection: ', canvasWidth, canvasHeight);
-
-                    // also tell backend again to avoid missing initial resize event
-                    sendMessage({
-                        type: 'canvasResize',
-                        width: canvasWidth,
-                        height: canvasHeight
-                    });
+                    sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
                 }, 100);
             };
 
@@ -300,7 +263,6 @@ export function Browser({
                 updateConnectionStatus('disconnected');
                 setIsLoading(false);
                 frameCountRef.current = 0;
-                console.log('WebSocket disconnected');
                 onBrowserClose && onBrowserClose();
             };
 
@@ -312,7 +274,6 @@ export function Browser({
             };
 
             wsConnection.onmessage = handleWebSocketMessage;
-            // console.log('XYZ WebSocket connecting...',presetSizes[0]); 
             handlePresetResize({ width: presetSizes[0].width, height: presetSizes[0].height });
 
         } catch (err) {
@@ -333,20 +294,12 @@ export function Browser({
         resizeCanvas(defaultCanvasWidth, defaultCanvasHeight);
     }, [updateConnectionStatus]);
 
-    // Handle WebSocket messages
     const handleWebSocketMessage = useCallback((event: MessageEvent) => {
-
         if (typeof event.data === 'string') {
             try {
                 const message: WebSocketMessage = JSON.parse(event.data);
-                console.log('Received message:', message);
-
-                if (message.type === 'status') {
-                    console.log('Browser status:', message);
-                }
                 switch (message.type) {
                     case 'fileUploadRequest': {
-                        // Create file input element
                         const fileInput = document.createElement('input');
                         fileInput.type = 'file';
                         fileInput.style.display = 'none';
@@ -371,80 +324,35 @@ export function Browser({
                             }
                             document.body.removeChild(fileInput);
                         };
-
                         fileInput.click();
                         break;
                     }
-                    case 'fileUploadSuccess': {
-                        console.log('File uploaded successfully:', message.message);
-                        break;
-                    }
-                    case 'fileUploadError': {
-                        console.error('File upload error:', message.message);
+                    case 'fileUploadSuccess': break;
+                    case 'fileUploadError':
                         setError('File upload error: ' + message.message);
                         break;
-                    }
-                    case 'screenshotSaved': {
-                        console.log('Screenshot saved:', message.message);
-                        //window.alert(message.message);
-                        break;
-                    }
-                    case 'screenshotError': {
-                        console.error('Screenshot error:', message.message);
-                        //window.alert('Error: ' + message.message);
-                        break;
-                    }
-                    case 'sessionClosed': {
-                        console.warn('Session closed by server:', message.message);
-                        wsRef.current?.close();
-                        //window.alert('Session closed: ' + message.message);
-                        break;
-                    }
-                    case 'activePageNotFound': {
-                        console.warn('Active page not found:', message.message);
-                        //window.alert('Warning: ' + message.message);
-                        break;
-                    }
-                    case 'activeSessionNotFound': {
-                        console.error('Active session not found:', message.message);
-                        //window.alert('Error: ' + message.message + "\nPlease try to reconnect");
+                    case 'screenshotSaved': break;
+                    case 'screenshotError': break;
+                    case 'sessionClosed':
                         wsRef.current?.close();
                         break;
-                    }
-                    case 'locatorSaved': {
-                        console.log('Locator saved:', message.message);
+                    case 'activePageNotFound': break;
+                    case 'activeSessionNotFound':
+                        wsRef.current?.close();
                         break;
-                    }
-                    case 'locatorNotSaved': {
-                        console.error('Locator not saved:', message.message);
+                    case 'locatorSaved': break;
+                    case 'locatorNotSaved': break;
+                    case 'stepExecuted':
+                    case 'stepExecutionResult':
+                        if (onStepExecuted) onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
-                    }
-                    case 'stepExecuted': {
-                        console.log('Step executed:', message);
-                        if (onStepExecuted)
-                            onStepExecuted(message.stepOrder, message.success, message.error);
-                        break;
-                    }
-                    case 'stepExecutionResult': {
-                        console.log('Step execution result:', message);
-                        if (onStepExecuted)
-                            onStepExecuted(message.stepOrder, message.success, message.error);
-                        break;
-                    }
                     case 'sessionCreated':
-                        console.log('Session created:', message.sessionId);
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
-                                console.log("Sending runAction with actionId:", executeActionIdRef.current);
                                 const updatedParameters = executeActionIdRef.current.parameters.map(param => {
                                     if (param.type === 'OUTPUT_VARIABLE') {
                                         const outputVar = actionOutputVariblesRef.current.find(v => v.variableName === param.value);
-                                        if (outputVar) {
-                                            return {
-                                                ...param,
-                                                value: outputVar.value
-                                            };
-                                        }
+                                        if (outputVar) return { ...param, value: outputVar.value };
                                     }
                                     return param;
                                 });
@@ -455,95 +363,64 @@ export function Browser({
                                     testCaseParameters: updatedParameters
                                 });
                             } else {
-                                console.log("No executeActionId, sending executeTestCase");
-                                sendMessage({
-                                    type: 'executeTestCase',
-                                    testCaseId: testCaseId
-                                });
+                                sendMessage({ type: 'executeTestCase', testCaseId: testCaseId });
                             }
                         }
                         break;
-                    case 'clickComplete': {
+                    case 'clickComplete':
                         if (message.newPageOpened || newPages.length === 0) {
                             setNewPages(message.pages);
                             setActivePageId(message.activePageId);
                         }
                         break;
-                    }
-                    case 'pageSwitched': {
-                        console.log('Page switched to:', message.activePageId);
+                    case 'pageSwitched':
                         setActivePageId(message.activePageId);
                         break;
-                    }
-                    case 'pageClosed': {
-                        console.log('Page closed:', message.closedPageId);
+                    case 'pageClosed':
                         setActivePageId(message.activePageId);
                         setNewPages(message.pages);
                         break;
-                    }
-                    case 'locatorData': {
-                        const locatorData = message.data;
-                        const isSavedLocator = message.isSaved;
+                    case 'locatorData':
                         setShowAddLocatorModal(true);
-                        setLocatorData(locatorData);
-                        setIsSavedLocator(isSavedLocator);
+                        setLocatorData(message.data);
+                        setIsSavedLocator(message.isSaved);
                         break;
-                    }
-                    case 'actionExecutionStarted': {
-                        const actionId = message.actionId;
-                        if (onActionExecutionStarted) {
-                            onActionExecutionStarted(actionId);
-                            break;
-                        }
+                    case 'actionExecutionStarted':
+                        if (onActionExecutionStarted) onActionExecutionStarted(message.actionId);
                         break;
-                    }
-                    case 'actionExecuted': {
-                        const success = message.success;
-                        const actionId = message.actionId;
-                        if (!onActionExecuted) {
-                            console.warn("onActionExecuted callback not provided");
-                            break;
-                        }
-                        if (!success) {
-                            onActionExecuted(actionId, false, message.error || 'Action execution failed');
+                    case 'actionExecuted':
+                        if (!onActionExecuted) break;
+                        if (!message.success) {
+                            onActionExecuted(message.actionId, false, message.error || 'Action execution failed');
                         } else {
-                            console.log(`Action ${actionId} executed successfully.`);
-                            onActionExecuted(actionId, true);
+                            onActionExecuted(message.actionId, true);
                             actionOutputVariblesRef.current = message.outputVariables || [];
                         }
                         break;
-                    }
                 }
             } catch (error) {
                 console.error('Error parsing message:', error);
             }
         } else {
-            // Handle binary image data
             handleImageData(event.data);
         }
-    }, []);
+    }, [newPages]);
 
-    // Optimized image handling for real-time performance
     const handleImageData = useCallback((data: ArrayBuffer) => {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
-
         if (!canvas || !ctx) return;
 
-        // Create ImageBitmap for faster rendering (if supported)
         if ('createImageBitmap' in window) {
             const blob = new Blob([data], { type: 'image/jpeg' });
             createImageBitmap(blob).then(bitmap => {
                 if (canvas && ctx) {
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
                     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-                    bitmap.close(); // Free memory
-                    updateFPS(); // Track rendering performance
+                    bitmap.close();
+                    updateFPS();
                 }
-            }).catch(() => {
-                // Fallback to regular image rendering
-                fallbackImageRender(data);
-            });
+            }).catch(() => fallbackImageRender(data));
         } else {
             fallbackImageRender(data);
         }
@@ -551,113 +428,74 @@ export function Browser({
         function fallbackImageRender(data: ArrayBuffer) {
             const blob = new Blob([data], { type: 'image/jpeg' });
             const img = new Image();
-
             img.onload = () => {
                 if (canvas && ctx) {
                     ctx.clearRect(0, 0, canvas.width, canvas.height);
-                    ctx.imageSmoothingEnabled = false; // Faster rendering
+                    ctx.imageSmoothingEnabled = false;
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    updateFPS(); // Track rendering performance
+                    updateFPS();
                 }
                 URL.revokeObjectURL(img.src);
             };
-
-            img.onerror = () => {
-                URL.revokeObjectURL(img.src);
-            };
-
+            img.onerror = () => URL.revokeObjectURL(img.src);
             img.src = URL.createObjectURL(blob);
         }
-    }, []);  // Removed onScreenshot for performance
+    }, [updateFPS]);
 
-    // Send WebSocket message
     const sendMessage = useCallback((message: WebSocketMessage) => {
         if (wsRef.current?.readyState === WebSocket.OPEN) {
-            // Wrap message in the expected format for the backend
-            const wrappedMessage = {
-                event: "browserEvent",
-                data: message
-            };
-            wsRef.current.send(JSON.stringify(wrappedMessage));
+            wsRef.current.send(JSON.stringify({ event: "browserEvent", data: message }));
         }
     }, []);
 
-    // Canvas resize functionality with viewport optimization
     const resizeCanvas = useCallback((width: number, height: number) => {
         const canvas = canvasRef.current;
         const ctx = ctxRef.current;
-
         if (canvas && ctx) {
             canvas.width = width;
             canvas.height = height;
-
-            // Re-apply canvas optimizations like ISE controller
             ctx.imageSmoothingEnabled = true;
             ctx.imageSmoothingQuality = 'high';
-
-            // Notify server about canvas resize like ISE controller
             if (wsRef.current?.readyState === WebSocket.OPEN) {
-                sendMessage({
-                    type: 'canvasResize',
-                    width: width,
-                    height: height
-                });
-
+                sendMessage({ type: 'canvasResize', width, height });
             }
         }
-
         setCanvasWidth(width);
         setCanvasHeight(height);
     }, [sendMessage]);
 
-    // Convert canvas coordinates to actual coordinates - matching ISE controller logic
     const getActualCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement>): CanvasCoordinates => {
         const canvas = canvasRef.current;
         if (!canvas) return { x: 0, y: 0 };
-
         const rect = canvas.getBoundingClientRect();
-
-        // Use the same logic as ISE controller HTML
         const scaleX = canvasWidth / rect.width;
         const scaleY = canvasHeight / rect.height;
-
         return {
             x: Math.round((e.clientX - rect.left) * scaleX),
             y: Math.round((e.clientY - rect.top) * scaleY)
         };
     }, [canvasWidth, canvasHeight]);
 
-    // Throttled mouse move handler
     const throttledMouseMove = useCallback((coords: CanvasCoordinates) => {
         const now = Date.now();
         if (now - lastMouseMoveRef.current >= mouseMoveThrottleRef.current) {
-            sendMessage({
-                type: 'mousemove',
-                x: Math.round(coords.x),
-                y: Math.round(coords.y)
-            });
+            sendMessage({ type: 'mousemove', x: Math.round(coords.x), y: Math.round(coords.y) });
             lastMouseMoveRef.current = now;
             pendingMouseMoveRef.current = null;
         } else {
             pendingMouseMoveRef.current = coords;
             setTimeout(() => {
                 if (pendingMouseMoveRef.current) {
-                    sendMessage({
-                        type: 'mousemove',
-                        x: Math.round(pendingMouseMoveRef.current.x),
-                        y: Math.round(pendingMouseMoveRef.current.y)
-                    });
+                    sendMessage({ type: 'mousemove', x: Math.round(pendingMouseMoveRef.current.x), y: Math.round(pendingMouseMoveRef.current.y) });
                     pendingMouseMoveRef.current = null;
                 }
             }, mouseMoveThrottleRef.current);
         }
     }, [sendMessage]);
 
-    // Right-click handler
     const handleRightClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         e.preventDefault();
         const coords = getActualCoordinates(e);
-        console.log('Right click detected at', e.clientX, e.clientY);
         sendMessage({
             type: 'rightClick',
             x: Math.round(coords.x),
@@ -670,183 +508,71 @@ export function Browser({
         });
     }, [getActualCoordinates, sendMessage]);
 
-    // Canvas event handlers
     const handleCanvasClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         const coords = getActualCoordinates(e);
-
-        // Check for Alt+Click for element inspection
         if (e.altKey && !testCaseId) {
-            sendMessage({
-                type: 'inspectClick',
-                x: Math.round(coords.x),
-                y: Math.round(coords.y),
-                button: e.button,
-                ctrlKey: e.ctrlKey,
-                shiftKey: e.shiftKey,
-                altKey: e.altKey,
-                metaKey: e.metaKey
-            });
+            sendMessage({ type: 'inspectClick', x: Math.round(coords.x), y: Math.round(coords.y), button: e.button, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey });
         } else {
-            sendMessage({
-                type: 'click',
-                x: Math.round(coords.x),
-                y: Math.round(coords.y),
-                button: e.button,
-                ctrlKey: e.ctrlKey,
-                shiftKey: e.shiftKey,
-                altKey: e.altKey,
-                metaKey: e.metaKey
-            });
+            sendMessage({ type: 'click', x: Math.round(coords.x), y: Math.round(coords.y), button: e.button, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey });
         }
-
-        // Focus canvas for keyboard events
-        if (canvasRef.current) {
-            canvasRef.current.focus();
-        }
-    }, [getActualCoordinates, sendMessage]);
+        if (canvasRef.current) canvasRef.current.focus();
+    }, [getActualCoordinates, sendMessage, testCaseId]);
 
     const handleCanvasMouseMove = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
-        const coords = getActualCoordinates(e);
-
-        // Debug coordinate mapping (remove in production)
-        // console.log('Mouse coords:', { 
-        //     client: { x: e.clientX, y: e.clientY }, 
-        //     canvas: coords,
-        //     canvasSize: { width: canvasWidth, height: canvasHeight }
-        // });
-
-        throttledMouseMove(coords);
+        throttledMouseMove(getActualCoordinates(e));
     }, [getActualCoordinates, throttledMouseMove]);
 
     const handleCanvasWheel = useCallback((e: React.WheelEvent<HTMLCanvasElement>) => {
         e.preventDefault();
-        sendMessage({
-            type: 'scroll',
-            deltaX: Math.round(e.deltaX),
-            deltaY: Math.round(e.deltaY),
-            deltaZ: Math.round(e.deltaZ || 0),
-            deltaMode: e.deltaMode
-        });
+        sendMessage({ type: 'scroll', deltaX: Math.round(e.deltaX), deltaY: Math.round(e.deltaY), deltaZ: Math.round(e.deltaZ || 0), deltaMode: e.deltaMode });
     }, [sendMessage]);
 
-    // Keyboard event handlers
     const handlePaste = async () => {
         try {
-            const text = await navigator.clipboard.readText();
-            console.log('Clipboard text:', text);
-            return text;
-        } catch (err) {
-            return null; // Fallback key
-        }
+            return await navigator.clipboard.readText();
+        } catch { return null; }
     };
+
     const handleKeyDown = useCallback(async (e: React.KeyboardEvent<HTMLCanvasElement>) => {
         e.preventDefault();
         let copiedValue: string | null = null;
         if (e.ctrlKey && e.key.toLowerCase() === "v") {
             copiedValue = await handlePaste();
-            console.log('Pasting from clipboard:', copiedValue);
         }
         if (copiedValue) {
-            console.log('Sending pasted value:', copiedValue);
             for (const char of copiedValue) {
-                console.log('Sending char:', char);
-                sendMessage({
-                    type: 'keydown',
-                    key: char,
-                    code: e.code,
-                    keyCode: e.keyCode,
-                    which: e.which,
-                    ctrlKey: e.ctrlKey,
-                    shiftKey: e.shiftKey,
-                    altKey: e.altKey,
-                    metaKey: e.metaKey,
-                    repeat: e.repeat
-                });
+                sendMessage({ type: 'keydown', key: char, code: e.code, keyCode: e.keyCode, which: e.which, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat });
             }
         } else {
-            sendMessage({
-                type: 'keydown',
-                key: e.key,
-                code: e.code,
-                keyCode: e.keyCode,
-                which: e.which,
-                ctrlKey: e.ctrlKey,
-                shiftKey: e.shiftKey,
-                altKey: e.altKey,
-                metaKey: e.metaKey,
-                repeat: e.repeat
-            });
+            sendMessage({ type: 'keydown', key: e.key, code: e.code, keyCode: e.keyCode, which: e.which, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey, repeat: e.repeat });
         }
     }, [sendMessage]);
 
     const handleKeyUp = useCallback((e: React.KeyboardEvent<HTMLCanvasElement>) => {
         e.preventDefault();
-        sendMessage({
-            type: 'keyup',
-            key: e.key,
-            code: e.code,
-            keyCode: e.keyCode,
-            which: e.which,
-            ctrlKey: e.ctrlKey,
-            shiftKey: e.shiftKey,
-            altKey: e.altKey,
-            metaKey: e.metaKey
-        });
+        sendMessage({ type: 'keyup', key: e.key, code: e.code, keyCode: e.keyCode, which: e.which, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey });
     }, [sendMessage]);
 
-    // Control handlers - matching ISE controller message types
-    const handleRefresh = useCallback(() => {
-        sendMessage({ type: 'refresh' });
-    }, [sendMessage]);
-
-    const handleScreenshot = useCallback(() => {
-        sendMessage({ type: 'takeScreenshot' });
-    }, [sendMessage]);
-
-    const handleGoBack = useCallback(() => {
-        sendMessage({ type: 'navigateBack' });
-    }, [sendMessage]);
-
-    const handlePresetResize = useCallback((preset: { width: number; height: number }) => {
-        console.log('Resizing to preset:', preset);
-        resizeCanvas(preset.width, preset.height);
-    }, [resizeCanvas]);
-
-    // Get status color based on connection state
-    const getStatusColor = () => {
-        switch (connectionStatus) {
-            case 'connected': return 'success';
-            case 'connecting': return 'warning';
-            case 'disconnected': return 'error';
-        }
-    };
+    const handleRefresh = useCallback(() => sendMessage({ type: 'refresh' }), [sendMessage]);
+    const handleScreenshot = useCallback(() => sendMessage({ type: 'takeScreenshot' }), [sendMessage]);
+    const handleGoBack = useCallback(() => sendMessage({ type: 'navigateBack' }), [sendMessage]);
+    const handlePresetResize = useCallback((preset: { width: number; height: number }) => resizeCanvas(preset.width, preset.height), [resizeCanvas]);
 
     const onPageCloseHandler = (pageId: string) => {
-        console.log(`${pageId} closed`);
-        sendMessage({
-            type: "closePage",
-            pageId: pageId
-        })
-    }
+        sendMessage({ type: "closePage", pageId });
+    };
     const onPageSelectHandler = (pageId: string) => {
-        console.log(`${pageId} Selected`);
-        sendMessage({
-            type: 'switchPage',
-            pageId: pageId
-        });
-    }
+        sendMessage({ type: 'switchPage', pageId });
+    };
 
     const onAddStepHandler = async (data: BrowserStepData) => {
-        console.log("Add Step Handler in Browser Component", data, locatorData);
         const updatedLocatorData = structuredClone(locatorData);
         updatedLocatorData.locatorName = data.name;
         const sourceLocators = locatorData.locators || [];
         updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
-        console.log("Updated Locator Data", updatedLocatorData);
         if (!data.isSavedLocator) {
             try {
                 const response = await addLocator(currentContext, updatedLocatorData);
-                console.log("Locator Save Response:", response.data);
                 if (response.status >= 400) {
                     setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
                     return;
@@ -858,11 +584,7 @@ export function Browser({
         }
         let actionParamters: any[] = [];
         if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
-            actionParamters.push({
-                name: "locator",
-                type: "CUSTOM",
-                value: data.name
-            })
+            actionParamters.push({ name: "locator", type: "CUSTOM", value: data.name });
         }
         const stepData: actionSteps = {
             stepOrder: -1,
@@ -871,151 +593,168 @@ export function Browser({
             stepType: "ACTION",
             timestamp: new Date().toISOString(),
             parameters: actionParamters
-        }
-        if (onAddStep)
-            onAddStep(stepData);
+        };
+        if (onAddStep) onAddStep(stepData);
         setShowAddLocatorModal(false);
         setAddActionModalErrorMessage('');
         setLocatorData({} as LocatorData);
-    }
+    };
 
     return (
-        <Paper sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            {/* Browser Header */}
-            <Box sx={{ p: 1, borderBottom: '1px solid #e0e0e0' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                    <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                        Remote Browser
+        <Paper sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', backgroundColor: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+            <Box sx={{ p: 1.5, borderBottom: '1px solid #e2e8f0', backgroundColor: '#f1f5f9', display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{
+                        width: 8, height: 8, borderRadius: '50%',
+                        backgroundColor: connectionStatus === 'connected' ? '#10b981' : connectionStatus === 'connecting' ? '#f59e0b' : '#ef4444',
+                        animation: connectionStatus === 'connecting' ? 'pulse 1.5s infinite' : 'none',
+                        '@keyframes pulse': { '0%': { opacity: 0.4 }, '50%': { opacity: 1 }, '100%': { opacity: 0.4 } }
+                    }} />
+                    <Typography variant="body2" sx={{ fontWeight: 700, color: '#334155', fontSize: '0.85rem', letterSpacing: '-0.1px' }}>
+                        Remote Simulation Browser
                     </Typography>
-                    <Chip
-                        label={connectionStatus.toUpperCase()}
-                        color={getStatusColor()}
-                        size="small"
-                    />
                 </Box>
 
-                {/* URL and Context Inputs */}
-                <Box sx={{ display: 'flex', gap: 0.5, mb: 1, flexWrap: 'wrap' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', width: '100%' }}>
+                    <Stack direction="row" spacing={0.25} sx={{ display: 'flex', alignItems: 'center' }}>
+                        <Tooltip title="Go Back" arrow>
+                            <IconButton size="small" onClick={handleGoBack} disabled={connectionStatus !== 'connected'} sx={{ color: '#475569', p: '5px' }}>
+                                <BackIcon sx={{ fontSize: '1.15rem' }} />
+                            </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Refresh Page" arrow>
+                            <IconButton size="small" onClick={handleRefresh} disabled={connectionStatus !== 'connected'} sx={{ color: '#475569', p: '5px' }}>
+                                <RefreshIcon sx={{ fontSize: '1.15rem' }} />
+                            </IconButton>
+                        </Tooltip>
+                    </Stack>
+
                     <TextField
-                        label="URL"
                         value={currentUrl}
                         onChange={(e) => setCurrentUrl(e.target.value)}
                         size="small"
-                        sx={{ flex: 1, minWidth: 180, '& .MuiInputBase-root': { height: '32px', fontSize: '0.8rem' } }}
-                        placeholder="https://example.com"
+                        placeholder="Enter URL to map session context..."
+                        autoComplete="off"
+                        sx={{
+                            flex: 1,
+                            '& .MuiInputBase-root': {
+                                height: '32px',
+                                fontSize: '0.8rem',
+                                fontFamily: 'monospace',
+                                backgroundColor: '#fff',
+                                borderRadius: '6px',
+                                border: '1px solid #cbd5e1',
+                                transition: 'all 0.15s ease-in-out',
+                                '&:hover': { borderColor: '#94a3b8' },
+                                '&.Mui-focused': { borderColor: '#2563eb', boxShadow: '0 0 0 2px rgba(37, 99, 235, 0.1)' }
+                            },
+                            '& .MuiOutlinedInput-notchedOutline': { border: 'none' }
+                        }}
+                        InputProps={{
+                            startAdornment: (
+                                <InputAdornment position="start" sx={{ color: '#94a3b8', mr: 0.5 }}>
+                                    <GlobeIcon sx={{ fontSize: '0.95rem' }} />
+                                </InputAdornment>
+                            ),
+                            endAdornment: currentContext && (
+                                <InputAdornment position="end" sx={{ mr: 0.5 }}>
+                                    <Chip 
+                                        label={`Ctx: ${currentContext}`} 
+                                        size="small" 
+                                        sx={{ 
+                                            height: 20, 
+                                            fontSize: '0.675rem', 
+                                            fontFamily: 'monospace',
+                                            fontWeight: 700, 
+                                            backgroundColor: '#f1f5f9', 
+                                            color: '#475569', 
+                                            borderRadius: '4px' 
+                                        }} 
+                                    />
+                                </InputAdornment>
+                            )
+                        }}
                     />
-                    <TextField
-                        label="Context"
-                        value={currentContext}
-                        onChange={(e) => setCurrentContext(e.target.value)}
-                        size="small"
-                        sx={{ width: 120, '& .MuiInputBase-root': { height: '32px', fontSize: '0.8rem' } }}
-                        placeholder="page_context"
-                    />
+
                     <Button
                         variant="contained"
                         onClick={connectWebSocket}
                         disabled={isLoading || !currentUrl || !currentContext}
-                        startIcon={isLoading ? <CircularProgress size={14} /> : <OpenIcon />}
                         size="small"
-                        sx={{ minWidth: 80, height: '32px', fontSize: '0.75rem' }}
+                        sx={{
+                            height: '32px',
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            textTransform: 'none',
+                            borderRadius: '6px',
+                            boxShadow: 'none',
+                            backgroundColor: connectionStatus === 'connected' ? '#475569' : '#2563eb',
+                            '&:hover': { backgroundColor: connectionStatus === 'connected' ? '#334155' : '#1d4ed8', boxShadow: 'none' }
+                        }}
                     >
-                        {connectionStatus === 'connected' ? 'Reconnect' : 'Connect'}
+                        {isLoading ? <CircularProgress size={14} color="inherit" /> : connectionStatus === 'connected' ? 'Reconnect' : 'Connect'}
                     </Button>
                 </Box>
 
-                {/* Controls */}
-                <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <FormControl size="small" sx={{ minWidth: 120 }}>
-                        <InputLabel sx={{ fontSize: '0.75rem' }}>Size</InputLabel>
-                        <Select
-                            value={presetSizes.find(p => p.width === canvasWidth && p.height === canvasHeight)?.label || ''}
-                            onChange={(e) => {
-                                const preset = presetSizes.find(p => p.label === e.target.value);
-                                if (preset) handlePresetResize(preset);
-                            }}
-                            sx={{ height: '28px', fontSize: '0.75rem' }}
-                        >
-                            {presetSizes.map((preset) => (
-                                <MenuItem key={preset.label} value={preset.label} sx={{ fontSize: '0.75rem' }}>
-                                    {preset.width}×{preset.height}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                    </FormControl>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', justifyContent: 'space-between', pt: 0.5, borderTop: '1px solid #e2e8f0' }}>
+                    <Stack direction="row" spacing={1} alignItems="center">
+                        <FormControl size="small" sx={{ minWidth: 150 }}>
+                            <Select
+                                value={presetSizes.find(p => p.width === canvasWidth && p.height === canvasHeight)?.label || ''}
+                                displayEmpty
+                                renderValue={(selected) => selected ? String(selected) : <span style={{ color: '#94a3b8' }}>Select Device Size</span>}
+                                onChange={(e) => {
+                                    const preset = presetSizes.find(p => p.label === e.target.value);
+                                    if (preset) handlePresetResize(preset);
+                                }}
+                                sx={{ 
+                                    height: '26px', 
+                                    fontSize: '0.75rem', 
+                                    backgroundColor: '#fff',
+                                    '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' }
+                                }}
+                            >
+                                {presetSizes.map((preset) => (
+                                    <MenuItem key={preset.label} value={preset.label} sx={{ fontSize: '0.75rem' }}>
+                                        {preset.label}
+                                    </MenuItem>
+                                ))}
+                            </Select>
+                        </FormControl>
 
-                    <TextField
-                        label="W"
-                        type="number"
-                        value={canvasWidth}
-                        onChange={(e) => setCanvasWidth(parseInt(e.target.value) || 1280)}
-                        size="small"
-                        sx={{ width: 70, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
-                        inputProps={{ min: 320, max: 1920 }}
-                    />
-                    <TextField
-                        label="H"
-                        type="number"
-                        value={canvasHeight}
-                        onChange={(e) => setCanvasHeight(parseInt(e.target.value) || 800)}
-                        size="small"
-                        sx={{ width: 70, '& .MuiInputBase-root': { height: '28px', fontSize: '0.75rem' } }}
-                        inputProps={{ min: 240, max: 1080 }}
-                    />
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => resizeCanvas(canvasWidth, canvasHeight)}
-                        disabled={connectionStatus !== 'connected'}
-                        sx={{ minWidth: 50, height: '28px', fontSize: '0.7rem' }}
-                    >
-                        Apply
-                    </Button>
+                        <Box sx={{ display: 'flex', alignItems: 'center', backgroundColor: '#e2e8f0', borderRadius: '4px', px: 1, height: '26px' }}>
+                            <Typography sx={{ fontSize: '0.725rem', fontFamily: 'monospace', color: '#475569', fontWeight: 600 }}>
+                                {canvasWidth} × {canvasHeight}
+                            </Typography>
+                        </Box>
+                    </Stack>
 
-                    <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-
-                    <Box sx={{ display: 'flex', gap: 0.25 }}>
-                        <Tooltip title="Go Back">
-                            <IconButton size="small" onClick={handleGoBack} disabled={connectionStatus !== 'connected'}>
-                                <BackIcon fontSize="small" />
+                    <Stack direction="row" spacing={0.5} alignItems="center">
+                        <Tooltip title="Capture Component Screenshot" arrow>
+                            <IconButton size="small" onClick={handleScreenshot} disabled={connectionStatus !== 'connected'} sx={{ color: '#475569' }}>
+                                <ScreenshotIcon sx={{ fontSize: '1.1rem' }} />
                             </IconButton>
                         </Tooltip>
-                        <Tooltip title="Refresh">
-                            <IconButton size="small" onClick={handleRefresh} disabled={connectionStatus !== 'connected'}>
-                                <RefreshIcon fontSize="small" />
+                        <Tooltip title="Disconnect Active Stream" arrow>
+                            <IconButton size="small" onClick={disconnectWebSocket} disabled={connectionStatus !== 'connected'} sx={{ color: '#ef4444' }}>
+                                <PowerSettingsNewIcon sx={{ fontSize: '1.1rem' }} />
                             </IconButton>
                         </Tooltip>
-                        <Tooltip title="Take Screenshot">
-                            <IconButton size="small" onClick={handleScreenshot} disabled={connectionStatus !== 'connected'}>
-                                <ScreenshotIcon fontSize="small" />
-                            </IconButton>
-                        </Tooltip>
-                        <Tooltip title="Disconnect">
-                            <IconButton size="small" onClick={disconnectWebSocket} disabled={connectionStatus !== 'connected'}>
-                                <PowerSettingsNewIcon fontSize="small" color={`${connectionStatus === 'connected' ? 'error' : 'disabled'}`} />
-                            </IconButton>
-                        </Tooltip>
-                    </Box>
+                    </Stack>
                 </Box>
             </Box>
 
-            {/* Error Display */}
-            {error && (
-                <Alert severity="error" sx={{ m: 1 }}>
-                    {error}
-                </Alert>
-            )}
+            {error && <Alert severity="error" sx={{ m: 1.5, borderRadius: '6px' }}>{error}</Alert>}
 
-            {/* Canvas Container */}
             <Box sx={{
                 flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                p: 1,
-                backgroundColor: '#f5f5f5',
+                p: 2,
+                backgroundColor: '#ffffff',
                 overflow: 'auto',
-                minHeight: 0 // Ensure proper flex behavior
+                minHeight: 0
             }}>
                 {connectionStatus === 'connected' ? (
                     <canvas
@@ -1028,7 +767,9 @@ export function Browser({
                         onKeyUp={handleKeyUp}
                         tabIndex={0}
                         style={{
-                            border: '1px solid #333',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '4px',
+                            boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
                             cursor: 'crosshair',
                             maxWidth: '100%',
                             maxHeight: '100%',
@@ -1036,28 +777,38 @@ export function Browser({
                             height: 'auto',
                             backgroundColor: '#fff',
                             outline: 'none',
-                            imageRendering: 'auto',
                             display: 'block',
-                            objectFit: 'contain' // Maintain aspect ratio
+                            objectFit: 'contain'
                         }}
                     />
                 ) : (
-                    <Box sx={{
-                        textAlign: 'center',
-                        color: 'text.secondary',
-                        p: 4
-                    }}>
-                        <Typography variant="h6" gutterBottom>
-                            {connectionStatus === 'connecting' ? 'Connecting to browser...' : 'Browser Disconnected'}
+                    <Box sx={{ textAlign: 'center', color: 'text.secondary', p: 4, maxWidth: 320 }}>
+                        <Box sx={{ width: 48, height: 48, borderRadius: '12px', backgroundColor: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', mx: 'auto', mb: 2, color: '#64748b' }}>
+                            <GlobeIcon sx={{ fontSize: '1.5rem' }} />
+                        </Box>
+                        <Typography variant="body1" sx={{ fontWeight: 700, color: '#334155', mb: 0.5, fontSize: '0.925rem' }}>
+                            {connectionStatus === 'connecting' ? 'Initializing Web Stream...' : 'Browser Session Offline'}
                         </Typography>
-                        <Typography variant="body2">
+                        <Typography variant="body2" sx={{ color: '#64748b', fontSize: '0.8rem', mb: 2.5, lineHeight: 1.4 }}>
                             {connectionStatus === 'connecting'
-                                ? 'Please wait while we establish the connection.'
-                                : 'Enter a URL and click Connect to start the browser session.'
+                                ? 'Connecting to the secure automation target runner environment host...'
+                                : 'Provide a configuration endpoint domain to fire up automated testing sessions.'
                             }
                         </Typography>
+                        {connectionStatus === 'disconnected' && (
+                            <Button 
+                                variant="contained" 
+                                size="small" 
+                                onClick={connectWebSocket} 
+                                disabled={!currentUrl || !currentContext}
+                                sx={{ textTransform: 'none', fontWeight: 600, backgroundColor: '#2563eb', px: 2, boxShadow: 'none', '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}
+                            >
+                                Launch Browser Session
+                            </Button>
+                        )}
                     </Box>
                 )}
+                
                 {testCommands && (
                     <AddActionStepModal
                         open={showAddLocatorModal}
@@ -1069,25 +820,10 @@ export function Browser({
                         locatorFingerprint={locatorData.fingerprint}
                     />
                 )}
-
             </Box>
 
-            {/* Status Bar with Performance Metrics */}
-            <Box sx={{
-                px: 1,
-                py: 0.5,
-                borderTop: '1px solid #e0e0e0',
-                display: 'flex',
-                justifyContent: 'space-between',
-                backgroundColor: '#fafafa',
-                fontSize: '0.7rem',
-                minHeight: '24px',
-                alignItems: 'center'
-            }}>
-                {/* <Box>
-                    {canvasWidth}×{canvasHeight} • {fps}fps
-                </Box> */}
-                <Stack direction="row" spacing={2} sx={{ overflowX: 'auto', padding: 0.5 }}>
+            <Box sx={{ px: 1.5, py: 0.5, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', backgroundColor: '#f8fafc', minHeight: '28px', alignItems: 'center' }}>
+                <Stack direction="row" spacing={1} sx={{ overflowX: 'auto', padding: 0.25, width: '100%' }}>
                     {newPages.map((pageId) => (
                         <PageItem
                             key={pageId}
@@ -1109,31 +845,36 @@ interface PageItemProp {
     onSelect: (pageId: string) => void;
     isActive: boolean;
 }
+
 function PageItem({ pageId, onClose, onSelect, isActive }: PageItemProp) {
-    console.log(`Rendering PageItem: ${pageId}, isActive: ${isActive}`);
     return (
         <Box sx={{
             display: 'flex',
             alignItems: 'center',
-            border: '1px solid #ccc',
+            border: `1px solid ${isActive ? '#bfdbfe' : '#e2e8f0'}`,
             borderRadius: '4px',
-            px: 1,
-            backgroundColor: isActive ? '#d5edffff' : '#fff'
+            px: 1.25,
+            py: 0.25,
+            height: '22px',
+            backgroundColor: isActive ? '#eff6ff' : '#fff',
+            boxShadow: isActive ? '0 1px 2px rgba(37, 99, 235, 0.05)' : 'none'
         }}
         >
-            <Typography variant="body2" sx={{
+            <Typography variant="caption" sx={{
+                fontFamily: 'monospace',
+                fontWeight: isActive ? 700 : 500,
+                color: isActive ? '#1e40af' : '#475569',
                 mr: 1,
-                ":hover": {
-                    cursor: "pointer"
-                }
+                userSelect: 'none',
+                ":hover": { cursor: "pointer", color: '#1d4ed8' }
             }}
                 onClick={() => onSelect(pageId)}
             >
-                {pageId}
+                {pageId.length > 15 ? pageId.substring(0, 15) + '...' : pageId}
             </Typography>
-            <IconButton size="small" onClick={() => onClose(pageId)}>
-                <Close fontSize="small" />
+            <IconButton size="small" onClick={() => onClose(pageId)} sx={{ p: '2px', color: isActive ? '#1e40af' : '#94a3b8', '&:hover': { backgroundColor: 'rgba(0,0,0,0.04)' } }}>
+                <Close sx={{ fontSize: '0.85rem' }} />
             </IconButton>
         </Box>
-    )
+    );
 }

@@ -19,26 +19,20 @@ import { deleteFile, getFileDetailsByActionId } from "@/api/files.api";
 import { fileDetailsResponse } from "@/types/files.types";
 import { toast } from "react-toastify";
 
-
 export default function EditTestAction() {
     const { actionId } = useParams<{ actionId: string }>();
     const [searchParams] = useSearchParams();
 
-    // State management
     const [action, setAction] = useState<ActionsData | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // Browser configuration state
     const [browserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
-    // const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
     const [autoConnectBrowser] = useState(false);
 
-    // Get context from URL params if available
     const contextFromUrl = searchParams.get('context');
 
-    // TestEditor related state
     const [testCommands, setTestCommands] = useState<TestCommands[]>([]);
     const [locators, setLocators] = useState<Locators>({ "_id": "", "context": "", locators: [] });
     const [conditionActions, setConditionActions] = useState<ConditionAction[]>([]);
@@ -48,7 +42,7 @@ export default function EditTestAction() {
     const [testCaseParameters, setTestCaseParameters] = useState<any[]>([]);
     const [stepExecutionResult, setStepExecutionResult] = useState<StepExecutionResult | null>(null);
     const [files, setFiles] = useState<fileDetailsResponse[]>([]);
-    const [newStepAction,setNewStepAction] = useState<actionSteps|undefined>(undefined);
+    const [newStepAction, setNewStepAction] = useState<actionSteps | undefined>(undefined);
 
     const fetchLocators = async () => {
         try {
@@ -61,11 +55,11 @@ export default function EditTestAction() {
         } catch (err) {
             console.error('Error fetching locators:', err);
         }
-    }
+    };
 
     const updateTestApiData = (updatedApis: TestApiResponse[]) => {
         setTestApis(updatedApis);
-    }
+    };
 
     useEffect(() => {
         async function fetchAction() {
@@ -82,7 +76,6 @@ export default function EditTestAction() {
                 }
                 const actionData: ActionsData = response.data.data;
                 setAction(actionData);
-                // Set browser context from action or URL parameter
                 const context = actionData.context;
                 setBrowserContext(context);
             } catch (err) {
@@ -131,13 +124,13 @@ export default function EditTestAction() {
         }
 
         async function fetchFilesByActionId() {
-            try{
+            try {
                 if (!actionId) return;
                 const response = await getFileDetailsByActionId(actionId);
-                if(response.status ===200 || response.status ===304){
+                if (response.status === 200 || response.status === 304) {
                     setFiles(response.data || []);
                 }
-            }catch(err){
+            } catch (err) {
                 console.error('Error fetching files by action ID:', err);
             }
         }
@@ -155,66 +148,40 @@ export default function EditTestAction() {
 
     }, [actionId, contextFromUrl, browserContext]);
 
-    // Handle browser connection status changes
     const handleConnectionChange = (status: 'connecting' | 'connected' | 'disconnected') => {
-        // setConnectionStatus(status);
         console.log('Browser connection status:', status);
     };
 
     const runStep = async (step: any, testActionParameter: any) => {
-        console.log('Running step:', step);
-        console.log('With action parameters:', testActionParameter);
         setStepToRun(step);
         setTestCaseParameters(testActionParameter);
-    }
+    };
 
     const onStepExecuted = async (stepOrder: number, success: boolean, error?: string) => {
-        console.log(`Step ${stepOrder} executed. Success: ${success}. Error: ${error || 'None'}`);
         setStepExecutionResult({ stepOrder, success, error });
-    }
+    };
 
     const onFileDelete = async (fileId: string) => {
-        try{
+        try {
             const response = await deleteFile(fileId, actionId!);
-            if(response.status ===200 || response.status ===304){
+            if (response.status === 200 || response.status === 304) {
                 setFiles(prevFiles => prevFiles.filter(file => file.id !== fileId));
-            }else{
+            } else {
                 toast.error('Failed to delete file: ' + response.data.message);
             }
-        }catch(err){
+        } catch (err) {
             toast.error('Error deleting file. Please try again.');
             console.error('Error deleting file:', err);
         }
-    }
+    };
 
     const addStep = async (step: actionSteps) => {
         setNewStepAction(step);
-    }
-
-    // Handle screenshot capture
-    // const handleScreenshot = (imageData: string) => {
-    //     console.log('Screenshot captured:', imageData.length, 'bytes');
-    //     // Here you could save the screenshot or show it in the UI
-    // };
-
-    // Connect browser with current settings
-    // const connectBrowser = () => {
-    //     if (!browserUrl.trim()) {
-    //         setError('Please enter a URL to connect');
-    //         return;
-    //     }
-    //     setAutoConnectBrowser(true);
-    //     setError(null);
-    // };
+    };
 
     if (isLoading) {
         return (
-            <Box sx={{
-                height: "98vh",
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-            }}>
+            <Box sx={{ height: "98vh", display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <CircularProgress />
             </Box>
         );
@@ -233,7 +200,8 @@ export default function EditTestAction() {
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={60} minSize={30}>
                     <PanelGroup direction="vertical">
-                        <Panel defaultSize={91} minSize={20}>
+                        {/* FIXED: Shifted resizable threshold defaults from 91/4 parameters to 74/26 to guarantee accordion view clearance layout sizes */}
+                        <Panel defaultSize={74} minSize={40}>
                             <Editor
                                 testCommands={testCommands}
                                 locators={locators}
@@ -251,17 +219,12 @@ export default function EditTestAction() {
                                 newActionStep={newStepAction}
                             />
                         </Panel>
-                        <PanelResizeHandle style={{
-                            height: "4px",
-                            background: "#e0e0e0",
-                            cursor: "row-resize",
-                            transition: 'background-color 0.2s'
-                        }} />
-                        <Panel minSize={9} defaultSize={4}>
+                        <PanelResizeHandle style={{ height: "5px", background: "#e2e8f0", cursor: "row-resize", transition: 'background-color 0.2s' }} />
+                        <Panel minSize={18} defaultSize={26}>
                             <Toolbox 
                                 locators={locators}
                                 apis={testApis}
-                                actionParameters={action?.parameters||[]}
+                                actionParameters={action?.parameters || []}
                                 onApiUpdate={updateTestApiData}
                                 files={files}
                                 onFileDelete={onFileDelete}
@@ -271,12 +234,7 @@ export default function EditTestAction() {
                     </PanelGroup>
                 </Panel>
 
-                <PanelResizeHandle style={{
-                    width: "4px",
-                    background: "#e0e0e0",
-                    cursor: "col-resize",
-                    transition: 'background-color 0.2s'
-                }} />
+                <PanelResizeHandle style={{ width: "4px", background: "#e0e0e0", cursor: "col-resize", transition: 'background-color 0.2s' }} />
 
                 <Panel minSize={15}>
                     <Browser

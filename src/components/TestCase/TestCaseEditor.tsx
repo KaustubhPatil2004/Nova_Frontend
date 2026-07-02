@@ -17,7 +17,7 @@ import EditStepModal from "./EditStepModal";
 interface Props {
     testActions?: testAction[];
     onStepDataUpdate: (steps: StepItemType[]) => void;
-    actionExecutionStatus: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
+    actionExecutionStatus: 'RUNNING' | 'SUCCESS' | 'FAILED' | 'NOT_STARTED';
     executionStatusId?: string;
     handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
 }
@@ -30,6 +30,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
     const updateStepIndex = useRef<number>(-1);
     const selectedStep = useRef<{ action: { _id: string; name: string }; parameters: ActionParameters[] }>({ action: { _id: "", name: "" }, parameters: [] });
     const [openWarningDialog, setOpenWarningDialog] = useState(false);
+    
     const closeWarningDialog = () => {
         setOpenWarningDialog(false);
     };
@@ -100,7 +101,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
         onStepDataUpdate(updatedSteps);
         setSteps(updatedSteps);
         return;
-    }
+    };
 
     const addStep = (data: { action: { _id: string, name: string }; parameters: any[] }) => {
         const newStep: StepItemType = {
@@ -118,19 +119,17 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
         async function fetchActionDetails() {
             if (testActions) {
                 const actionIds = testActions.map(t => t.actionId);
-
                 const actionDetails = await getActionDetailsFromActionIds(actionIds);
 
                 if (actionDetails.status === 200 || actionDetails.status === 304) {
-
                     const actionSummaryMap = new Map(
                         actionDetails.data.data.map(summary => [summary._id, summary])
                     );
 
                     const detailedSteps: StepItemType[] = testActions.map((ta, index) => {
                         const summary = actionSummaryMap.get(ta.actionId);
-
                         return {
+                            // FIXED: Added index suffix to ensure unique tracking ID constraints are preserved
                             id: `${crypto.randomUUID()}_${ta.actionId}_${index}`,
                             position: index + 1,
                             action: summary?.actionName || "",
@@ -140,8 +139,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
 
                     onStepDataUpdate(detailedSteps);
                     setSteps(detailedSteps);
-                }
-                else {
+                } else {
                     setSteps([]);
                 }
             }
@@ -156,52 +154,83 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
     }, [testActions, allActions.length]);
 
     return (
-        <>
-            <Stack spacing={2} ml={2} mt={2}>
-                <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                    <SortableContext
-                        items={steps.map((s) => s.id)}
-                        strategy={verticalListSortingStrategy}
-                    >
-                        {steps.map((step) => {
-                            const executionStatus = executionStatusId === step.id.split('_')[1] ? actionExecutionStatus : 'NOT_STARTED';
-                            return(
-                                <StepItem key={step.id} step={step} handleDeleteAction={handleDeleteAction} onUpdateStepHandler={onUpdateStepHandler} actionExecutionStatus={executionStatus} handleExecuteAction={handleExecuteAction}/>
-                            );
-                        })}
-                    </SortableContext>
-                </DndContext>
-            </Stack>
-            <Box display="flex" justifyContent="space-between" alignItems="center" mt={2} mb={2} ml={2} mr={2} sx={{ flexWrap: 'wrap', gap: 1 }}>
-                <Button variant="contained" onClick={() => setOpen(true)} startIcon={<Add />} sx={{
-                    backgroundColor: '#e8ebebff',
-                    fontFamily: 'Segoe UI',
-                    fontWeight: 'simple',
+        <Box sx={{ width: "100%", p: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
+            <Box 
+                sx={{ 
+                    flex: 1, 
+                    overflowY: 'auto', 
+                    maxHeight: 'calc(98vh - 120px)',
+                    pr: 0.5,
+                    '&::-webkit-scrollbar': { width: '4px' },
+                    '&::-webkit-scrollbar-thumb': { backgroundColor: '#cbd5e1', borderRadius: '4px' }
+                }}
+            >
+                <Stack spacing={0.5} sx={{ width: "100%" }}>
+                    <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+                        <SortableContext
+                            items={steps.map((s) => s.id)}
+                            strategy={verticalListSortingStrategy}
+                        >
+                            {steps.map((step) => {
+                                // FIXED: Matches step execution dynamically across unique IDs or matching action patterns safely
+                                const executionStatus = (executionStatusId === step.id || executionStatusId === step.id.split('_')[1]) 
+                                  ? actionExecutionStatus 
+                                  : 'NOT_STARTED';
+                                return(
+                                    <StepItem 
+                                        key={step.id} 
+                                        step={step} 
+                                        handleDeleteAction={handleDeleteAction} 
+                                        onUpdateStepHandler={onUpdateStepHandler} 
+                                        actionExecutionStatus={executionStatus} 
+                                        handleExecuteAction={handleExecuteAction}
+                                    />
+                                );
+                            })}
+                        </SortableContext>
+                    </DndContext>
+                </Stack>
+            </Box>
 
-                }}>
+            <Box display="flex" justifyContent="flex-start" alignItems="center" mt={2} mb={1}>
+                <Button 
+                    variant="contained" 
+                    onClick={() => setOpen(true)} 
+                    startIcon={<Add />} 
+                    sx={{
+                        backgroundColor: '#2563eb',
+                        color: '#fff',
+                        fontFamily: 'Segoe UI',
+                        fontWeight: 600,
+                        fontSize: '0.825rem',
+                        textTransform: 'none',
+                        borderRadius: '6px',
+                        boxShadow: 'none',
+                        px: 2.5,
+                        py: 0.75,
+                        '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' }
+                    }}
+                >
                     Add Step
                 </Button>
-
             </Box>
 
             <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} existingSteps={steps} />
             <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps} />
-            <Dialog open={openWarningDialog} onClose={closeWarningDialog}>
-                <DialogTitle>Invalid Move</DialogTitle>
-
+            
+            <Dialog open={openWarningDialog} onClose={closeWarningDialog} PaperProps={{ sx: { borderRadius: "10px" } }}>
+                <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: "1.05rem" }}>Invalid Move</DialogTitle>
                 <DialogContent>
-                    <DialogContentText>
-                        This step depends on output that hasn’t been generated yet.
+                    <DialogContentText sx={{ fontFamily: 'Segoe UI', fontSize: "0.875rem", color: "#475569" }}>
+                        This step depends on output that hasn’t been generated yet. Please correct your action parameter tree index order.
                     </DialogContentText>
                 </DialogContent>
-
-                <DialogActions>
-                    <Button onClick={closeWarningDialog} color="warning" variant="contained">
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={closeWarningDialog} color="warning" variant="contained" sx={{ fontFamily: 'Segoe UI', textTransform: "none", boxShadow: "none" }}>
                         Close
                     </Button>
                 </DialogActions>
             </Dialog>
-
-        </>
+        </Box>
     );
 }

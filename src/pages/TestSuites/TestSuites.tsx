@@ -1,4 +1,4 @@
-import { Box, Typography } from '@mui/material';
+import { Box, Typography, Link } from '@mui/material';
 import { Storage } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
@@ -13,7 +13,6 @@ export default function TestSuites() {
   const [oldData, setOldData] = useState<any[]>([]);
   const navigate = useNavigate();
 
-  // Premium UI Status Pill Component
   const renderStatusBadge = (statusStr: string) => {
     const isRunning = statusStr?.toUpperCase() === 'RUNNING';
     const isActive = statusStr?.toUpperCase() === 'ACTIVE' || isRunning;
@@ -39,13 +38,12 @@ export default function TestSuites() {
     );
   };
 
-  // Dynamically remove Suite ID column
   const filteredHeaders = headers.filter(h => h.headerName !== 'Suite ID');
 
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
-      row['Name'].toLowerCase().includes(searchTerm) ||
+      (row['Name']?.props?.children || row['Name'] || '').toString().toLowerCase().includes(searchTerm) ||
       row['Description'].toLowerCase().includes(searchTerm) ||
       row['Status'].props.children.toLowerCase().includes(searchTerm)
     );
@@ -58,14 +56,30 @@ export default function TestSuites() {
       if (response.data.success) {
         const suites = response.data.data;
 
-        // Sort descending by createdAt (newest suites first)
         const sortedSuites = [...suites].sort(
           (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
         );
 
         const formattedRows = sortedSuites.map((suite) => ({
           'Suite ID': suite.suiteId,
-          'Name': suite.name,
+          'Name': (
+            <Link
+              component="button"
+              variant="body2"
+              onClick={() => navigate(`/test-suites/${suite._id}`)}
+              sx={{
+                textAlign: 'left',
+                fontFamily: 'Segoe UI',
+                fontSize: '14px',
+                fontWeight: 600,
+                color: '#2a2a2a',
+                textDecoration: 'none',
+                '&:hover': { textDecoration: 'underline', color: '#2563eb' }
+              }}
+            >
+              {suite.name}
+            </Link>
+          ),
           'Description': suite.description || '-',
           'Test Cases': suite.testCases?.length || 0,
           'Execution Order': suite.executionOrder,
@@ -79,9 +93,9 @@ export default function TestSuites() {
       }
     } catch (error) {
       console.error("Error fetching suites:", error);
-      toast.error("Failed to fetch test suites. Please try again later.");
+      toast.error("Failed to fetch test suites.");
     }
-  }, []);
+  }, [navigate]);
 
   useEffect(() => {
     fetchSuites();
@@ -95,25 +109,15 @@ export default function TestSuites() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
-        <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Storage sx={{ color: '#0f172a', fontSize: '1.75rem' }} />
-          Test Suites
-        </Typography>
-      </Box>
+      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Storage sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Test Suites
+      </Typography>
+
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
-        <TestSuiteHeader
-          searchOnchange={handleSearchOnChange}
-          onSuiteCreated={fetchSuites}
-        />
+        <TestSuiteHeader searchOnchange={handleSearchOnChange} onSuiteCreated={fetchSuites} />
       </Box>
-      <PaginationTable
-        headers={filteredHeaders}
-        rows={rows}
-        rowsPerPageProp={10}
-        hyperLinkHeaders={hyperLinkHeaders}
-        onCellClick={onCellClick}
-      />
+
+      <PaginationTable headers={filteredHeaders} rows={rows} rowsPerPageProp={10} hyperLinkHeaders={hyperLinkHeaders} onCellClick={onCellClick} />
     </Box>
   );
 }

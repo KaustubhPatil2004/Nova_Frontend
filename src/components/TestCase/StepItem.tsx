@@ -1,261 +1,142 @@
-import React from "react";
+import { Box, Typography, IconButton } from "@mui/material";
+import { DeleteOutline, EditOutlined, PlayArrowRounded, DragIndicatorRounded } from "@mui/icons-material";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Badge, Box, Typography, IconButton } from "@mui/material";
 import { StepItemType } from "@/types/testCase.types";
-import { Delete, PlayArrow } from "@mui/icons-material";
-import { ActionParameters } from "@/types/testAction.types";
 
-interface Props {
-    step: StepItemType;
-    handleDeleteAction: (step: StepItemType) => void;
-    onUpdateStepHandler: (step: StepItemType) => void;
-    handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
-    actionExecutionStatus?: 'RUNNING' | 'SUCCESS' | 'FAILED' |  'NOT_STARTED';
+interface StepItemProps {
+  step: StepItemType;
+  handleDeleteAction: (step: StepItemType) => void;
+  onUpdateStepHandler: (step: StepItemType) => void;
+  actionExecutionStatus: "RUNNING" | "SUCCESS" | "FAILED" | "NOT_STARTED";
+  handleExecuteAction?: (actionId: string, parameters: any[]) => void;
 }
 
-const StepItem: React.FC<Props> = ({ step, handleDeleteAction, onUpdateStepHandler, actionExecutionStatus="NOT_STARTED", handleExecuteAction }) => {
-    const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: step.id });
-    const [isDeleteIconVisible, setIsDeleteIconVisible] = React.useState(false);
+export default function StepItem({
+  step,
+  handleDeleteAction,
+  onUpdateStepHandler,
+  actionExecutionStatus,
+  handleExecuteAction,
+}: StepItemProps) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: step.id,
+  });
 
-    const style: React.CSSProperties = {
-        transform: CSS.Transform.toString(transform),
-        transition,
-        cursor: "grab",
-        marginBottom: "8px",
-    };
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+  };
 
-    const deleteAction = () => {
-        console.log("Delete action for step:", step);
-        handleDeleteAction(step);
+  const activeParameters = step.parameters?.filter(
+    (param) => param.paramType === "output" || (param.value && param.value.trim() !== "" && param.value !== "—")
+  ) || [];
+
+  const getStatusConfig = () => {
+    switch (actionExecutionStatus) {
+      case "RUNNING":
+        return { color: "#3b82f6", labelColor: "#3b82f6", labelBg: "rgba(59, 130, 246, 0.08)", border: "1px solid #3b82f6" };
+      case "SUCCESS":
+        return { color: "#10b981", labelColor: "#10b981", labelBg: "rgba(16, 185, 129, 0.08)", border: "1px solid #10b981" };
+      case "FAILED":
+        return { color: "#ef4444", labelColor: "#ef4444", labelBg: "rgba(239, 68, 68, 0.08)", border: "1px solid #ef4444" };
+      default:
+        return { color: "transparent", labelColor: "#64748b", labelBg: "#f1f5f9", border: "1px solid #e2e8f0" };
     }
+  };
 
-    const openActionsPage = () => {
-        const actionId = step.id.split("_")[1];
-        const actionPageUrl = `/test-actions/${actionId}`;
-        window.open(actionPageUrl, "_blank");
-    }
+  const status = getStatusConfig();
 
-    return (
-        <Box ref={setNodeRef}
-            style={style} {...attributes} {...listeners}
-            sx={{
-                "&:hover": {
-                    backgroundColor: "#cee7f5ff",
-                },
-                pt: 1.4
-            }}
-        >
-            <Badge
-                anchorOrigin={{
-                    vertical: 'top',
-                    horizontal: 'left',
-                }}
-                badgeContent={step.position}
-                sx={{
-                    "& .MuiBadge-badge": {
-                        backgroundColor: actionExecutionStatus === 'RUNNING' ? "#4ee8f0ff" : actionExecutionStatus === 'SUCCESS' ? "#5cb85c" : actionExecutionStatus === 'FAILED' ? "#d9534f" : "#e4e4e4ff", // colors for different statuses
-                        color: "#333",              // dark text for contrast
-                    }
-                }}
-            >
-                <Box
-                    sx={{
-                        width: "max-content",
-                        borderLeft: "1px solid grey",
-                        p: 1
-                    }}
-                >
-                    <Box
-                        display={"flex"}
-                        flexDirection={"row"}
-                        alignItems={"center"}
-                        sx={{
-                            ml: 1,
-                            mt: -2.8,
-                            alignContent: "center",
-                            alignItems: "center",
-                            justifyContent: "flex-start"
-                        }}
-                        onMouseEnter={() => setIsDeleteIconVisible(true)}
-                        onMouseLeave={() => setIsDeleteIconVisible(false)}
-                    >
-                        <Typography
-                            tabIndex={0}
-                            sx={{
-                                fontFamily: 'Segoe UI',
-                                fontWeight: 'normal',
-                                fontSize: "18px",
-                                color: '#2a2a2aff',
-                                "&:hover": {
-                                    textDecoration: 'underline',
-                                }
-                            }}
-                            onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                openActionsPage();
-                            }}
-                        >
-                            {step.action}
-                        </Typography>
-                        <IconButton
-                            sx={{
-                                ml: 1,
-                                color: 'red',
-                                fontSize: '16px',
-                                zIndex: 9999,
-                                border: 'none',
-                                "&:focus": {
-                                    outline: "none",
-                                    boxShadow: "none",
-                                    border: "none"
-                                },
-                                visibility: isDeleteIconVisible ? 'visible' : 'hidden',
-                            }}
-                            onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
-                            onClick={(e) => {
-                                e.stopPropagation();       // optional but safe
-                                deleteAction();
-                            }}
-                        >
-                            <Delete />
-                        </IconButton>
+  return (
+    <Box
+      ref={setNodeRef}
+      style={style}
+      sx={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 1.5,
+        p: 2,
+        borderRadius: "8px",
+        backgroundColor: "#ffffff",
+        border: status.border, // Highlight complete step block borders on execution changes
+        mb: 1.5,
+        position: "relative",
+        overflow: "hidden",
+        transition: "all 0.2s ease-in-out",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          top: 0,
+          left: 0,
+          bottom: 0,
+          width: "4px",
+          backgroundColor: status.color,
+        },
+        "&:hover": {
+          borderColor: actionExecutionStatus === "NOT_STARTED" ? "#cbd5e1" : status.color,
+          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+          "& .step-actions-panel": { opacity: 1 },
+        },
+      }}
+    >
+      <Box {...attributes} {...listeners} sx={{ cursor: "grab", display: "flex", alignItems: "center", mt: 0.25, color: "#cbd5e1", "&:hover": { color: "#94a3b8" } }}>
+        <DragIndicatorRounded sx={{ fontSize: "1.15rem" }} />
+      </Box>
 
-                        <IconButton sx={{
-                                ml: 1,
-                                color: '#22dd4bff',
-                                fontSize: '16px',
-                                zIndex: 9999,
-                                border: 'none',
-                                "&:focus": {
-                                    outline: "none",
-                                    boxShadow: "none",
-                                    border: "none"
-                                },
-                                visibility: isDeleteIconVisible ? 'visible' : 'hidden',
-                            }}
-                            onPointerDown={(e) => e.stopPropagation()}   // IMPORTANT
-                            onClick={(e) => {
-                                e.stopPropagation();       // optional but safe
-                                handleExecuteAction && handleExecuteAction(step.id.split("_")[1], step.parameters);
-                            }}
-                            >
-                                <PlayArrow/>
-                            </IconButton>
-                    </Box>
-                    {step.parameters.length > 0 && (
-                        <div
-                            style={{
-                                marginLeft: 8
-                            }}
-                        >
-                            {step.parameters.map((p, idx) => {
-                                if (p.paramType === "input" || p.paramType === "inputoutput") {
-                                    const abbrevation = p.paramType === "input" ? "in" : "in/out";
-                                    return (
-                                        <Box
-                                            key={idx}
-                                            sx={{
-                                                fontFamily: 'Segoe UI',
-                                                fontSize: "14px",
-                                                backgroundColor: "#f5f5f5ff",
-                                                pt: "1px",
-                                                pl: "4px",
-                                                pr: "4px",
-                                                pb: "1px",
-                                                mt: 1,
-                                                borderRadius: "4px",
-                                                "&:hover": {
-                                                    backgroundColor: "rgba(206, 206, 206, 1)",
-                                                }
-                                            }}
-                                            onPointerDown={(e) => e.stopPropagation()}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onUpdateStepHandler(step);
-                                            }}
-                                            display={"flex"}
-                                            flexDirection={"row"}
-                                            gap={1}
-                                        >
-                                            <Typography
-                                                component="span"
-                                                sx={{
-                                                    fontStyle: 'simple',
-                                                    marginRight: 1,
-                                                    color: '#0f0bddff',
-                                                    fontSize: "14px",
-                                                    fontFamily: 'Segoe UI',
+      <Box sx={{ flexGrow: 1, display: "flex", flexDirection: "column", gap: 1 }}>
+        <Box display="flex" alignItems="center" justifyContent="space-between">
+          <Box display="flex" alignItems="center" gap={1.5}>
+            <Typography sx={{ fontFamily: "Segoe UI", fontSize: "0.75rem", fontWeight: 700, color: status.labelColor, backgroundColor: status.labelBg, borderRadius: "4px", px: 0.75, py: 0.25, minWidth: "22px", textAlign: "center" }}>
+              {step.position}
+            </Typography>
 
-                                                }}
-                                            >
-                                                {`<${abbrevation}> `}{p.name}
-                                            </Typography>
-                                            <Typography
-                                                component="span"
-                                                sx={{
-                                                    fontStyle: 'italic',
-                                                    fontSize: "14px",
-                                                    fontFamily: 'Segoe UI',
-                                                    color: '#434343ff',
-                                                }}
-                                            >
-                                                {p.value?.toString()}
-                                            </Typography>
-                                        </Box>
-                                    )
-                                }else if(p.paramType === "output") {
-                                    return (
-                                        <Box
-                                            key={idx}
-                                            sx={{
-                                                fontFamily: 'Segoe UI',
-                                                fontSize: "14px",
-                                                backgroundColor: "#f5f5f5ff",
-                                                pt: "1px",
-                                                pl: "4px",
-                                                pr: "4px",
-                                                pb: "1px",
-                                                mt: 1,
-                                                borderRadius: "4px",
-                                                "&:hover": {
-                                                    backgroundColor: "rgba(206, 206, 206, 1)",
-                                                }
-                                            }}
-                                            onPointerDown={(e) => e.stopPropagation()}
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onUpdateStepHandler(step);
-                                            }}
-                                            display={"flex"}
-                                            flexDirection={"row"}
-                                            gap={1}
-                                        >
-                                            <Typography
-                                                component="span"
-                                                sx={{
-                                                    fontStyle: 'simple',
-                                                    marginRight: 1,
-                                                    color: '#0f0bddff',
-                                                    fontSize: "14px",
-                                                    fontFamily: 'Segoe UI',
-
-                                                }}
-                                            >
-                                                {`<out> `}{p.name}
-                                            </Typography>
-                                        </Box>
-                                    )
-                                }
-                                            
-                            })}
-                        </div>
-                    )}
+            <Typography sx={{ fontFamily: "Segoe UI", fontWeight: 600, color: "#0f172a", fontSize: "0.875rem" }}>
+              {step.action}
+              {actionExecutionStatus !== "NOT_STARTED" && (
+                <Box component="span" sx={{ ml: 1.5, fontSize: "0.7rem", fontWeight: 700, color: status.labelColor, textTransform: "uppercase", letterSpacing: "0.5px" }}>
+                  ({actionExecutionStatus})
                 </Box>
-            </Badge >
-        </Box >
-    );
-};
+              )}
+            </Typography>
+          </Box>
 
-export default StepItem;
+          <Box className="step-actions-panel" sx={{ display: "flex", alignItems: "center", gap: 0.5, opacity: 0, transition: "opacity 0.15s ease-in-out" }}>
+            {handleExecuteAction && (
+              <IconButton size="small" onClick={() => handleExecuteAction(step.id.split("_")[1], step.parameters)} sx={{ color: "#10b981", p: "4px", "&:hover": { backgroundColor: "rgba(16, 185, 129, 0.06)" } }}>
+                <PlayArrowRounded sx={{ fontSize: "1.2rem" }} />
+              </IconButton>
+            )}
+            <IconButton size="small" onClick={() => onUpdateStepHandler(step)} sx={{ color: "#475569", p: "4px", "&:hover": { backgroundColor: "#e2e8f0" } }}>
+              <EditOutlined sx={{ fontSize: "1.05rem" }} />
+            </IconButton>
+            <IconButton size="small" onClick={() => handleDeleteAction(step)} sx={{ color: "#ef4444", p: "4px", "&:hover": { backgroundColor: "rgba(239, 68, 68, 0.06)" } }}>
+              <DeleteOutline sx={{ fontSize: "1.05rem" }} />
+            </IconButton>
+          </Box>
+        </Box>
+
+        {activeParameters.length > 0 && (
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75, pl: 4.25, mt: 0.25 }}>
+            {activeParameters.map((param, index) => {
+              const isOutput = param.paramType === "output";
+              return (
+                <Box key={index} display="flex" alignItems="center" sx={{ minHeight: "20px" }}>
+                  <Typography sx={{ fontFamily: "Segoe UI", fontSize: "0.725rem", fontWeight: 700, color: isOutput ? "#10b981" : "#2563eb", width: "36px", flexShrink: 0 }}>
+                    {isOutput ? "[OUT]" : "[IN]"}
+                  </Typography>
+                  <Typography sx={{ fontFamily: "Segoe UI", fontSize: "0.8rem", fontWeight: 500, color: "#475569", width: "120px", flexShrink: 0, textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
+                    {param.name}
+                  </Typography>
+                  <Typography sx={{ fontFamily: "Segoe UI", fontSize: "0.8rem", fontWeight: 500, color: isOutput ? "#059669" : "#1e293b", fontStyle: isOutput && !param.value ? "italic" : "normal" }}>
+                    {param.value || "[Captured Runtime Attribute Output]"}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+    </Box>
+  );
+}

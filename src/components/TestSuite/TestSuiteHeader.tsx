@@ -14,17 +14,6 @@ interface Props {
 export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Props) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    const searchFieldStyle = {
-        minWidth: '150px',
-        '& .MuiInputBase-root': {
-            height: '35px',
-            fontSize: '0.85rem',
-        },
-        '& .MuiInputLabel-root.Mui-focused': {
-            color: 'blue',
-        },
-    };
-
     const showAddSuitePopup = () => {
         setIsModalOpen(true);
     };
@@ -34,18 +23,18 @@ export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Prop
     };
 
     const handleSaveSuite = async (suiteData: TestSuiteFormData) => {
-        console.log('Saving suite:', suiteData);
         const response = await createTestSuite({
             name: suiteData.name,
             description: suiteData.description,
             executionOrder: suiteData.executionOrder
         });
-        console.log('API response:', response);
+        
         if (response.status !== 201 && response.status !== 200) {
             console.error("Error creating suite:", response);
             toast.error('Failed to create suite: ' + (response.data as any).message);
             return;
         }
+        
         toast.success('Suite created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
         if (onSuiteCreated) {
@@ -57,52 +46,51 @@ export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Prop
         <Box
             sx={{
                 display: 'flex',
-                overflowX: 'auto',
+                alignItems: 'center',
+                flexDirection: 'row',
                 gap: 2,
-                p: 1,
-                scrollBehavior: 'smooth',
-                '&::-webkit-scrollbar': {
-                    height: 2,
-                },
-                '&::-webkit-scrollbar-thumb': {
-                    backgroundColor: '#ccc',
-                    borderRadius: 2,
-                },
-                '& .MuiOutlinedInput-notchedOutline': {
-                    borderWidth: '1px',
-                    borderColor: '#b1b1b1ff',
-                },
-                '& .MuiOutlinedInput-root': {
-                    '&:hover .MuiOutlinedInput-notchedOutline': {
-                        borderWidth: '1.5px',
-                        borderColor: '#a7a2a2ff',
-                    }
-                }
+                width: '100%',
+                backgroundColor: 'transparent'
             }}
         >
-            <SearchBar 
-                sx={searchFieldStyle} 
-                onChange={searchOnchange} 
-                placeholder="Search suites..."
-            />
+            {/* Search Input Box */}
+            <Box sx={{ width: '260px', flexShrink: 0 }}>
+                <SearchBar 
+                    placeholder="Search suites..."
+                    onChange={searchOnchange}
+                    sx={{
+                        '& .MuiInputBase-root': {
+                            borderRadius: '6px !important',
+                            height: '35px',
+                            fontFamily: 'Segoe UI',
+                            fontSize: '0.875rem'
+                        }
+                    }}
+                />
+            </Box>
             
+            {/* UNIFIED ACTION BUTTON: Locked to 35px height & 6px matching border radius */}
             <Tooltip title="Create New Suite" arrow placement="top">
                 <IconButton
                     onClick={showAddSuitePopup}
                     sx={{
-                        backgroundColor: '#f0f4ff',
+                        width: '35px',
+                        height: '35px',
+                        borderRadius: '6px',
+                        backgroundColor: '#2563eb',
+                        color: '#fff',
+                        flexShrink: 0,
+                        transition: 'all 0.15s ease-in-out',
                         '&:hover': {
-                            backgroundColor: '#e0e8ff',
-                            transform: 'scale(1.05)',
-                        },
-                        transition: 'all 0.2s ease-in-out',
-                        boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+                            backgroundColor: '#1d4ed8',
+                        }
                     }}
                 >
-                    <AddIcon fontSize="medium" color="primary" />
+                    <AddIcon sx={{ fontSize: '1.2rem' }} />
                 </IconButton>
             </Tooltip>
 
+            {/* Restored Production Creation Overlay */}
             <CreateTestSuiteModal
                 open={isModalOpen}
                 onClose={handleCloseModal}

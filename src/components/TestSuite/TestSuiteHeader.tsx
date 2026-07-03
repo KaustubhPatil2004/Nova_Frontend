@@ -1,81 +1,101 @@
 import { Box, IconButton, Tooltip } from "@mui/material";
-import { Add as AddIcon } from '@mui/icons-material';
-import SearchBar from "../common/SearchBar";
 import { useState } from "react";
+import SearchBar from "../common/SearchBar";
+import { Add as AddIcon } from '@mui/icons-material';
+import { toast } from "react-toastify";
+import CreateTestSuiteModal, { TestSuiteFormData } from "./CreateTestSuiteModal";
+import { createTestSuite } from "@/api/testSuite.api";
 
-interface TestSuiteHeaderProps {
-  searchOnchange: (event: React.ChangeEvent<HTMLInputElement>) => void;
-  onSuiteCreated: () => void;
+interface Props {
+    searchOnchange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+    onSuiteCreated?: () => void;
 }
 
-export default function TestSuiteHeader({ searchOnchange }: TestSuiteHeaderProps) {
-  const [searchValue, setSearchValue] = useState("");
+export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Props) {
+    const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setSearchValue(e.target.value);
-    searchOnchange(e);
-  };
+    const showAddSuitePopup = () => {
+        setIsModalOpen(true);
+    };
 
-  const handleClear = () => {
-    setSearchValue("");
-    const dummyEvent = {
-      target: { value: "" }
-    } as React.ChangeEvent<HTMLInputElement>;
-    searchOnchange(dummyEvent);
-  };
+    const handleCloseModal = () => {
+        setIsModalOpen(false);
+    };
 
-  return (
-    <Box
-      sx={{
-        display: 'flex',
-        alignItems: 'center',
-        flexDirection: 'row',
-        gap: 2,
-        width: '100%',
-        backgroundColor: 'transparent'
-      }}
-    >
-      {/* Search Input Field Box */}
-      <Box sx={{ width: '260px', flexShrink: 0 }}>
-        <SearchBar 
-          placeholder="Search suites..." 
-          value={searchValue}
-          onChange={handleSearch}
-          onClear={handleClear}
-          sx={{
-            '& .MuiInputBase-root': {
-              borderRadius: '6px !important', // Sharp unified corners
-              height: '35px',
-              fontFamily: 'Segoe UI',
-              fontSize: '0.875rem'
-            }
-          }}
-        />
-      </Box>
+    const handleSaveSuite = async (suiteData: TestSuiteFormData) => {
+        const response = await createTestSuite({
+            name: suiteData.name,
+            description: suiteData.description,
+            executionOrder: suiteData.executionOrder
+        });
+        
+        if (response.status !== 201 && response.status !== 200) {
+            console.error("Error creating suite:", response);
+            toast.error('Failed to create suite: ' + (response.data as any).message);
+            return;
+        }
+        
+        toast.success('Suite created successfully!', { position: "top-right", autoClose: 3000 });
+        setIsModalOpen(false);
+        if (onSuiteCreated) {
+            onSuiteCreated();
+        }
+    };
 
-      {/* FIXED: Shifted from round button to strict 6px block layout matching the search input height */}
-      <Tooltip title="Create Test Suite" arrow>
-        <IconButton 
-          aria-label="Add Suite" 
-          sx={{ 
-            width: '35px',
-            height: '35px',
-            borderRadius: '6px', // Matches your unified design rules
-            backgroundColor: '#2563eb',
-            color: '#fff',
-            flexShrink: 0,
-            transition: 'all 0.15s ease-in-out',
-            '&:hover': {
-              backgroundColor: '#1d4ed8',
-            }
-          }} 
-          onClick={() => {
-            /* Your existing modal open handler logic */
-          }}
+    return (
+        <Box
+            sx={{
+                display: 'flex',
+                alignItems: 'center',
+                flexDirection: 'row',
+                gap: 2,
+                width: '100%',
+                backgroundColor: 'transparent'
+            }}
         >
-          <AddIcon sx={{ fontSize: '1.2rem' }}/>
-        </IconButton>
-      </Tooltip>
-    </Box>
-  );
+            {/* Search Input Box */}
+            <Box sx={{ width: '260px', flexShrink: 0 }}>
+                <SearchBar 
+                    placeholder="Search suites..."
+                    onChange={searchOnchange}
+                    sx={{
+                        '& .MuiInputBase-root': {
+                            borderRadius: '6px !important',
+                            height: '35px',
+                            fontFamily: 'Segoe UI',
+                            fontSize: '0.875rem'
+                        }
+                    }}
+                />
+            </Box>
+            
+            {/* UNIFIED ACTION BUTTON: Locked to 35px height & 6px matching border radius */}
+            <Tooltip title="Create New Suite" arrow placement="top">
+                <IconButton
+                    onClick={showAddSuitePopup}
+                    sx={{
+                        width: '35px',
+                        height: '35px',
+                        borderRadius: '6px',
+                        backgroundColor: '#2563eb',
+                        color: '#fff',
+                        flexShrink: 0,
+                        transition: 'all 0.15s ease-in-out',
+                        '&:hover': {
+                            backgroundColor: '#1d4ed8',
+                        }
+                    }}
+                >
+                    <AddIcon sx={{ fontSize: '1.2rem' }} />
+                </IconButton>
+            </Tooltip>
+
+            {/* Restored Production Creation Overlay */}
+            <CreateTestSuiteModal
+                open={isModalOpen}
+                onClose={handleCloseModal}
+                onSave={handleSaveSuite}
+            />
+        </Box>
+    );
 }

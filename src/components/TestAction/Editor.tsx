@@ -200,7 +200,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 action: testCommands.find(cmd => cmd.action === newActionStep.action) || null,
                 parameters: newActionStep.parameters
             };
-            setSteps(prev => [...prev, newEditorStep]);
+            setSteps(prev => {
+                // If only one blank step exists (empty editor), replace it instead of appending
+                if (prev.length === 1 && !prev[0].text?.trim() && prev[0].stepType === "ACTION") {
+                    return [{ ...newEditorStep, number: 1 }];
+                }
+                return [...prev, { ...newEditorStep, number: prev.length + 1 }];
+            });
         }
     }, [newActionStep]);
 

@@ -19,8 +19,8 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
     const [contextData, setContextData] = useState<contextOption[]>([
         { label: 'No Context Available', id: '' }
     ]);
-    const [actionContext, setActionContext] = useState<contextOption>(); 
-    const [isModalOpen, setIsModalOpen] = useState(false); 
+    const [actionContext, setActionContext] = useState<contextOption>();
+    const [isModalOpen, setIsModalOpen] = useState(false);
     const [searchValue, setSearchValue] = useState("");
     const navigate = useNavigate();
 
@@ -67,13 +67,13 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
     };
 
     const handleSaveAction = async (actionData: ActionFormData) => {
-        if(actionData.context?.id) {
+        if (actionData.context?.id) {
             setActionContext(actionData.context);
         }
-        
+
         const activeContextLabel = actionContext?.id ? actionContext?.label : actionData.context?.label;
         const activeContextId = actionContext?.id ? actionContext?.id : actionData.context?.id;
-        
+
         if (!activeContextId && !activeContextLabel) {
             console.error("No context selected for the action.");
             toast.error("Please select or add a context first.");
@@ -120,9 +120,9 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
             }}
         >
             {/* Column 1: Enhanced Context Selector Dropdown */}
-            <Box 
-                sx={{ 
-                    width: '260px', 
+            <Box
+                sx={{
+                    width: '260px',
                     flexShrink: 0,
                     // FIXED: Re-balanced internal baseline alignments to keep labels from getting clipped off by the borders
                     '& .MuiOutlinedInput-root': {
@@ -157,7 +157,7 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                         fontSize: '0.85rem',
                         color: '#64748b',
                         lineHeight: '1.43em',
-                        transform: 'translate(14px, 8px) scale(1)', 
+                        transform: 'translate(14px, 8px) scale(1)',
                         '&.MuiInputLabel-shrink': {
                             transform: 'translate(14px, -7px) scale(0.75)',
                             backgroundColor: '#fff',
@@ -166,37 +166,38 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                     }
                 }}
             >
-                <SearchableDropdown 
-                    label="Search Context" 
-                    data={contextData} 
-                    onSelect={onSelectContext} 
-                    allowCustomValue={false} 
+                <SearchableDropdown
+                    label="Search Context"
+                    data={contextData}
+                    onSelect={onSelectContext}
+                    allowCustomValue={false}
                 />
             </Box>
 
             {/* Column 2: Search Input Field */}
             <Box sx={{ width: '260px', flexShrink: 0 }}>
-                <SearchBar 
-                    placeholder="Search Test Actions..." 
+                <SearchBar
+                    placeholder="Search Test Actions..."
                     value={searchValue}
                     onChange={handleInternalSearch}
                     onClear={handleClearSearch}
                     sx={{
+                        width: '100%',
                         '& .MuiInputBase-root': {
-                            borderRadius: '6px !important',
                             height: '35px',
+                            borderRadius: '20px',
                             fontFamily: 'Segoe UI',
                             fontSize: '0.875rem'
                         }
                     }}
                 />
             </Box>
-            
+
             {/* Column 3: Add Action Button Anchor */}
             <Tooltip title="Click to Add Action" arrow>
-                <IconButton 
-                    aria-label="Add Action" 
-                    sx={{ 
+                <IconButton
+                    aria-label="Add Action"
+                    sx={{
                         width: '35px',
                         height: '35px',
                         borderRadius: '6px',
@@ -207,10 +208,10 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                         '&:hover': {
                             backgroundColor: '#1d4ed8',
                         }
-                    }} 
+                    }}
                     onClick={showAddActionPopup}
                 >
-                    <AddIcon sx={{ fontSize: '1.2rem' }}/>
+                    <AddIcon sx={{ fontSize: '1.2rem' }} />
                 </IconButton>
             </Tooltip>
 

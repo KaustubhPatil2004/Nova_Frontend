@@ -14,13 +14,8 @@ interface Props {
 export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Props) {
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    const showAddSuitePopup = () => {
-        setIsModalOpen(true);
-    };
-
-    const handleCloseModal = () => {
-        setIsModalOpen(false);
-    };
+    const showAddSuitePopup = () => setIsModalOpen(true);
+    const handleCloseModal = () => setIsModalOpen(false);
 
     const handleSaveSuite = async (suiteData: TestSuiteFormData) => {
         const response = await createTestSuite({
@@ -30,72 +25,58 @@ export default function TestSuiteHeader({ searchOnchange, onSuiteCreated }: Prop
         });
         
         if (response.status !== 201 && response.status !== 200) {
-            console.error("Error creating suite:", response);
             toast.error('Failed to create suite: ' + (response.data as any).message);
             return;
         }
         
         toast.success('Suite created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
-        if (onSuiteCreated) {
-            onSuiteCreated();
-        }
+        if (onSuiteCreated) onSuiteCreated();
     };
 
     return (
-        <Box
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                flexDirection: 'row',
-                gap: 2,
-                width: '100%',
-                backgroundColor: 'transparent'
-            }}
-        >
-            {/* Search Input Box */}
-            <Box sx={{ width: '260px', flexShrink: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 2, width: '100%' }}>
+            <Box sx={{ width: '260px', flexShrink: 1 }}>
                 <SearchBar 
                     placeholder="Search suites..."
                     onChange={searchOnchange}
                     sx={{
-                        '& .MuiInputBase-root': {
-                            borderRadius: '6px !important',
+                        width: '100%',
+                        // THE FIX: Target OutlinedInput directly to force the circular shape
+                        '& .MuiOutlinedInput-root, & .MuiInputBase-root': {
                             height: '35px',
-                            fontFamily: 'Segoe UI',
-                            fontSize: '0.875rem'
+                            borderRadius: '50px', // Circular pill edges
+                        },
+                        // THE FIX: Force clear the hidden MUI padding that crushes the text
+                        '& .MuiOutlinedInput-input, & .MuiInputBase-input': {
+                            padding: '0 16px !important',
+                            height: '35px !important',
+                            boxSizing: 'border-box',
+                            display: 'flex',
+                            alignItems: 'center'
                         }
                     }}
                 />
             </Box>
             
-            {/* UNIFIED ACTION BUTTON: Locked to 35px height & 6px matching border radius */}
             <Tooltip title="Create New Suite" arrow placement="top">
                 <IconButton
                     onClick={showAddSuitePopup}
                     sx={{
                         width: '35px',
                         height: '35px',
-                        borderRadius: '6px',
+                        borderRadius: '50%', // Restored to a perfect circle
                         backgroundColor: '#2563eb',
                         color: '#fff',
                         flexShrink: 0,
-                        transition: 'all 0.15s ease-in-out',
-                        '&:hover': {
-                            backgroundColor: '#1d4ed8',
-                        }
+                        '&:hover': { backgroundColor: '#1d4ed8' }
                     }}
                 >
                     <AddIcon sx={{ fontSize: '1.2rem' }} />
                 </IconButton>
             </Tooltip>
 
-            {/* Restored Production Creation Overlay */}
-            <CreateTestSuiteModal
-                open={isModalOpen}
-                onClose={handleCloseModal}
-                onSave={handleSaveSuite}
-            />
+            <CreateTestSuiteModal open={isModalOpen} onClose={handleCloseModal} onSave={handleSaveSuite} />
         </Box>
     );
 }

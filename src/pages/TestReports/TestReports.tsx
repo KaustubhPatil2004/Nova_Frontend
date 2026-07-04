@@ -92,7 +92,15 @@ export default function TestReports() {
 
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 3 }}>
-          <SearchBar placeholder="Search Test Report..." onChange={handleSearchOnChange} sx={{ minWidth: '240px', '& .MuiInputBase-root': { height: '35px', borderRadius: '20px' } }} />
+          <SearchBar
+            placeholder="Search Test Report..."
+            onChange={handleSearchOnChange}
+            sx={{
+              width: '260px',
+              '& .MuiOutlinedInput-root, & .MuiInputBase-root': { height: '35px', borderRadius: '50px' },
+              '& .MuiOutlinedInput-input, & .MuiInputBase-input': { padding: '0 16px !important', height: '35px !important', boxSizing: 'border-box', display: 'flex', alignItems: 'center' }
+            }}
+          />
           <Typography variant="body2" sx={{ color: '#475569', fontWeight: 600, fontFamily: 'Segoe UI' }}>Total tests: {totalExecutions}</Typography>
           <Typography variant="body2" sx={{ color: '#10b981', fontWeight: 600, fontFamily: 'Segoe UI' }}>Passed tests: {passedExecutions}</Typography>
         </Box>

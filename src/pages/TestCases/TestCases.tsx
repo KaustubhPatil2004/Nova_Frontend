@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { getAllTestCases, deleteTestCase } from '@/api/testCase.api'; // Cleaned unused API imports
+// RESTORED: API endpoints for running and aborting execution
+import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api'; 
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 import CloneTestCaseModal from '@/components/TestCase/CloneTestCaseModal';
 
@@ -70,7 +71,8 @@ export default function TestCases() {
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
-      (row['Test Case Name']?.props?.children || row['Test Case Name'] || '').toString().toLowerCase().includes(searchTerm) ||
+      (row['rawName'] || '').toLowerCase().includes(searchTerm) ||
+      (row['Id'] || '').toLowerCase().includes(searchTerm) ||
       row['Status'].props.children.toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
@@ -91,6 +93,7 @@ export default function TestCases() {
 
         return {
           Id: testCase._id,
+          rawName: testCase.testName, // Saved plain string for search entries and toast labels
           'Test Case Name': (
             <Link
               component="button"
@@ -167,9 +170,46 @@ export default function TestCases() {
     fetchTestCases();
   }, []);
 
+  // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {
     if (cellName === 'Test Case Name' || cellName === 'Id') {
       navigate(`/test-cases/${rowData.Id}`);
+    }
+    else if (cellName === 'Run Test Case') {
+      const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
+      
+      if (isRunning) {
+        try {
+          const response = await abortTestCaseExecution(rowData.Id) as any;
+          if (response?.status === 200 && response?.data?.success) {
+            toast.info(`Test case execution aborted for: ${rowData.rawName}`);
+            fetchTestCases();
+          } else {
+            toast.error(`Failed to abort execution: ${response?.data?.message || 'Server error'}`);
+          }
+        } catch (err) {
+          console.error("Abort communication rejection:", err);
+          toast.error("Network error. Could not reach execution server.");
+        }
+        return;
+      }
+      
+      try {
+        const response = await executeTestCase(rowData.Id);
+        if (response.status === 200 || response.status === 304) {
+          if (response.data.success) {
+            toast.info(`Test case execution started for: ${rowData.rawName}`);
+            fetchTestCases();
+          } else {
+            toast.warn(`Could not start execution: ${response.data.message}`);
+          }
+        } else {
+          toast.error(`Error occurred while starting test case execution.`);
+        }
+      } catch (err) {
+        console.error("Execution spinner connection error:", err);
+        toast.error("Network communication failure. Execution runner could not be initialized.");
+      }
     }
   };
 

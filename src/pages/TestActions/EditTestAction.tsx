@@ -198,7 +198,7 @@ export default function EditTestAction() {
     return (
         <div style={{ height: "98vh" }}>
             <PanelGroup direction="horizontal">
-                <Panel defaultSize={60} minSize={30}>
+                <Panel defaultSize={72} minSize={30}>
                     <PanelGroup direction="vertical">
                         {/* FIXED: Shifted resizable threshold defaults from 91/4 parameters to 74/26 to guarantee accordion view clearance layout sizes */}
                         <Panel defaultSize={74} minSize={40}>
@@ -236,7 +236,7 @@ export default function EditTestAction() {
 
                 <PanelResizeHandle style={{ width: "4px", background: "#e0e0e0", cursor: "col-resize", transition: 'background-color 0.2s' }} />
 
-                <Panel minSize={15}>
+                <Panel defaultSize={28} minSize={15}>
                     <Browser
                         url={browserUrl}
                         context={browserContext}

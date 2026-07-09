@@ -12,7 +12,7 @@ COPY package-lock.json* ./
 RUN npm ci
 
 ENV VITE_BASE_URL=https://bfhldevapigw.healthrx.co.in/automation-nova-be-v2
-ENV VITE_WS_URL=wss://bfhldevapigw.healthrx.co.in/automation-nova-be-v2
+ENV VITE_WS_URL=wss://bfhldevapigw.healthrx.co.in/automation-nova-be-ws-v2
 
 # Copy the entire project
 COPY . .

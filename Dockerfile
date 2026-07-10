@@ -12,7 +12,10 @@ COPY package-lock.json* ./
 RUN npm ci
 
 ENV VITE_BASE_URL=https://bfhldevapigw.healthrx.co.in/automation-nova-be-v2
-ENV VITE_WS_URL=wss://bfhldevapigw.healthrx.co.in/automation-nova-be-ws-v2
+# WS must go through the APIM gateway (dev-api ingress is unreachable from some
+# client networks). automation-nova-be-ws is a websocket-type APIM API created
+# out-of-band (az/portal) — the apim-deployment pipeline tool can't declare it.
+ENV VITE_WS_URL=wss://bfhldevapigw.healthrx.co.in/automation-nova-be-v2
 
 # Copy the entire project
 COPY . .

@@ -221,7 +221,7 @@ export default function EditTestAction() {
                         </Panel>
                         <PanelResizeHandle style={{ height: "5px", background: "#e2e8f0", cursor: "row-resize", transition: 'background-color 0.2s' }} />
                         <Panel minSize={18} defaultSize={26}>
-                            <Toolbox 
+                            <Toolbox
                                 locators={locators}
                                 apis={testApis}
                                 actionParameters={action?.parameters || []}
@@ -229,6 +229,8 @@ export default function EditTestAction() {
                                 files={files}
                                 onFileDelete={onFileDelete}
                                 actionId={actionId!}
+                                // Add this callback here:
+                                onLocatorDelete={fetchLocators}
                             />
                         </Panel>
                     </PanelGroup>
@@ -249,6 +251,32 @@ export default function EditTestAction() {
                         testCaseParameters={testCaseParameters}
                         testCommands={testCommands}
                         onAddStep={addStep}
+                        // ✅ FIXED: Safely merge the newly fetched database payload into the existing state structure
+                        onLocatorsRefreshed={async () => {
+                            console.log("[ISE Parent] Live sync signal received, safely pulling fresh database records...");
+                            try {
+                                if (browserContext) {
+                                    const response = await getLocatorsByContext(browserContext);
+                                    if (response.status === 200 || response.status === 304) {
+                                        const incomingData = response.data.data;
+
+                                        if (Array.isArray(incomingData)) {
+                                            // If the API directly returns a list of items
+                                            setLocators(prev => ({ ...prev, locators: incomingData }));
+                                        } else if (incomingData && typeof incomingData === 'object') {
+                                            // If it's a full document containing a .locators field
+                                            setLocators(prev => ({
+                                                ...prev,
+                                                ...incomingData,
+                                                locators: incomingData.locators || []
+                                            }));
+                                        }
+                                    }
+                                }
+                            } catch (err) {
+                                console.error('Error during live locator sync re-fetch:', err);
+                            }
+                        }}
                     />
                 </Panel>
             </PanelGroup>

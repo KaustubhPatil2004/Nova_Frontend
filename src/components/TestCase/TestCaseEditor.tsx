@@ -13,6 +13,7 @@ import { getActionDetailsFromActionIds, getAllActionDetails } from "@/api/testAc
 import { ActionParameters, ActionSummary } from "@/types/testAction.types";
 import { Add } from "@mui/icons-material";
 import EditStepModal from "./EditStepModal";
+import { useNavigate } from "react-router-dom";
 
 interface Props {
     testActions?: testAction[];
@@ -22,7 +23,8 @@ interface Props {
     handleExecuteAction?: (action: string, testCaseParameters: ActionParameters[]) => void;
 }
 
-export default function TestCaseEditor({ testActions, onStepDataUpdate, actionExecutionStatus="NOT_STARTED", executionStatusId, handleExecuteAction }: Props) {
+export default function TestCaseEditor({ testActions, onStepDataUpdate, actionExecutionStatus = "NOT_STARTED", executionStatusId, handleExecuteAction }: Props) {
+    const navigate = useNavigate();
     const [steps, setSteps] = useState<StepItemType[]>([]);
     const [open, setOpen] = useState(false);
     const [openUpdate, setOpenUpdate] = useState(false);
@@ -30,7 +32,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
     const updateStepIndex = useRef<number>(-1);
     const selectedStep = useRef<{ action: { _id: string; name: string }; parameters: ActionParameters[] }>({ action: { _id: "", name: "" }, parameters: [] });
     const [openWarningDialog, setOpenWarningDialog] = useState(false);
-    
+
     const closeWarningDialog = () => {
         setOpenWarningDialog(false);
     };
@@ -155,10 +157,10 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
 
     return (
         <Box sx={{ width: "100%", p: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
-            <Box 
-                sx={{ 
-                    flex: 1, 
-                    overflowY: 'auto', 
+            <Box
+                sx={{
+                    flex: 1,
+                    overflowY: 'auto',
                     maxHeight: 'calc(98vh - 120px)',
                     pr: 0.5,
                     '&::-webkit-scrollbar': { width: '4px' },
@@ -173,17 +175,20 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
                         >
                             {steps.map((step) => {
                                 // FIXED: Matches step execution dynamically across unique IDs or matching action patterns safely
-                                const executionStatus = (executionStatusId === step.id || executionStatusId === step.id.split('_')[1]) 
-                                  ? actionExecutionStatus 
-                                  : 'NOT_STARTED';
-                                return(
-                                    <StepItem 
-                                        key={step.id} 
-                                        step={step} 
-                                        handleDeleteAction={handleDeleteAction} 
-                                        onUpdateStepHandler={onUpdateStepHandler} 
-                                        actionExecutionStatus={executionStatus} 
+                                const executionStatus = (executionStatusId === step.id || executionStatusId === step.id.split('_')[1])
+                                    ? actionExecutionStatus
+                                    : 'NOT_STARTED';
+                                return (
+                                    // ✅ Updated Mapping Layout:
+                                    <StepItem
+                                        key={step.id}
+                                        step={step}
+                                        handleDeleteAction={handleDeleteAction}
+                                        onUpdateStepHandler={onUpdateStepHandler}
+                                        actionExecutionStatus={executionStatus}
                                         handleExecuteAction={handleExecuteAction}
+                                        // Add this line to pass down the navigation callback:
+                                        onActionRedirect={(actionId) => navigate(`/test-actions/${actionId}`)}
                                     />
                                 );
                             })}
@@ -193,10 +198,10 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
             </Box>
 
             <Box display="flex" justifyContent="flex-start" alignItems="center" mt={2} mb={1}>
-                <Button 
-                    variant="contained" 
-                    onClick={() => setOpen(true)} 
-                    startIcon={<Add />} 
+                <Button
+                    variant="contained"
+                    onClick={() => setOpen(true)}
+                    startIcon={<Add />}
                     sx={{
                         backgroundColor: '#2563eb',
                         color: '#fff',
@@ -217,7 +222,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
 
             <AddStepModal open={open} onClose={() => setOpen(false)} onAdd={addStep} allActions={allActions} existingSteps={steps} />
             <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps} />
-            
+
             <Dialog open={openWarningDialog} onClose={closeWarningDialog} PaperProps={{ sx: { borderRadius: "10px" } }}>
                 <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: "1.05rem" }}>Invalid Move</DialogTitle>
                 <DialogContent>

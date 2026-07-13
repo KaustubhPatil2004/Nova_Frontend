@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
 // RESTORED: API endpoints for running and aborting execution
-import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api'; 
+import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 import CloneTestCaseModal from '@/components/TestCase/CloneTestCaseModal';
 
@@ -17,6 +17,7 @@ interface EditTestCaseProp {
     description: string;
   };
   onRefresh: () => void;
+  onDeleteSuccess: (id: string) => void;
 }
 
 export default function TestCases() {
@@ -49,10 +50,10 @@ export default function TestCases() {
 
   const renderRunStatusBadge = (status?: string) => {
     if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8', fontFamily: 'Segoe UI' }}>—</Typography>;
-    
+
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
-    
+
     const upperStatus = status.toUpperCase();
     if (upperStatus === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
     else if (upperStatus === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
@@ -82,7 +83,7 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-      
+
       const sortedTestCases = [...testCases].sort(
         (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
       );
@@ -123,7 +124,7 @@ export default function TestCases() {
                 variant="contained"
                 size="small"
                 startIcon={isExecutionRunning ? <Stop /> : <PlayArrow />}
-                disabled={!isActive && !isExecutionRunning} 
+                disabled={!isActive && !isExecutionRunning}
                 sx={{
                   textTransform: 'none',
                   borderRadius: '6px',
@@ -154,6 +155,10 @@ export default function TestCases() {
                 description: testCase.description || '',
               }}
               onRefresh={fetchTestCases}
+              onDeleteSuccess={(id) => {
+                setRows(prev => prev.filter(row => row.Id !== id));
+                setOldData(prev => prev.filter(row => row.Id !== id));
+              }}
             />
           ),
         };
@@ -170,6 +175,22 @@ export default function TestCases() {
     fetchTestCases();
   }, []);
 
+  const handleDelete = async (id: string, name: string) => {
+    try {
+      const response = await deleteTestCase(id) as any;
+      if (response?.status === 200 || response?.status === 204) {
+        toast.success('Test Case deleted successfully');
+        // Now setRows is available here in the parent scope!
+        setRows(prev => prev.filter(row => row.Id !== id));
+        setOldData(prev => prev.filter(row => row.Id !== id));
+      } else {
+        toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
+      }
+    } catch {
+      toast.error('Failed to communicate with server');
+    }
+  };
+
   // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {
     if (cellName === 'Test Case Name' || cellName === 'Id') {
@@ -177,7 +198,7 @@ export default function TestCases() {
     }
     else if (cellName === 'Run Test Case') {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
-      
+
       if (isRunning) {
         try {
           const response = await abortTestCaseExecution(rowData.Id) as any;
@@ -193,7 +214,7 @@ export default function TestCases() {
         }
         return;
       }
-      
+
       try {
         const response = await executeTestCase(rowData.Id);
         if (response.status === 200 || response.status === 304) {
@@ -223,18 +244,18 @@ export default function TestCases() {
         <TestCaseHeader searchOnchange={handleSearchOnChange} />
       </Box>
 
-      <PaginationTable 
-        headers={filteredHeaders} 
-        rows={rows} 
-        rowsPerPageProp={10} 
-        hyperLinkHeaders={hyperLinkHeaders} 
-        onCellClick={onCellClick} 
+      <PaginationTable
+        headers={filteredHeaders}
+        rows={rows}
+        rowsPerPageProp={10}
+        hyperLinkHeaders={hyperLinkHeaders}
+        onCellClick={onCellClick}
       />
     </Box>
   );
 }
 
-function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
+function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCaseProp) {
   const [openCloneModal, setOpenCloneModal] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
 
@@ -263,20 +284,37 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
           <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={async () => {
-            try {
-              const response = await deleteTestCase(testCaseData.id) as any;
-              if (response?.status === 200 && response?.data?.success) {
-                toast.success('Test Case deleted successfully');
-                setOpenConfirmDelete(false);
-                onRefresh();
-              } else {
-                toast.error(`Deletion rejected: ${response?.data?.message || 'Server error'}`);
+          <Button
+            color="error"
+            variant="contained"
+            onClick={async () => {
+              try {
+                const response = await deleteTestCase(testCaseData.id) as any;
+                console.log("Delete API Response:", response);
+
+                // 1. Check if the deletion was successful
+                // Some backends return 200/204, some return { success: true }
+                const isSuccess = response?.status === 200 || response?.status === 204 || response?.data?.success === true;
+
+                if (isSuccess) {
+                  toast.success('Test Case deleted successfully');
+
+                  // 2. Perform UI Updates
+                  onDeleteSuccess(testCaseData.id); // This triggers the filter update in the parent
+
+                  // 3. THIS IS THE MISSING PIECE: Force close the modal
+                  setOpenConfirmDelete(false);
+                } else {
+                  toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
+                }
+              } catch (err) {
+                toast.error('Failed to communicate with server');
               }
-            } catch {
-              toast.error('Failed to delete test case');
-            }
-          }} sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}>Delete</Button>
+            }}
+            sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}
+          >
+            Delete
+          </Button>
         </DialogActions>
       </Dialog>
     </>

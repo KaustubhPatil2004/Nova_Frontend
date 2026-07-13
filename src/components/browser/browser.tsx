@@ -51,6 +51,8 @@ interface BrowserProps {
     onActionExecutionStarted?: (actionId: string) => void;
     executeActionDetails?: { actionId: string; parameters: ActionParameters[] } | undefined;
     executionVersion?: number;
+    // ✅ Prop callback pass-through hook added to force refresh parent sidebar state arrays dynamically
+    onLocatorsRefreshed?: (locators: any[]) => void;
 }
 
 interface WebSocketMessage {
@@ -81,7 +83,8 @@ export function Browser({
     onActionExecuted,
     onActionExecutionStarted,
     executeActionDetails,
-    executionVersion
+    executionVersion,
+    onLocatorsRefreshed
 }: BrowserProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
@@ -234,7 +237,7 @@ export function Browser({
             disconnectWebSocket();
             resizeCanvas(canvasWidth, canvasHeight);
             const token = document.cookie.split(";").find(c => c.split("=")[0].includes("Authorization"))?.split("=")[1];
-            
+
             const params = new URLSearchParams({
                 url: currentUrl,
                 width: canvasWidth.toString(),
@@ -388,10 +391,35 @@ export function Browser({
                     case 'actionExecuted':
                         if (!onActionExecuted) break;
                         if (!message.success) {
-                            onActionExecuted(message.actionId, false, message.error || 'Action execution failed');
+                            const errorMsg = typeof message.error === 'string'
+                                ? message.error
+                                : (message.error?.errorMessage || 'Action execution failed');
+                            onActionExecuted(message.actionId, false, errorMsg);
                         } else {
                             onActionExecuted(message.actionId, true);
                             actionOutputVariblesRef.current = message.outputVariables || [];
+                        }
+                        break;
+
+                    case 'testCaseExecuted':
+                        if (!onActionExecuted) break;
+                        if (!message.success) {
+                            const failedActionId = message.actionId || message.error?.failedAction;
+                            const errorMsg = typeof message.error === 'string'
+                                ? message.error
+                                : (message.error?.errorMessage || 'Test Case execution failed');
+
+                            if (failedActionId) {
+                                onActionExecuted(failedActionId, false, errorMsg);
+                            }
+                        }
+                        break;
+
+                    // ✅ FIXED: Listen for locator live sync events from the server and trigger the state hook callback update
+                    case 'locatorsRefreshed':
+                        if (onLocatorsRefreshed) {
+                            console.log(`[ISE LIVE-SYNC] Catching background socket refresh event for context: "${message.context}"`);
+                            onLocatorsRefreshed(message.locators || []);
                         }
                         break;
                 }
@@ -401,7 +429,7 @@ export function Browser({
         } else {
             handleImageData(event.data);
         }
-    }, [newPages]);
+    }, [newPages, onLocatorsRefreshed]);
 
     const handleImageData = useCallback((data: ArrayBuffer) => {
         const canvas = canvasRef.current;
@@ -567,6 +595,7 @@ export function Browser({
         updatedLocatorData.locatorName = data.name;
         const sourceLocators = locatorData.locators || [];
         updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
+
         if (!data.isSavedLocator) {
             try {
                 const response = await addLocator(currentContext, updatedLocatorData);
@@ -574,11 +603,19 @@ export function Browser({
                     setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
                     return;
                 }
+
+                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
+                // Pass the fully updated locator array that came back from your express/nest API response
+                if (onLocatorsRefreshed) {
+                    onLocatorsRefreshed([]);
+                }
+
             } catch (error) {
                 toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
                 return;
             }
         }
+
         let actionParamters: any[] = [];
         if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
             actionParamters.push({ name: "locator", type: "CUSTOM", value: data.name });
@@ -655,18 +692,18 @@ export function Browser({
                             ),
                             endAdornment: currentContext && (
                                 <InputAdornment position="end" sx={{ mr: 0.5 }}>
-                                    <Chip 
-                                        label={`Ctx: ${currentContext}`} 
-                                        size="small" 
-                                        sx={{ 
-                                            height: 20, 
-                                            fontSize: '0.675rem', 
+                                    <Chip
+                                        label={`Ctx: ${currentContext}`}
+                                        size="small"
+                                        sx={{
+                                            height: 20,
+                                            fontSize: '0.675rem',
                                             fontFamily: 'monospace',
-                                            fontWeight: 700, 
-                                            backgroundColor: '#f1f5f9', 
-                                            color: '#475569', 
-                                            borderRadius: '4px' 
-                                        }} 
+                                            fontWeight: 700,
+                                            backgroundColor: '#f1f5f9',
+                                            color: '#475569',
+                                            borderRadius: '4px'
+                                        }}
                                     />
                                 </InputAdornment>
                             )
@@ -704,9 +741,9 @@ export function Browser({
                                     const preset = presetSizes.find(p => p.label === e.target.value);
                                     if (preset) handlePresetResize(preset);
                                 }}
-                                sx={{ 
-                                    height: '26px', 
-                                    fontSize: '0.75rem', 
+                                sx={{
+                                    height: '26px',
+                                    fontSize: '0.75rem',
                                     backgroundColor: '#fff',
                                     '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' }
                                 }}
@@ -793,10 +830,10 @@ export function Browser({
                             }
                         </Typography>
                         {connectionStatus === 'disconnected' && (
-                            <Button 
-                                variant="contained" 
-                                size="small" 
-                                onClick={connectWebSocket} 
+                            <Button
+                                variant="contained"
+                                size="small"
+                                onClick={connectWebSocket}
                                 disabled={!currentUrl || !currentContext}
                                 sx={{ textTransform: 'none', fontWeight: 600, backgroundColor: '#2563eb', px: 2, boxShadow: 'none', '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}
                             >
@@ -805,7 +842,7 @@ export function Browser({
                         )}
                     </Box>
                 )}
-                
+
                 {testCommands && (
                     <AddActionStepModal
                         open={showAddLocatorModal}

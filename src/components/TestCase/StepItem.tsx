@@ -10,6 +10,7 @@ interface StepItemProps {
   onUpdateStepHandler: (step: StepItemType) => void;
   actionExecutionStatus: "RUNNING" | "SUCCESS" | "FAILED" | "NOT_STARTED";
   handleExecuteAction?: (actionId: string, parameters: any[]) => void;
+  onActionRedirect?: (actionId: string) => void;
 }
 
 export default function StepItem({
@@ -18,6 +19,7 @@ export default function StepItem({
   onUpdateStepHandler,
   actionExecutionStatus,
   handleExecuteAction,
+  onActionRedirect,
 }: StepItemProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
@@ -59,7 +61,7 @@ export default function StepItem({
         p: 2,
         borderRadius: "8px",
         backgroundColor: "#ffffff",
-        border: status.border, // Highlight complete step block borders on execution changes
+        border: status.border,
         mb: 1.5,
         position: "relative",
         overflow: "hidden",
@@ -74,8 +76,8 @@ export default function StepItem({
           backgroundColor: status.color,
         },
         "&:hover": {
-          borderColor: actionExecutionStatus === "NOT_STARTED" ? "#cbd5e1" : status.color,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+          borderColor: status.color,
+          boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
           "& .step-actions-panel": { opacity: 1 },
         },
       }}
@@ -91,13 +93,26 @@ export default function StepItem({
               {step.position}
             </Typography>
 
-            <Typography sx={{ fontFamily: "Segoe UI", fontWeight: 600, color: "#0f172a", fontSize: "0.875rem" }}>
+            {/* ✅ FIXED: Interactive Typography action link with hover styles */}
+            <Typography
+              onClick={() => {
+                const actionId = step.id.split('_')[1];
+                if (actionId && onActionRedirect) {
+                  onActionRedirect(actionId);
+                }
+              }}
+              sx={{
+                fontFamily: "Segoe UI",
+                fontWeight: 600,
+                color: "#0f172a", // Back to original dark charcoal color
+                fontSize: "0.875rem",
+                cursor: "pointer",
+                "&:hover": {
+                  textDecoration: "underline" // Subtle indicator that it's clickable
+                }
+              }}
+            >
               {step.action}
-              {actionExecutionStatus !== "NOT_STARTED" && (
-                <Box component="span" sx={{ ml: 1.5, fontSize: "0.7rem", fontWeight: 700, color: status.labelColor, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  ({actionExecutionStatus})
-                </Box>
-              )}
             </Typography>
           </Box>
 

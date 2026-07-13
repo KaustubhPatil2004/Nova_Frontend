@@ -175,21 +175,21 @@ export default function TestCases() {
     fetchTestCases();
   }, []);
 
-  const handleDelete = async (id: string, name: string) => {
-    try {
-      const response = await deleteTestCase(id) as any;
-      if (response?.status === 200 || response?.status === 204) {
-        toast.success('Test Case deleted successfully');
-        // Now setRows is available here in the parent scope!
-        setRows(prev => prev.filter(row => row.Id !== id));
-        setOldData(prev => prev.filter(row => row.Id !== id));
-      } else {
-        toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
-      }
-    } catch {
-      toast.error('Failed to communicate with server');
-    }
-  };
+  // const handleDelete = async (id: string, name: string) => {
+  //   try {
+  //     const response = await deleteTestCase(id) as any;
+  //     if (response?.status === 200 || response?.status === 204) {
+  //       toast.success('Test Case deleted successfully');
+  //       // Now setRows is available here in the parent scope!
+  //       setRows(prev => prev.filter(row => row.Id !== id));
+  //       setOldData(prev => prev.filter(row => row.Id !== id));
+  //     } else {
+  //       toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
+  //     }
+  //   } catch {
+  //     toast.error('Failed to communicate with server');
+  //   }
+  // };
 
   // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {

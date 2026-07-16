@@ -94,6 +94,11 @@ export function Browser({
 
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
     const [currentUrl, setCurrentUrl] = useState(url);
+    useEffect(() => {
+        if (url && connectionStatus === 'disconnected') {
+            setCurrentUrl(url);
+        }
+    }, [url]);
     const [currentContext] = useState(context);
     const [canvasWidth, setCanvasWidth] = useState(1280);
     const [canvasHeight, setCanvasHeight] = useState(800);

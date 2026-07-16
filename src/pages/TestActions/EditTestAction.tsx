@@ -27,7 +27,7 @@ export default function EditTestAction() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [browserUrl] = useState('');
+    const [browserUrl, setBrowserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
     const [autoConnectBrowser] = useState(false);
 
@@ -78,6 +78,20 @@ export default function EditTestAction() {
                 setAction(actionData);
                 const context = actionData.context;
                 setBrowserContext(context);
+
+                // ✅ ADD THIS PARSING LOGIC RIGHT HERE:
+                if (actionData?.steps && actionData.steps.length > 0) {
+                    // Look for the first navigation command step
+                    const navStep = actionData.steps.find((step: any) => step.actionId === 'NAV_001');
+
+                    // Find if it has an explicit URL or value string defined
+                    const mappedUrlParam = navStep?.parameters?.find((p: any) => p.name === 'url' || p.name === 'value');
+
+                    if (mappedUrlParam?.value && mappedUrlParam.value.trim() !== '') {
+                        console.log(`[ISE] Pre-mapping action environment context to: ${mappedUrlParam.value}`);
+                        setBrowserUrl(mappedUrlParam.value);
+                    }
+                }
             } catch (err) {
                 console.error('Error fetching action:', err);
                 setError('Failed to load action details');

@@ -412,7 +412,7 @@ export function Browser({
                             const failedActionId = message.actionId || message.error?.failedAction;
                             const errorMsg = typeof message.error === 'string'
                                 ? message.error
-                                : (message.error?.errorMessage || 'Test Case execution failed');
+                                : (message.error?.errorMessage || 'Work Flow execution failed');
 
                             if (failedActionId) {
                                 onActionExecuted(failedActionId, false, errorMsg);

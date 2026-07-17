@@ -80,7 +80,7 @@ const EditStepModal: React.FC<Props> = ({ open, onClose, selectedStep, onUpdate,
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: '10px' } }}>
-      <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700 }}>Edit Step</DialogTitle>
+      <DialogTitle sx={{ fontWeight: 700 }}>Edit Step</DialogTitle>
       <DialogContent>
         <Stack spacing={2} mt={1}>
           <SearchableDropdown
@@ -89,12 +89,12 @@ const EditStepModal: React.FC<Props> = ({ open, onClose, selectedStep, onUpdate,
             onSelect={onActionSelect}
             selectedValue={{ label: action.name, id: action._id }}
           />
-          <Typography variant="subtitle2" sx={{ fontFamily: 'Segoe UI', fontWeight: 600, color: '#475569' }}>Parameters:</Typography>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#475569' }}>Parameters:</Typography>
           {parameters.map((p, idx) => {
             if (p.paramType === "input" || p.paramType === "inputoutput")
               return (
                 <Stack key={idx} direction="row" spacing={1} alignItems="center">
-                  <TextField label="Name" value={p.name} disabled fullWidth size="small" InputProps={{ sx: { fontFamily: 'Segoe UI', backgroundColor: '#f8fafc' } }} />
+                  <TextField label="Name" value={p.name} disabled fullWidth size="small" InputProps={{ sx: { backgroundColor: '#f8fafc' } }} />
                   <SearchableDropdown
                     label="Value"
                     data={exisitngOutputParams}
@@ -109,8 +109,8 @@ const EditStepModal: React.FC<Props> = ({ open, onClose, selectedStep, onUpdate,
         </Stack>
       </DialogContent>
       <DialogActions sx={{ p: 2, pt: 0 }}>
-        <Button onClick={onClose} sx={{ textTransform: 'none', fontFamily: 'Segoe UI', color: '#64748b' }}>Cancel</Button>
-        <Button variant="contained" onClick={handleSubmit} sx={{ textTransform: 'none', fontFamily: 'Segoe UI', backgroundColor: '#2563eb', boxShadow: 'none' }}>Update</Button>
+        <Button onClick={onClose} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
+        <Button variant="contained" onClick={handleSubmit} sx={{ textTransform: 'none', backgroundColor: '#2563eb', boxShadow: 'none' }}>Update</Button>
       </DialogActions>
     </Dialog>
   );

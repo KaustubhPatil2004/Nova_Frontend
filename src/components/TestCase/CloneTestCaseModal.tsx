@@ -18,6 +18,7 @@ interface CloneTestCaseModalProps {
         id: string;
         testCaseName: string;
         description: string;
+        workflowId?: string;
     };
     onSave: (data: { testCaseId: string; testCaseName: string; description: string }) => void;
 }
@@ -30,11 +31,12 @@ export default function CloneTestCaseModal({
 }: CloneTestCaseModalProps) {
     const [testCaseName, setTestCaseName] = useState(`${testCaseData.testCaseName} (Copy)`);
     const [description, setDescription] = useState(testCaseData.description);
+    const [workflowId, setWorkflowId] = useState(testCaseData.workflowId || '');
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async () => {
         if (!testCaseName.trim()) {
-            toast.error('Test Case name is required');
+            toast.error('Work flow name is required');
             return;
         }
 
@@ -43,6 +45,7 @@ export default function CloneTestCaseModal({
             const response = await cloneTestCase({
                 id: testCaseData.id,
                 testCaseName: testCaseName.trim(),
+                workflowId: workflowId.trim() || undefined,
                 description: description.trim()
             });
 
@@ -54,7 +57,7 @@ export default function CloneTestCaseModal({
             onClose();
         } catch (error: any) {
             console.error('Clone error:', error);
-            toast.error(error?.response?.data?.message || 'Failed to clone test case');
+            toast.error(error?.response?.data?.message || 'Failed to clone work flow');
         } finally {
             setIsSubmitting(false);
         }
@@ -62,16 +65,22 @@ export default function CloneTestCaseModal({
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>Clone Test Case</DialogTitle>
+            <DialogTitle>Clone Work Flow</DialogTitle>
             <DialogContent>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
                     <TextField
-                        label="Test Case Name"
+                        label="Work Flow Name"
                         value={testCaseName}
                         onChange={(e) => setTestCaseName(e.target.value)}
                         fullWidth
                         required
                         autoFocus
+                    />
+                    <TextField
+                        label="Work Flow ID (optional)"
+                        value={workflowId}
+                        onChange={(e) => setWorkflowId(e.target.value)}
+                        fullWidth
                     />
                     <TextField
                         label="Description"

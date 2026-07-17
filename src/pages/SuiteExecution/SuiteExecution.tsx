@@ -83,7 +83,7 @@ export default function SuiteExecution() {
                   onClick={() => navigate(`/suite-execution/${targetReportId}`)}
                   sx={{
                     textAlign: 'left',
-                    fontFamily: 'Segoe UI',
+                    
                     fontSize: '14px',
                     fontWeight: 600,
                     color: '#2a2a2a',
@@ -111,7 +111,7 @@ export default function SuiteExecution() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <PlayCircleOutline sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Suite Executions
       </Typography>
       

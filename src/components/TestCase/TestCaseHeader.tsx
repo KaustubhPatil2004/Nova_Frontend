@@ -44,6 +44,7 @@ export default function TestCaseHeader({ searchOnchange }: props) {
     const handleSaveAction = async (actionData: TestCaseFormData) => {
         const response = await createTestCase({
             testName: actionData.actionName,
+            workflowId: actionData.workflowId,
             description: actionData.description
         });
         if (response.status !== 201) {
@@ -52,7 +53,7 @@ export default function TestCaseHeader({ searchOnchange }: props) {
         }
         toast.success('Action created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
-        navigate(`/test-cases/${response.data.id}`);
+        navigate(`/work-flows/${response.data.id}`);
     };
 
     return (
@@ -67,16 +68,16 @@ export default function TestCaseHeader({ searchOnchange }: props) {
         >
             {/* FIXED: Replaced manual field configuration with our modern premium shared search component */}
             <SearchBar 
-                placeholder="Search Test Cases..." 
+                placeholder="Search Work Flows..." 
                 value={searchValue}
                 onChange={handleInternalSearch}
                 onClear={handleClearSearch}
                 sx={{ maxWidth: '280px' }}
             />
             
-            <Tooltip title="Click to Add Test Case" arrow>
+            <Tooltip title="Click to Add Work Flow" arrow>
                 <IconButton 
-                    aria-label="Add Test Case" 
+                    aria-label="Add Work Flow" 
                     sx={{ 
                         width: '34px',
                         height: '34px',

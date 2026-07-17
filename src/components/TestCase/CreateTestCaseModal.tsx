@@ -37,19 +37,21 @@ interface CreateTestCaseModalProps {
 
 export interface TestCaseFormData {
     actionName: string;
+    workflowId: string;
     description: string;
 }
-export default function CreateTestCaseModal({ 
-    open, 
-    onClose, 
+export default function CreateTestCaseModal({
+    open,
+    onClose,
     onSave,
 }: CreateTestCaseModalProps) {
     const theme = useTheme();
     const [formData, setFormData] = useState<TestCaseFormData>({
         actionName: '',
+        workflowId: '',
         description: ''
     });
-    
+
 
     const handleInputChange = (field: keyof TestCaseFormData, value: string) => {
         setFormData(prev => ({
@@ -75,13 +77,14 @@ export default function CreateTestCaseModal({
     const handleReset = () => {
         setFormData({
             actionName: '',
+            workflowId: '',
             description: ''
         });
     };
 
     return (
-        <Dialog 
-            open={open} 
+        <Dialog
+            open={open}
             onClose={handleClose}
             maxWidth="sm"
             fullWidth
@@ -97,8 +100,8 @@ export default function CreateTestCaseModal({
             }}
         >
             {/* Header remains the same */}
-            <DialogTitle 
-                sx={{ 
+            <DialogTitle
+                sx={{
                     background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                     color: 'white',
                     p: 2.5,
@@ -107,14 +110,14 @@ export default function CreateTestCaseModal({
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <CodeIcon sx={{ fontSize: '1.4rem' }} />
-                    <Typography variant="h6" sx={{ 
+                    <Typography variant="h6" sx={{
                         fontWeight: 600,
                         fontSize: '1.1rem'
                     }}>
-                        Create Test Case
+                        Create Work Flow
                     </Typography>
                 </Box>
-                
+
                 <IconButton
                     aria-label="close"
                     onClick={handleClose}
@@ -138,23 +141,23 @@ export default function CreateTestCaseModal({
 
             <DialogContent sx={{ p: 3 }}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                    {/* Test Case Name - remains the same */}
+                    {/* Work Flow Name - remains the same */}
                     <Box>
-                        <Typography variant="body2" sx={{ 
-                            mb: 1, 
+                        <Typography variant="body2" sx={{
+                            mb: 1,
                             mt: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
                         }}>
-                            Test Case Name *
+                            Work Flow Name *
                         </Typography>
                         <TextField
                             value={formData.actionName}
                             onChange={(e) => handleInputChange('actionName', e.target.value)}
                             fullWidth
                             size="small"
-                            placeholder="Enter test case name..."
+                            placeholder="Enter work flow name..."
                             required
                             sx={{
                                 '& .MuiOutlinedInput-root': {
@@ -173,12 +176,22 @@ export default function CreateTestCaseModal({
                                 }
                             }}
                         />
+                        <Typography variant="body2" sx={{ mb: 1, mt: 1, fontWeight: 500, fontSize: '0.875rem' }}>
+                            WorkFlow ID (optional)
+                        </Typography>
+                        <TextField
+                            value={formData.workflowId}
+                            onChange={(e) => handleInputChange('workflowId', e.target.value)}
+                            fullWidth
+                            size="small"
+                            placeholder="e.g. TC-001"
+                        />
                     </Box>
 
                     {/* Description - remains the same */}
                     <Box>
-                        <Typography variant="body2" sx={{ 
-                            mb: 1, 
+                        <Typography variant="body2" sx={{
+                            mb: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
@@ -215,18 +228,18 @@ export default function CreateTestCaseModal({
             </DialogContent>
 
             {/* Footer remains the same */}
-            <DialogActions sx={{ 
+            <DialogActions sx={{
                 p: 2.5,
                 pt: 1.5,
                 backgroundColor: '#fafbfc',
                 borderTop: `1px solid ${theme.palette.divider}`,
                 gap: 1.5
             }}>
-                <Button 
-                    onClick={handleClose} 
+                <Button
+                    onClick={handleClose}
                     color="inherit"
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
@@ -239,13 +252,13 @@ export default function CreateTestCaseModal({
                 >
                     Cancel
                 </Button>
-                <Button 
-                    onClick={handleSave} 
-                    variant="contained" 
+                <Button
+                    onClick={handleSave}
+                    variant="contained"
                     startIcon={<SaveIcon />}
                     disabled={!formData.actionName.trim()}
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',

@@ -44,9 +44,9 @@ export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperL
                 <TableCell
                   key={header.headerName}
                   align="center"
-                  style={{ 
-                    padding: '14px 16px', 
-                    minWidth: header.minWidth, 
+                  style={{
+                    padding: '14px 16px',
+                    minWidth: header.minWidth,
                     fontWeight: 700,        // UPDATED: Stronger weight for distinct column authority
                     fontSize: '0.875rem',    // UPDATED: Crisper typography matching standard layouts
                     color: '#334155',        // UPDATED: Deep, distinct charcoal color instead of muted slate
@@ -64,57 +64,57 @@ export default function PaginationTable({ headers, rows, rowsPerPageProp, hyperL
               .slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
               .map((row, rowIndex) => {
                 return (
-                  <TableRow 
-                    hover 
-                    role="checkbox" 
-                    tabIndex={-1} 
-                    key={row.Id || rowIndex} 
+                  <TableRow
+                    hover
+                    role="checkbox"
+                    tabIndex={-1}
+                    key={row.Id || rowIndex}
                     onClick={() => onRowClick ? onRowClick(row) : {}}
                     sx={{
                       cursor: onRowClick ? 'pointer' : 'default',
                       transition: 'background-color 0.15s ease',
-                      backgroundColor: rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc', 
+                      backgroundColor: rowIndex % 2 === 0 ? '#ffffff' : '#f8fafc',
                       '&:hover': {
-                        backgroundColor: '#f1f5f9 !important' 
+                        backgroundColor: '#f1f5f9 !important'
                       }
                     }}
                   >
                     {headers.map((header, index) => {
                       const value = row[header.headerName];
                       const hasLinkConfig = hyperLinkHeaders?.some(h => h.headerName === header.headerName);
-                      
+
                       const originalConfigStyle = hyperLinkHeaders?.find(h => h.headerName === header.headerName)?.sxStyle || {};
                       const sanitizedConfigStyle = { ...originalConfigStyle };
                       delete (sanitizedConfigStyle as any).color;
                       delete (sanitizedConfigStyle as any).textDecoration;
 
                       return (
-                        <TableCell 
-                          key={header.headerName} 
+                        <TableCell
+                          key={header.headerName}
                           align={index === 0 ? "left" : "center"}
                           sx={{
                             paddingTop: '10px',
                             paddingBottom: '10px',
                             paddingRight: '16px',
-                            paddingLeft: index === 0 ? '36px' : '16px', 
+                            paddingLeft: index === 0 ? '36px' : '16px',
                             fontSize: '0.875rem',
                             color: '#475569',
                             borderBottom: '1px solid #f1f5f9',
-                            
+
                             // Interactive Column Item Typography Sync
                             ...(hasLinkConfig ? {
-                              color: '#1e293b', 
+                              color: '#1e293b',
                               fontWeight: 500,  // UPDATED: Changed from chunky 600 to a clean medium-weight 500
-                              textDecoration: 'none', 
+                              textDecoration: 'none',
                               cursor: 'pointer',
                               '&:hover': {
-                                color: '#2563eb', 
-                                textDecoration: 'underline', 
+                                color: '#2563eb',
+                                textDecoration: 'underline',
                               }
                             } : {}),
-                            
+
                             ...sanitizedConfigStyle
-                          }} 
+                          }}
                           onClick={(e) => {
                             if (onCellClick) {
                               e.stopPropagation();

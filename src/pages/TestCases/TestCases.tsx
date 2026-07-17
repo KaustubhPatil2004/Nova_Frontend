@@ -15,6 +15,7 @@ interface EditTestCaseProp {
     id: string;
     testCaseName: string;
     description: string;
+    workflowId?: string;
   };
   onRefresh: () => void;
   onDeleteSuccess: (id: string) => void;
@@ -49,7 +50,7 @@ export default function TestCases() {
   };
 
   const renderRunStatusBadge = (status?: string) => {
-    if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8', fontFamily: 'Segoe UI' }}>—</Typography>;
+    if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8' }}>—</Typography>;
 
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
@@ -61,7 +62,7 @@ export default function TestCases() {
     else if (upperStatus === 'ABORTED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
 
     return (
-      <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color, fontFamily: 'Segoe UI' }}>
+      <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color }}>
         {status}
       </Box>
     );
@@ -94,15 +95,15 @@ export default function TestCases() {
 
         return {
           Id: testCase._id,
-          rawName: testCase.testName, // Saved plain string for search entries and toast labels
-          'Test Case Name': (
+          rawName: testCase.testName,
+          'Work Flow Name': (                          
             <Link
               component="button"
               variant="body2"
-              onClick={() => navigate(`/test-cases/${testCase._id}`)}
+              onClick={() => navigate(`/work-flows/${testCase._id}`)}
               sx={{
                 textAlign: 'left',
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '14px',
                 fontWeight: 600,
                 color: '#2a2a2a',
@@ -113,12 +114,13 @@ export default function TestCases() {
               {testCase.testName}
             </Link>
           ),
+          'Work Flow ID': testCase.workflowId || '—',
           Status: renderStatusBadge(testCase.status),
           'Created At': new Date(testCase.createdAt).toLocaleDateString(),
           'Modified At': new Date(testCase.modifiedAt).toLocaleDateString(),
           'Last Run At': testCase.lastRunAt ? new Date(testCase.lastRunAt).toLocaleDateString() : 'N/A',
           'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
-          'Run Test Case': (
+          'Run Work Flow': ( 
             <Box display="flex" justifyContent="center">
               <Button
                 variant="contained"
@@ -130,7 +132,7 @@ export default function TestCases() {
                   borderRadius: '6px',
                   fontWeight: 600,
                   boxShadow: 'none',
-                  fontFamily: 'Segoe UI',
+                  
                   backgroundColor: isExecutionRunning ? '#ef4444' : '#10b981',
                   color: '#fff',
                   '&:hover': {
@@ -153,6 +155,7 @@ export default function TestCases() {
                 id: testCase._id,
                 testCaseName: testCase.testName,
                 description: testCase.description || '',
+                workflowId: testCase.workflowId,
               }}
               onRefresh={fetchTestCases}
               onDeleteSuccess={(id) => {
@@ -166,8 +169,8 @@ export default function TestCases() {
       setOldData(formattedRows);
       setRows(formattedRows);
     } catch (error) {
-      console.error("Error fetching test cases:", error);
-      toast.error("Failed to fetch test cases.");
+      console.error("Error fetching work flows:", error);
+      toast.error("Failed to fetch work flows.");
     }
   };
 
@@ -179,7 +182,7 @@ export default function TestCases() {
   //   try {
   //     const response = await deleteTestCase(id) as any;
   //     if (response?.status === 200 || response?.status === 204) {
-  //       toast.success('Test Case deleted successfully');
+  //       toast.success('Work Flow deleted successfully');
   //       // Now setRows is available here in the parent scope!
   //       setRows(prev => prev.filter(row => row.Id !== id));
   //       setOldData(prev => prev.filter(row => row.Id !== id));
@@ -193,10 +196,10 @@ export default function TestCases() {
 
   // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {
-    if (cellName === 'Test Case Name' || cellName === 'Id') {
-      navigate(`/test-cases/${rowData.Id}`);
+    if (cellName === 'Work Flow Name' || cellName === 'Id') {
+      navigate(`/work-flows/${rowData.Id}`);
     }
-    else if (cellName === 'Run Test Case') {
+    else if (cellName === 'Run Work Flow') {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
 
       if (isRunning) {
@@ -219,13 +222,13 @@ export default function TestCases() {
         const response = await executeTestCase(rowData.Id);
         if (response.status === 200 || response.status === 304) {
           if (response.data.success) {
-            toast.info(`Test case execution started for: ${rowData.rawName}`);
+            toast.info(`Work flow execution started for: ${rowData.rawName}`);
             fetchTestCases();
           } else {
             toast.warn(`Could not start execution: ${response.data.message}`);
           }
         } else {
-          toast.error(`Error occurred while starting test case execution.`);
+          toast.error(`Error occurred while starting work flow execution.`);
         }
       } catch (err) {
         console.error("Execution spinner connection error:", err);
@@ -236,8 +239,8 @@ export default function TestCases() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Test Cases
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Work Flows
       </Typography>
 
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
@@ -273,17 +276,17 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
           open={openCloneModal}
           onClose={() => setOpenCloneModal(false)}
           testCaseData={testCaseData}
-          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Test Case cloned successfully'); }}
+          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Work Flow cloned successfully'); }}
         />
       </Box>
 
       <Dialog open={openConfirmDelete} onClose={() => setOpenConfirmDelete(false)} onClick={(e) => e.stopPropagation()} PaperProps={{ sx: { borderRadius: '10px' } }}>
-        <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontFamily: 'Segoe UI', fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
+          <Typography sx={{ fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Cancel</Button>
+          <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
           <Button
             color="error"
             variant="contained"
@@ -297,7 +300,7 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
                 const isSuccess = response?.status === 200 || response?.status === 204 || response?.data?.success === true;
 
                 if (isSuccess) {
-                  toast.success('Test Case deleted successfully');
+                  toast.success('Work Flow deleted successfully');
 
                   // 2. Perform UI Updates
                   onDeleteSuccess(testCaseData.id); // This triggers the filter update in the parent
@@ -311,7 +314,7 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
                 toast.error('Failed to communicate with server');
               }
             }}
-            sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}
+            sx={{ textTransform: 'none', boxShadow: 'none' }}
           >
             Delete
           </Button>

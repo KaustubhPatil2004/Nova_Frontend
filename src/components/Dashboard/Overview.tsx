@@ -1,123 +1,57 @@
-import { useState, useMemo } from 'react';
-import { Card, CardContent, Box, Typography, Stack } from '@mui/material';
+import { Card, Box, Typography } from '@mui/material';
+import { DescriptionOutlined, VerifiedUserOutlined, PlayCircleOutline, ErrorOutline } from '@mui/icons-material';
 
-type GroupStat = { name: string; total: number; passed?: number; failed?: number };
-
-type Props = {
-  squadStats: GroupStat[];
-  teamStats?: GroupStat[];
-  testCaseSummary: any | Array<{ totalTestCases?: number; totalPassCount?: number; totalFailCount?: number; team?: string; squad?: string }>;
+type TestCaseSummaryItem = {
+  totalTestCases?: number;
+  inProgressTestCases?: number;
+  passedTestCases?: number;
+  failedTestCases?: number;
 };
 
-export default function Overview({ squadStats, testCaseSummary }: Props) {
-  // FIX: React hooks moved to the top before conditional returns
-  const [hovered, setHovered] = useState<GroupStat | null>(null);
-  
-  const squadTotals = useMemo(() => {
-    if (!squadStats) return [];
-    return squadStats.map(s => ({ name: s.name, total: s.total, passed: s.passed || 0, failed: s.failed || 0 }));
-  }, [squadStats]);
+type Props = {
+  testCaseSummary: TestCaseSummaryItem[] | TestCaseSummaryItem;
+};
 
-  // Early layout fallback condition logic
-  if (!squadStats || squadStats.length === 0) {
-    return (
-      <Card sx={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: 'none', backgroundColor: '#fff', p: 3 }}>
-        <Typography variant="body2" sx={{ color: '#64748b', fontWeight: 500 }}>No tracking data found</Typography>
-      </Card>
-    );
-  }
+const tileMeta = [
+  { key: 'total', label: 'Total Work Flows', icon: <DescriptionOutlined sx={{ fontSize: 20 }} />, color: '#005DAC' },
+  { key: 'passRate', label: 'Pass Rate', icon: <VerifiedUserOutlined sx={{ fontSize: 20 }} />, color: '#0ca30c' },
+  { key: 'inProgress', label: 'In Progress', icon: <PlayCircleOutline sx={{ fontSize: 20 }} />, color: '#fab219' },
+  { key: 'failed', label: 'Failed', icon: <ErrorOutline sx={{ fontSize: 20 }} />, color: '#d03b3b' },
+] as const;
 
-  const maxSquad = Math.max(1, ...squadTotals.map(s => s.total));
-  const shown = hovered || { name: 'All', total: 0, passed: 0, failed: 0 };
+export default function Overview({ testCaseSummary }: Props) {
+  const rows = Array.isArray(testCaseSummary) ? testCaseSummary : [testCaseSummary];
 
-  let total = 0;
-  let passed = 0;
-  let failed = 0;
+  const total = rows.reduce((sum, s) => sum + Number(s.totalTestCases || 0), 0);
+  const passed = rows.reduce((sum, s) => sum + Number(s.passedTestCases || 0), 0);
+  const failed = rows.reduce((sum, s) => sum + Number(s.failedTestCases || 0), 0);
+  const inProgress = rows.reduce((sum, s) => sum + Number(s.inProgressTestCases || 0), 0);
+  const passRate = total > 0 ? Math.round((passed / total) * 100) : 0;
 
-  if (Array.isArray(testCaseSummary)) {
-    testCaseSummary.forEach((s: any) => {
-      total += Number(s.totalTestCases || 0);
-      passed += Number(s.passedTestCases || 0);
-      failed += Number(s.failedTestCases || 0);
-    });
-  } else if (testCaseSummary) {
-    total = Number(testCaseSummary.totalTestCases || 0);
-    passed = Number(testCaseSummary.passedTestCases || 0);
-    failed = Number(testCaseSummary.failedTestCases || 0);
-  } else {
-    total = squadStats.reduce((s, x) => s + (x.total || 0), 0);
-    passed = squadStats.reduce((s, x) => s + (x.passed || 0), 0);
-    failed = squadStats.reduce((s, x) => s + (x.failed || 0), 0);
-  }
-
-  if (!hovered) {
-    shown.total = total;
-    shown.passed = passed;
-    shown.failed = failed;
-  }
+  const values: Record<(typeof tileMeta)[number]['key'], string> = {
+    total: String(total),
+    passRate: `${passRate}%`,
+    inProgress: String(inProgress),
+    failed: String(failed),
+  };
 
   return (
-    <Box>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3} sx={{ mb: 4 }}>
-        <Card sx={{ flex: 1, border: '1px solid #e2e8f0', borderLeft: '4px solid #2563eb', borderRadius: '12px', boxShadow: 'none', backgroundColor: '#fff', p: 2.5 }}>
-          <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Total Tests{hovered ? ` — ${hovered.name}` : ''}
-          </Typography>
-          <Typography variant="h3" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{shown.total}</Typography>
-        </Card>
-
-        <Card sx={{ flex: 1, border: '1px solid #e2e8f0', borderLeft: '4px solid #10b981', borderRadius: '12px', boxShadow: 'none', backgroundColor: '#fff', p: 2.5 }}>
-          <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Passed Tests{hovered ? ` — ${hovered.name}` : ''}
-          </Typography>
-          <Typography variant="h3" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{shown.passed}</Typography>
-        </Card>
-
-        <Card sx={{ flex: 1, border: '1px solid #e2e8f0', borderLeft: '4px solid #ef4444', borderRadius: '12px', boxShadow: 'none', backgroundColor: '#fff', p: 2.5 }}>
-          <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Failed Tests{hovered ? ` — ${hovered.name}` : ''}
-          </Typography>
-          <Typography variant="h3" sx={{ fontWeight: 800, color: '#0f172a', mt: 0.5 }}>{shown.failed}</Typography>
-        </Card>
-      </Stack>
-
-      <Card sx={{ borderRadius: '12px', border: '1px solid #e2e8f0', boxShadow: 'none', backgroundColor: '#fff', maxWidth: '700px' }}>
-        <CardContent sx={{ p: 3 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#0f172a', mb: 2.5, fontSize: '0.9rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Totals by Squad Distribution
-          </Typography>
-          
-          <Box>
-            {squadTotals.slice(0, 8).map((s) => (
-              <Box
-                key={s.name}
-                onMouseEnter={() => setHovered({ name: s.name, total: s.total, passed: s.passed, failed: s.failed })}
-                onMouseLeave={() => setHovered(null)}
-                sx={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
-                  gap: 2, 
-                  mb: 1.5,
-                  p: '6px 10px',
-                  borderRadius: '8px',
-                  transition: 'background-color 0.15s ease',
-                  '&:hover': { backgroundColor: '#f8fafc' }
-                }}
-              >
-                <Box sx={{ width: 110, color: '#475569', fontSize: '0.85rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {s.name}
-                </Box>
-                <Box sx={{ flex: 1, background: '#f1f5f9', height: 8, borderRadius: '4px', overflow: 'hidden' }}>
-                  <Box sx={{ height: '100%', background: '#2563eb', borderRadius: '4px', width: `${Math.min(100, Math.round((s.total / maxSquad) * 100))}%`, transition: 'width 0.3s ease' }} />
-                </Box>
-                <Box sx={{ width: 45, textAlign: 'right', fontSize: '0.85rem', fontWeight: 700, color: '#0f172a' }}>
-                  {s.total}
-                </Box>
-              </Box>
-            ))}
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' }, gap: 2 }}>
+      {tileMeta.map((tile) => (
+        <Card key={tile.key} sx={{ border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: 'none', p: 2.5 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+            <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              {tile.label}
+            </Typography>
+            <Box sx={{ color: tile.color, backgroundColor: `${tile.color}1a`, borderRadius: '8px', p: 0.75, display: 'flex' }}>
+              {tile.icon}
+            </Box>
           </Box>
-        </CardContent>
-      </Card>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#0f172a' }}>
+            {values[tile.key]}
+          </Typography>
+        </Card>
+      ))}
     </Box>
   );
 }

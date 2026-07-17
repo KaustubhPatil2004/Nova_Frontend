@@ -140,7 +140,7 @@ export default function AddTestCaseToSuiteModal({
                         fontWeight: 600,
                         fontSize: '1.1rem'
                     }}>
-                        Add Test Cases to Suite
+                        Add Work Flows to Suite
                     </Typography>
                 </Box>
                 
@@ -170,7 +170,7 @@ export default function AddTestCaseToSuiteModal({
                 <TextField
                     fullWidth
                     size="small"
-                    placeholder="Search test cases..."
+                    placeholder="Search work flows..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     sx={{ mb: 2 }}
@@ -185,19 +185,19 @@ export default function AddTestCaseToSuiteModal({
 
                 {/* Selection info */}
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    {selectedIds.size} of {filteredTestCases.length} test case(s) selected
+                    {selectedIds.size} of {filteredTestCases.length} work flow(s) selected
                 </Typography>
 
                 {availableTestCases.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No test cases available to add. All test cases are already in this suite.
+                            No work flows available to add. All work flows are already in this suite.
                         </Typography>
                     </Box>
                 ) : filteredTestCases.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No test cases match your search.
+                            No work flows match your search.
                         </Typography>
                     </Box>
                 ) : (
@@ -212,7 +212,7 @@ export default function AddTestCaseToSuiteModal({
                                             onChange={handleSelectAll}
                                         />
                                     </TableCell>
-                                    <TableCell>Test Case ID</TableCell>
+                                    <TableCell>Work Flow ID</TableCell>
                                     <TableCell>Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     <TableCell>Created At</TableCell>

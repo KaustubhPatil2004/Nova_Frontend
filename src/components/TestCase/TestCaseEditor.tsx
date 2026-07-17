@@ -205,7 +205,7 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
                     sx={{
                         backgroundColor: '#2563eb',
                         color: '#fff',
-                        fontFamily: 'Segoe UI',
+                        
                         fontWeight: 600,
                         fontSize: '0.825rem',
                         textTransform: 'none',
@@ -224,14 +224,14 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
             <EditStepModal open={openUpdate} onClose={() => setOpenUpdate(false)} onUpdate={updateStep} allActions={allActions} selectedStep={selectedStep.current} existingSteps={steps} />
 
             <Dialog open={openWarningDialog} onClose={closeWarningDialog} PaperProps={{ sx: { borderRadius: "10px" } }}>
-                <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: "1.05rem" }}>Invalid Move</DialogTitle>
+                <DialogTitle sx={{ fontWeight: 700, fontSize: "1.05rem" }}>Invalid Move</DialogTitle>
                 <DialogContent>
-                    <DialogContentText sx={{ fontFamily: 'Segoe UI', fontSize: "0.875rem", color: "#475569" }}>
+                    <DialogContentText sx={{ fontSize: "0.875rem", color: "#475569" }}>
                         This step depends on output that hasn’t been generated yet. Please correct your action parameter tree index order.
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button onClick={closeWarningDialog} color="warning" variant="contained" sx={{ fontFamily: 'Segoe UI', textTransform: "none", boxShadow: "none" }}>
+                    <Button onClick={closeWarningDialog} color="warning" variant="contained" sx={{ textTransform: "none", boxShadow: "none" }}>
                         Close
                     </Button>
                 </DialogActions>

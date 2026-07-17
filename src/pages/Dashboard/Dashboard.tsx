@@ -1,9 +1,10 @@
-import { Box, Typography, Button, TextField, Stack, Dialog, DialogTitle, DialogContent, DialogActions, useTheme, useMediaQuery } from '@mui/material';
-import { Add, Dashboard as DashboardIcon } from '@mui/icons-material';
+import { Box, Typography, Button, TextField, Stack, Dialog, DialogTitle, DialogContent, DialogActions, useTheme, useMediaQuery, Collapse, IconButton } from '@mui/material';
+import { Add, ExpandMore, ExpandLess, Dashboard as DashboardIcon } from '@mui/icons-material';
 import { useEffect, useState } from 'react';
 import Overview from '@/components/Dashboard/Overview';
 import UsersTable from '@/components/Dashboard/UsersTable';
 import Charts from '@/components/Dashboard/Charts';
+import ExecutionActivity from '@/components/Dashboard/ExecutionActivity';
 import EditUserDialog from '@/components/Dashboard/EditUserDialog';
 import { TestCaseSummary } from '@/types/testCase.types';
 import { getTestCaseSummary } from '@/api/testCase.api';
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const [editUser, setEditUser] = useState<User | null>(null);
   const [editNewSquad, setEditNewSquad] = useState('');
   const [editNewTeam, setEditNewTeam] = useState('');
+  const [usersExpanded, setUsersExpanded] = useState(false);
 
   const theme = useTheme();
   const isSm = useMediaQuery(theme.breakpoints.down('sm'));
@@ -56,23 +58,25 @@ export default function Dashboard() {
       const response = await getTestCaseSummary();
       if (response.status >= 400) return;
       setTestCaseSummary(response.data);
-      
-      setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({ 
-        name: s.squad ?? 'Unassigned', 
-        total: s.totalTestCases, 
-        passed: s.passedTestCases || 0, 
-        failed: s.failedTestCases || 0 
+
+      setSquadStatsNew(response.data.map((s: TestCaseSummary) => ({
+        name: s.squad?.trim() || 'Unassigned',
+        total: s.totalTestCases,
+        passed: s.passedTestCases || 0,
+        failed: s.failedTestCases || 0,
+        inProgress: s.inProgressTestCases || 0,
       })).sort((a: any, b: any) => b.total - a.total));
 
-      setTeamStatsNew(response.data.map((s: TestCaseSummary) => ({ 
-        name: s.team ?? 'Unassigned', 
-        total: s.totalTestCases, 
-        passed: s.passedTestCases || 0, 
-        failed: s.failedTestCases || 0 
+      setTeamStatsNew(response.data.map((s: TestCaseSummary) => ({
+        name: s.team?.trim() || 'Unassigned',
+        total: s.totalTestCases,
+        passed: s.passedTestCases || 0,
+        failed: s.failedTestCases || 0,
+        inProgress: s.inProgressTestCases || 0,
       })).sort((a: any, b: any) => b.total - a.total));
 
     } catch (error) {
-      console.error('Error fetching test case metrics data:', error);
+      console.error('Error fetching work flow metrics data:', error);
     }
   };
 
@@ -94,13 +98,13 @@ export default function Dashboard() {
   const addUser = async () => {
     const first = newFirstName.trim(); const last = newLastName.trim(); const username = newUsername.trim(); const email = newEmail.trim(); const userRole = role.trim();
     if (!first || !last || !username || !email || !userRole) return toast.error('Please fill all mandatory user fields');
-    
+
     const newUser = { id: `${Date.now()}`, name: `${first} ${last}`, firstName: first, lastName: last, username, email, role: userRole, teams: newUserTeam && newUserSquad ? [{ team: newUserTeam.trim(), squad: newUserSquad.trim() }] : [] };
-    
+
     try {
       const response = await addUserApi(newUser);
       if (response.status >= 400) return toast.error('Failed to append profile records');
-      
+
       newUser.id = response.data.userId;
       setUsers(u => [...u, newUser]);
       setNewFirstName(''); setNewLastName(''); setNewUsername(''); setNewEmail(''); setNewUserSquad(''); setNewUserTeam(''); setRole('');
@@ -124,7 +128,6 @@ export default function Dashboard() {
     }
   };
 
-  // FIXED: Wrapped inside try/catch boundary loops to clear async unhandled failure anomalies cleanly
   const addTeamSquadToUser = async (id: string, team: string, squad: string) => {
     try {
       const response = await addTeamSquadToUserApi(id, team, squad);
@@ -137,7 +140,6 @@ export default function Dashboard() {
     }
   };
 
-  // FIXED: Wrapped inside try/catch boundary loops to clear async unhandled failure anomalies cleanly
   const removeTeamSquadFromUser = async (id: string, team: string, squad: string) => {
     try {
       const response = await removeTeamSquadFromUserApi(id, team, squad);
@@ -152,22 +154,52 @@ export default function Dashboard() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Box sx={{ mb: 3 }}><Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}><DashboardIcon sx={{ color: '#0f172a' }} /> Dashboard</Typography></Box>
-      <Box sx={{ mb: 4 }}><Overview squadStats={squadStatsNew} teamStats={teamStatsNew} testCaseSummary={testCaseSummary} /></Box>
-      
-      {isAdmin && (
-        <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2.5 }}>
-          <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.25rem' }}>User & Squad/Team Management</Typography>
-          <Button variant="contained" startIcon={<Add />} onClick={() => setOpenAddDialog(true)} sx={{ textTransform: 'none', borderRadius: '8px', fontWeight: 600, boxShadow: 'none', backgroundColor: '#2563eb', px: 2.5, py: 1, '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}>Add User</Button>
-        </Stack>
-      )}
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <DashboardIcon sx={{ color: '#0f172a' }} /> Dashboard
+        </Typography>
+      </Box>
+
+      <Box sx={{ mb: 4 }}>
+        <Overview testCaseSummary={testCaseSummary} />
+      </Box>
+
+      <Box sx={{ mb: 4 }}><ExecutionActivity /></Box>
+      <Box sx={{ mb: 4 }}><Charts squadStats={squadStatsNew} teamStats={teamStatsNew} /></Box>
 
       {isAdmin && (
-        <Box sx={{ width: '100%', mb: 4 }}>
-          <UsersTable users={users} searchQuery={searchQuery} setSearchQuery={(v: string) => { setSearchQuery(v); setPage(0); }} page={page} rowsPerPage={rowsPerPage} setPage={setPage} setRowsPerPage={setRowsPerPage} openEditDialogReset={(u) => setEditUser(u)} confirmDeleteUser={(id: string) => setConfirmDelete({ open: true, id })} isSm={isSm} />
+        <Box sx={{ mb: 4 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Box
+              sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer' }}
+              onClick={() => setUsersExpanded((v) => !v)}
+            >
+              <Typography variant="h6" sx={{ fontWeight: 700, color: '#1e293b', fontSize: '1.1rem' }}>
+                User & Squad/Team Management
+              </Typography>
+              <IconButton
+                size="small"
+                sx={{ border: '1px solid #e2e8f0', backgroundColor: '#fff', '&:hover': { backgroundColor: '#f8fafc' } }}
+              >
+                {usersExpanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+              </IconButton>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => setOpenAddDialog(true)}
+              sx={{ borderRadius: '8px', px: 2.5, py: 1, boxShadow: '0 2px 8px rgba(0,93,172,0.10)' }}
+            >
+              Add User
+            </Button>
+          </Box>
+          <Collapse in={usersExpanded}>
+            <Box sx={{ width: '100%', mt: 2 }}>
+              <UsersTable users={users} searchQuery={searchQuery} setSearchQuery={(v: string) => { setSearchQuery(v); setPage(0); }} page={page} rowsPerPage={rowsPerPage} setPage={setPage} setRowsPerPage={setRowsPerPage} openEditDialogReset={(u) => setEditUser(u)} confirmDeleteUser={(id: string) => setConfirmDelete({ open: true, id })} isSm={isSm} />
+            </Box>
+          </Collapse>
         </Box>
       )}
-      <Box sx={{ mt: 3 }}><Charts squadStats={squadStatsNew} teamStats={teamStatsNew} isSm={isSm} /></Box>
 
       {isAdmin && (
         <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: '14px', p: 1 } }}>

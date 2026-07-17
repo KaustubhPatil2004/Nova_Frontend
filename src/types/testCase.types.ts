@@ -3,6 +3,7 @@ import { ActionParameters, actionSteps } from "./testAction.types";
 export interface TestCaseData {
     _id: string;
     testName: string;
+    workflowId?: string;
     description?:string;
     testId: string;
     actions: testAction[];
@@ -27,6 +28,7 @@ export interface testAction{
 
 export interface CreateTestCaseRequestBody{
     testName: string;
+    workflowId?: string;
     description: string;
     actions:testAction[]|[];
 }
@@ -50,6 +52,7 @@ export interface StepItemType {
 
 export interface UpdatedTestCaseData {
     testName: string;
+    workflowId?: string;
     actions: testAction[];
 }
 

@@ -25,14 +25,14 @@ export default function TestReports() {
         
         const formattedRows = executedTestCases.map((testCase) => ({
           'Test Id': testCase.testId,
-          'Test Case Name': (
+          'Work Flow Name': (
             <Link
               component="button"
               variant="body2"
               onClick={() => navigate(`/test-reports/${testCase.testId}`)}
               sx={{
                 textAlign: 'left',
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '14px',
                 fontWeight: 600,
                 color: '#2a2a2a',
@@ -79,14 +79,14 @@ export default function TestReports() {
   const handleSearchOnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const term = e.target.value.toLowerCase();
     setRows(oldData.filter(r => 
-      (r['Test Case Name']?.props?.children || '').toLowerCase().includes(term) ||
+      (r['Work Flow Name']?.props?.children || '').toLowerCase().includes(term) ||
       r['Last Execution Date'].toLowerCase().includes(term)
     ));
   };
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Execution Reports
       </Typography>
 
@@ -101,8 +101,8 @@ export default function TestReports() {
               '& .MuiOutlinedInput-input, & .MuiInputBase-input': { padding: '0 16px !important', height: '35px !important', boxSizing: 'border-box', display: 'flex', alignItems: 'center' }
             }}
           />
-          <Typography variant="body2" sx={{ color: '#475569', fontWeight: 600, fontFamily: 'Segoe UI' }}>Total tests: {totalExecutions}</Typography>
-          <Typography variant="body2" sx={{ color: '#10b981', fontWeight: 600, fontFamily: 'Segoe UI' }}>Passed tests: {passedExecutions}</Typography>
+          <Typography variant="body2" sx={{ color: '#475569', fontWeight: 600 }}>Total tests: {totalExecutions}</Typography>
+          <Typography variant="body2" sx={{ color: '#10b981', fontWeight: 600 }}>Passed tests: {passedExecutions}</Typography>
         </Box>
       </Box>
 

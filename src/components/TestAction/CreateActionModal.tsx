@@ -38,7 +38,7 @@ interface CreateActionModalProps {
     onClose: () => void;
     onSave: (actionData: ActionFormData) => void;
     contextData: contextOption[];
-    onAddNewContext?: (contextName:string) => void;
+    onAddNewContext?: (contextName: string) => void;
 }
 
 export interface ActionFormData {
@@ -46,12 +46,12 @@ export interface ActionFormData {
     context: contextOption | null;
     description: string;
 }
-export default function CreateActionModal({ 
-    open, 
-    onClose, 
-    onSave, 
+export default function CreateActionModal({
+    open,
+    onClose,
+    onSave,
     contextData,
-    onAddNewContext 
+    onAddNewContext
 }: CreateActionModalProps) {
     const theme = useTheme();
     const [formData, setFormData] = useState<ActionFormData>({
@@ -59,11 +59,11 @@ export default function CreateActionModal({
         context: null,
         description: ''
     });
-    
+
     // ✅ Track custom input that doesn't match existing options
     const [customContextInput, setCustomContextInput] = useState('');
     const [showNewButton, setShowNewButton] = useState(false);
-    
+
     const contextOptions: contextOption[] = contextData.map(ctx => ({
         id: ctx.id,
         label: ctx.label
@@ -81,7 +81,7 @@ export default function CreateActionModal({
             ...prev,
             context: option
         }));
-        
+
         // Hide new button when valid option is selected
         setShowNewButton(false);
     };
@@ -89,12 +89,12 @@ export default function CreateActionModal({
     // ✅ Handle custom input from SearchableDropdown
     const handleCustomContextInput = (inputValue: string) => {
         setCustomContextInput(inputValue);
-        
+
         // Check if input matches any existing context
-        const matchExists = contextOptions.some(ctx => 
+        const matchExists = contextOptions.some(ctx =>
             ctx.label.toLowerCase() === inputValue.toLowerCase()
         );
-        
+
         // Show "New" button only if input doesn't match existing data and has content
         setShowNewButton(inputValue.trim() !== '' && !matchExists);
     };
@@ -131,13 +131,13 @@ export default function CreateActionModal({
     const handleAddNewContext = () => {
         if (customContextInput.trim() && onAddNewContext) {
             onAddNewContext(customContextInput.trim());
-            
+
             // Create and select the new context
             const newContext: contextOption = {
                 id: ``,
                 label: customContextInput.trim()
             };
-            
+
             handleContextSelect(newContext);
             setCustomContextInput('');
             setShowNewButton(false);
@@ -145,8 +145,8 @@ export default function CreateActionModal({
     };
 
     return (
-        <Dialog 
-            open={open} 
+        <Dialog
+            open={open}
             onClose={handleClose}
             maxWidth="sm"
             fullWidth
@@ -162,8 +162,8 @@ export default function CreateActionModal({
             }}
         >
             {/* Header remains the same */}
-            <DialogTitle 
-                sx={{ 
+            <DialogTitle
+                sx={{
                     background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                     color: 'white',
                     p: 2.5,
@@ -172,14 +172,14 @@ export default function CreateActionModal({
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                     <CodeIcon sx={{ fontSize: '1.4rem' }} />
-                    <Typography variant="h6" sx={{ 
+                    <Typography variant="h6" sx={{
                         fontWeight: 600,
                         fontSize: '1.1rem'
                     }}>
                         Create Test Action
                     </Typography>
                 </Box>
-                
+
                 <IconButton
                     aria-label="close"
                     onClick={handleClose}
@@ -205,8 +205,8 @@ export default function CreateActionModal({
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
                     {/* Action Name - remains the same */}
                     <Box>
-                        <Typography variant="body2" sx={{ 
-                            mb: 1, 
+                        <Typography variant="body2" sx={{
+                            mb: 1,
                             mt: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
@@ -244,8 +244,8 @@ export default function CreateActionModal({
 
                     {/* ✅ Updated Context section */}
                     <Box>
-                        <Typography variant="body2" sx={{ 
-                            mb: 1, 
+                        <Typography variant="body2" sx={{
+                            mb: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
@@ -293,7 +293,7 @@ export default function CreateActionModal({
                         </Box>
                         {/* ✅ Show preview of what will be created */}
                         {showNewButton && (
-                            <Typography variant="caption" sx={{ 
+                            <Typography variant="caption" sx={{
                                 mt: 0.5,
                                 color: theme.palette.success.main,
                                 fontSize: '0.75rem',
@@ -308,8 +308,8 @@ export default function CreateActionModal({
 
                     {/* Description - remains the same */}
                     <Box>
-                        <Typography variant="body2" sx={{ 
-                            mb: 1, 
+                        <Typography variant="body2" sx={{
+                            mb: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
@@ -346,18 +346,18 @@ export default function CreateActionModal({
             </DialogContent>
 
             {/* Footer remains the same */}
-            <DialogActions sx={{ 
+            <DialogActions sx={{
                 p: 2.5,
                 pt: 1.5,
                 backgroundColor: '#fafbfc',
                 borderTop: `1px solid ${theme.palette.divider}`,
                 gap: 1.5
             }}>
-                <Button 
-                    onClick={handleClose} 
+                <Button
+                    onClick={handleClose}
                     color="inherit"
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
@@ -370,13 +370,13 @@ export default function CreateActionModal({
                 >
                     Cancel
                 </Button>
-                <Button 
-                    onClick={handleSave} 
-                    variant="contained" 
+                <Button
+                    onClick={handleSave}
+                    variant="contained"
                     startIcon={<SaveIcon />}
                     disabled={!formData.actionName.trim() || !formData.context}
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',

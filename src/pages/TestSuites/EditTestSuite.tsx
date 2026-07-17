@@ -137,12 +137,12 @@ export default function EditTestSuite() {
 
                 setAllTestCases(testCasesResponse.data || []);
 
-                // Map test cases with their details
+                // Map work flows with their details
                 const casesWithDetails: TestCaseWithDetails[] = (suiteResponse.data.data.testCases || []).map(tc => {
                     const fullTestCase = testCasesResponse.data?.find(c => c._id === tc.testCaseId);
                     return {
                         ...tc,
-                        testName: fullTestCase?.testName || 'Unknown Test Case',
+                        testName: fullTestCase?.testName || 'Unknown Work Flow',
                         status: fullTestCase?.status || 'N/A',
                         testId: fullTestCase?.testId || tc.testCaseId
                     };
@@ -253,7 +253,7 @@ export default function EditTestSuite() {
         if (newTestCases.length > 0) {
             setTestCasesWithDetails(prev => [...prev, ...newTestCases]);
             setHasChanges(true);
-            toast.info(`Added ${newTestCases.length} test case(s) to the suite.`);
+            toast.info(`Added ${newTestCases.length} Work Flow(s) to the suite.`);
         }
         setIsAddModalOpen(false);
     };
@@ -270,7 +270,7 @@ export default function EditTestSuite() {
                     .map((tc, index) => ({ ...tc, order: index + 1 }))
             );
             setHasChanges(true);
-            toast.info("Test case removed from suite.");
+            toast.info("Work flow removed from suite.");
         }
         setDeleteDialogOpen(false);
         setTestCaseToDelete(null);
@@ -292,7 +292,7 @@ export default function EditTestSuite() {
 
     const handleRunSuite = async () => {
         if (!suiteId || testCasesWithDetails.length === 0) {
-            toast.warning("Cannot run an empty suite. Please add test cases first.");
+            toast.warning("Cannot run an empty suite. Please add work flows first.");
             return;
         }
 
@@ -353,7 +353,7 @@ export default function EditTestSuite() {
         );
     }
 
-    // Get available test cases (not already in suite)
+    // Get available work flows (not already in suite)
     const availableTestCases = allTestCases.filter(
         tc => !testCasesWithDetails.some(stc => stc.testCaseId === tc._id)
     );
@@ -732,11 +732,11 @@ export default function EditTestSuite() {
             </Drawer>
 
 
-            {/* Test Cases Section */}
+            {/* work flows Section */}
             <Paper sx={{ p: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                     <Typography variant="h6">
-                        Test Cases ({testCasesWithDetails.length})
+                        Work Flows ({testCasesWithDetails.length})
                     </Typography>
                     {isEditing && (
                         <Button
@@ -745,7 +745,7 @@ export default function EditTestSuite() {
                             onClick={() => setIsAddModalOpen(true)}
                             disabled={availableTestCases.length === 0}
                         >
-                            Add Test Cases
+                            Add Work Flows
                         </Button>
                     )}
                 </Box>
@@ -753,7 +753,7 @@ export default function EditTestSuite() {
                 {testCasesWithDetails.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No test cases in this suite.
+                            No work flows in this suite.
                         </Typography>
                         {isEditing && (
                             <Button
@@ -763,7 +763,7 @@ export default function EditTestSuite() {
                                 sx={{ mt: 2 }}
                                 disabled={availableTestCases.length === 0}
                             >
-                                Add Test Cases
+                                Add Work Flows
                             </Button>
                         )}
                     </Box>
@@ -774,8 +774,8 @@ export default function EditTestSuite() {
                                 <TableRow>
                                     {isEditing && <TableCell width={50}>Order</TableCell>}
                                     <TableCell width={80}>#</TableCell>
-                                    <TableCell>Test Case ID</TableCell>
-                                    <TableCell>Test Case Name</TableCell>
+                                    <TableCell>Work Flow ID</TableCell>
+                                    <TableCell>Work Flow Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     {isEditing && <TableCell width={100} align="center">Actions</TableCell>}
                                 </TableRow>
@@ -817,7 +817,7 @@ export default function EditTestSuite() {
                                                         whiteSpace: 'nowrap',
                                                         '&:hover': { textDecoration: 'underline' }
                                                     }}
-                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
+                                                    onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
                                                 >
                                                     {truncateText(tc.testId || '', 35)}
                                                 </Typography>
@@ -835,7 +835,7 @@ export default function EditTestSuite() {
                                                         whiteSpace: 'nowrap',
                                                         '&:hover': { textDecoration: 'underline' }
                                                     }}
-                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
+                                                    onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
                                                 >
                                                     {truncateText(tc.testName || '', 25)}
                                                 </Typography>
@@ -869,7 +869,7 @@ export default function EditTestSuite() {
                 )}
             </Paper>
 
-            {/* Add Test Cases Modal */}
+            {/* Add work flows Modal */}
             <AddTestCaseToSuiteModal
                 open={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
@@ -879,10 +879,10 @@ export default function EditTestSuite() {
 
             {/* Delete Confirmation Dialog */}
             <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
-                <DialogTitle>Remove Test Case</DialogTitle>
+                <DialogTitle>Remove Work Flow</DialogTitle>
                 <DialogContent>
                     <Typography>
-                        Are you sure you want to remove this test case from the suite?
+                        Are you sure you want to remove this work flow from the suite?
                         This action can be undone by canceling the edit.
                     </Typography>
                 </DialogContent>

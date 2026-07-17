@@ -128,7 +128,6 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                     '& .MuiOutlinedInput-root': {
                         height: '35px',
                         borderRadius: '6px !important',
-                        fontFamily: 'Segoe UI',
                         fontSize: '0.875rem',
                         color: '#334155',
                         backgroundColor: '#fff',
@@ -153,7 +152,6 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                         }
                     },
                     '& .MuiInputLabel-root': {
-                        fontFamily: 'Segoe UI',
                         fontSize: '0.85rem',
                         color: '#64748b',
                         lineHeight: '1.43em',
@@ -186,7 +184,7 @@ export default function TestActionHeader({ searchOnchange, onSelectContext }: pr
                         '& .MuiInputBase-root': {
                             height: '35px',
                             borderRadius: '20px',
-                            fontFamily: 'Segoe UI',
+
                             fontSize: '0.875rem'
                         }
                     }}

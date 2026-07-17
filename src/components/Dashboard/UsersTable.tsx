@@ -126,7 +126,7 @@ export default function UsersTable({ users, searchQuery, setSearchQuery, page, r
                   <TableCell sx={{ padding: '12px 16px', paddingLeft: '36px', borderBottom: '1px solid #f1f5f9' }}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       {/* UPDATED: Profile Avatar backdrop changed from violet to corporate blue (#2563eb) */}
-                      <Avatar sx={{ width: 32, height: 32, fontSize: '0.85rem', fontWeight: 700, backgroundColor: '#2563eb' }}>
+                      <Avatar sx={{ width: 32, height: 32, fontSize: '0.85rem', fontWeight: 700, bgcolor: 'primary.light' }}>
                         {u.firstName?.[0] ?? displayName[0]}
                       </Avatar>
                       <Box>

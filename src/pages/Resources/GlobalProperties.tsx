@@ -78,7 +78,7 @@ export default function GlobalProperties() {
         onClick={() => { setEditRow(r); setOpenModal(true); }}
         sx={{
           textAlign: 'left',
-          fontFamily: 'Segoe UI',
+          
           fontSize: '14px',
           fontWeight: 600,
           color: '#2a2a2a',
@@ -135,7 +135,7 @@ export default function GlobalProperties() {
       <Typography 
         variant="h5" 
         component="h1" 
-        sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3 }}
+        sx={{ fontWeight: 700, color: '#1e293b', mb: 3 }}
       >
         Resources
       </Typography>
@@ -155,7 +155,7 @@ export default function GlobalProperties() {
       >
         <Typography 
           variant="body2" 
-          sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}
+          sx={{ color: '#64748b', fontWeight: 500 }}
         >
           Manage environment variables and credentials
         </Typography>

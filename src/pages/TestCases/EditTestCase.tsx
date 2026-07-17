@@ -31,13 +31,14 @@ export default function EditTestCase() {
     const handleSaveEditedTestCase = async () => {
         const updatedTestCaseData: UpdatedTestCaseData = {
             testName: testCaseData.testName,
+            workflowId: testCaseData.workflowId,
             actions: stepData.current,
         };
         const response = await updateTestCase(testCaseId!, updatedTestCaseData);
         if (response.status === 200 || response.status === 304) {
-            toast.success("Test Case updated successfully.");
+            toast.success("Work Flow updated successfully.");
         } else {
-            toast.error("Failed to update Test Case. Please try again later.");
+            toast.error("Failed to update Work Flow. Please try again later.");
         }
     }
 
@@ -49,17 +50,17 @@ export default function EditTestCase() {
                     setTestCaseData(response.data);
                 }
                 else {
-                    toast.error("Failed to fetch test case data. Please try again later.");
+                    toast.error("Failed to fetch work flow data. Please try again later.");
                 }
             } else {
-                toast.error("Invalid Test Case ID.");
+                toast.error("Invalid Work Flow ID.");
             }
         }
         fetchTestCaseData();
     }, [testCaseId]);
 
     const runHeadedTestCase = async () => {
-        console.log("Running headed test case...");
+        console.log("Running headed work flow...");
         setExecuteActionDetails(undefined);
         setActionExecutionStatus('NOT_STARTED');
         setStartTestCaseExecution(true);
@@ -102,7 +103,7 @@ export default function EditTestCase() {
     return (
         <Paper sx={{ p: 1 }} elevation={3}>
             <Box display={"flex"} alignItems={"start"} gap={1} flexDirection={"column"} >
-                <EditTestCaseHeader testCaseName={testCaseData.testName} testCaseStatus={testCaseData.status} onSave={handleSaveEditedTestCase} testCaseId={testCaseId} runHeadedTestCase={runHeadedTestCase} />
+                <EditTestCaseHeader testCaseName={testCaseData.testName} workflowId={testCaseData.workflowId} testCaseStatus={testCaseData.status} onSave={handleSaveEditedTestCase} testCaseId={testCaseId} onWorkflowIdChange={(id) => setTestCaseData(prev => ({ ...prev, workflowId: id }))} runHeadedTestCase={runHeadedTestCase} />
                 <Divider sx={{ width: "100%", border: "1px solid #cac6c6be" }} />
                 <PanelGroup direction="horizontal" style={{ minHeight: '85vh' }}>
                     <Panel defaultSize={80} minSize={20}>

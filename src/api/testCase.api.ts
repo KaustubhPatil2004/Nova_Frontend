@@ -18,7 +18,7 @@ export async function getAllTestCases():Promise<ApiResponse<TestCaseData[]>> {
     return response;
 }
 
-export async function createTestCase(testCaseData: { testName: string; description: string; }):Promise<ApiResponse<CreateTestcaseResponse>> {
+export async function createTestCase(testCaseData: { testName: string; workflowId?: string; description: string; }):Promise<ApiResponse<CreateTestcaseResponse>> {
     const requestBody: CreateTestCaseRequestBody = {...testCaseData,actions: []};
     const response = await ApiClient.request<CreateTestcaseResponse>({
         method: 'POST',
@@ -69,7 +69,7 @@ export const checkActionUsage = async (actionId: string) => {
   });
 };
 
-export async function cloneTestCase(cloneData: { id: string; testCaseName: string; description?: string }) {
+export async function cloneTestCase(cloneData: { id: string; testCaseName: string; workflowId?: string; description?: string }) {
     const response = await ApiClient.request({
         url: `${import.meta.env.VITE_BASE_URL}/test-cases/clone`,
         method: 'POST',

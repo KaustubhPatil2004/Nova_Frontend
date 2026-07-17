@@ -75,7 +75,7 @@ export default function SideDrawer({ suiteExecutionData, isOpen, toggleDrawer, b
                         <Divider sx={{ my: 2 }} />
                         <Typography variant="h6">Summary:</Typography>
                         <Box sx={{ display: 'flex', flexDirection: 'row', gap: 1 }}>
-                            <Typography fontSize={14}><strong>Total Test Cases:</strong></Typography><Typography fontSize={14}>{suiteExecutionData.totalTestCases || '-'}</Typography>
+                            <Typography fontSize={14}><strong>Total Work Flows:</strong></Typography><Typography fontSize={14}>{suiteExecutionData.totalTestCases || '-'}</Typography>
                         </Box>
                         <Box sx={{ display: 'flex', flexDirection: 'row', gap: 1 }}>
                             <Typography fontSize={14}><strong>Passed:</strong></Typography><Typography fontSize={14}>{suiteExecutionData.passedCount || '-'}</Typography>
@@ -102,7 +102,7 @@ export default function SideDrawer({ suiteExecutionData, isOpen, toggleDrawer, b
                             </Typography>
                         </Box>
                         <Divider sx={{ my: 2 }} />
-                        <Typography variant="h6">Test Case Results:</Typography>
+                        <Typography variant="h6">Work Flow Results:</Typography>
                         {suiteExecutionData.testCaseResults && suiteExecutionData.testCaseResults.length > 0 ? (
                             suiteExecutionData.testCaseResults.map((testCaseResult, index) => (
                                 <Box key={index} sx={{ mb: 1 }} display={"flex"}>
@@ -124,7 +124,7 @@ export default function SideDrawer({ suiteExecutionData, isOpen, toggleDrawer, b
                                 </Box>
                             ))
                         ) : (
-                            <Typography fontSize={14}>No test case results available.</Typography>
+                            <Typography fontSize={14}>No work flow results available.</Typography>
                         )}
                     </Box>
                 ) : (

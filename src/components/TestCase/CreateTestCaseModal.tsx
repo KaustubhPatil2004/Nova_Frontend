@@ -141,11 +141,10 @@ export default function CreateTestCaseModal({
 
             <DialogContent sx={{ p: 3 }}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                    {/* Work Flow Name - remains the same */}
+                    {/* Work Flow Name */}
                     <Box>
                         <Typography variant="body2" sx={{
                             mb: 1,
-                            mt: 1,
                             fontWeight: 500,
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
@@ -176,7 +175,16 @@ export default function CreateTestCaseModal({
                                 }
                             }}
                         />
-                        <Typography variant="body2" sx={{ mb: 1, mt: 1, fontWeight: 500, fontSize: '0.875rem' }}>
+                    </Box>
+
+                    {/* WorkFlow ID */}
+                    <Box>
+                        <Typography variant="body2" sx={{
+                            mb: 1,
+                            fontWeight: 500,
+                            color: theme.palette.text.primary,
+                            fontSize: '0.875rem'
+                        }}>
                             WorkFlow ID (optional)
                         </Typography>
                         <TextField
@@ -185,10 +193,26 @@ export default function CreateTestCaseModal({
                             fullWidth
                             size="small"
                             placeholder="e.g. TC-001"
+                            sx={{
+                                '& .MuiOutlinedInput-root': {
+                                    borderRadius: 2,
+                                    fontSize: '0.9rem',
+                                    '& fieldset': {
+                                        borderColor: theme.palette.divider
+                                    },
+                                    '&:hover fieldset': {
+                                        borderColor: theme.palette.primary.main
+                                    },
+                                    '&.Mui-focused fieldset': {
+                                        borderColor: theme.palette.primary.main,
+                                        borderWidth: 2
+                                    }
+                                }
+                            }}
                         />
                     </Box>
 
-                    {/* Description - remains the same */}
+                    {/* Description */}
                     <Box>
                         <Typography variant="body2" sx={{
                             mb: 1,
@@ -196,7 +220,7 @@ export default function CreateTestCaseModal({
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
                         }}>
-                            Description
+                            Description (optional)
                         </Typography>
                         <TextField
                             value={formData.description}
@@ -205,7 +229,7 @@ export default function CreateTestCaseModal({
                             multiline
                             rows={3}
                             size="small"
-                            placeholder="Describe what this action does... (optional)"
+                            placeholder="Describe what this work flow does..."
                             sx={{
                                 '& .MuiOutlinedInput-root': {
                                     borderRadius: 2,
@@ -267,15 +291,12 @@ export default function CreateTestCaseModal({
                         boxShadow: '0 3px 8px rgba(103, 126, 234, 0.3)',
                         '&:hover': {
                             background: 'linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%)',
-                            boxShadow: '0 4px 12px rgba(103, 126, 234, 0.4)',
-                            transform: 'translateY(-1px)'
+                            boxShadow: '0 4px 12px rgba(103, 126, 234, 0.4)'
                         },
                         '&:disabled': {
                             background: theme.palette.grey[300],
-                            boxShadow: 'none',
-                            transform: 'none'
-                        },
-                        transition: 'all 0.2s ease-in-out'
+                            boxShadow: 'none'
+                        }
                     }}
                 >
                     Create

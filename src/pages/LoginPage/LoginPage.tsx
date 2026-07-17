@@ -452,35 +452,6 @@ export default function Login() {
           </Box>
         </Box>
       </Box>
-
-      {/* Global footer */}
-      <Box
-        sx={{
-          display: "flex",
-          flexDirection: { xs: "column", sm: "row" },
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 1,
-          px: { xs: 3, md: 8 },
-          py: 2,
-          borderTop: "1px solid #e2e8f0",
-        }}
-      >
-        <Typography sx={{ fontSize: "0.75rem", color: "#94a3b8" }}>
-          © {new Date().getFullYear()} NOVA. All rights reserved.
-        </Typography>
-        <Box sx={{ display: "flex", gap: 2 }}>
-          <Typography component="a" href="#" sx={{ fontSize: "0.75rem", color: "#94a3b8", textDecoration: "none" }}>
-            Privacy Policy
-          </Typography>
-          <Typography component="a" href="#" sx={{ fontSize: "0.75rem", color: "#94a3b8", textDecoration: "none" }}>
-            Terms of Service
-          </Typography>
-          <Typography component="a" href="#" sx={{ fontSize: "0.75rem", color: "#94a3b8", textDecoration: "none" }}>
-            Support
-          </Typography>
-        </Box>
-      </Box>
     </Box>
   );
 }

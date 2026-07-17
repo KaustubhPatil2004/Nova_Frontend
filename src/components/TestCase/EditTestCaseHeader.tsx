@@ -24,7 +24,7 @@ const checkoutStatus = {
     },
 };
 
-export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseStatus, onSave, testCaseId , onWorkflowIdChange, runHeadedTestCase }: EditTestCaseHeaderProps) {
+export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseStatus, onSave, testCaseId, onWorkflowIdChange, runHeadedTestCase }: EditTestCaseHeaderProps) {
     const [isSaving, setIsSaving] = useState(false);
     const [editingWfId, setEditingWfId] = useState(false);
     const [wfIdValue, setWfIdValue] = useState(workflowId || '');
@@ -55,8 +55,11 @@ export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseS
             justifyContent="space-between"
             sx={{ width: "100%", py: 0.5 }}
         >
-            {/* Work Flow name and lock icon section */}
             <Box display="flex" alignItems="center" gap={1.5}>
+                <Tooltip title={checkoutStatus[testCaseStatus as keyof typeof checkoutStatus]?.toolTipMessage || ""} arrow>
+                    <Lock sx={{ color: "#94a3b8", fontSize: "18px" }} />
+                </Tooltip>
+
                 {/* WF ID section */}
                 <Box display="flex" alignItems="center" gap={0.5}>
                     <Typography sx={{ fontSize: '0.75rem', color: '#0a0a0a', fontWeight: 600 }}>

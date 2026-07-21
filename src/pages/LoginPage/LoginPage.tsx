@@ -16,9 +16,8 @@ import {
   LockOutlined,
   Visibility,
   VisibilityOff,
-  Search,
-  NotificationsNone,
   KeyboardArrowDown,
+  Dashboard as DashboardIcon,
   SpaceDashboardOutlined,
   DescriptionOutlined,
   AssignmentOutlined,
@@ -26,11 +25,10 @@ import {
   AssessmentOutlined,
   BoltOutlined,
   VerifiedUserOutlined,
+  ErrorOutline,
   CloudQueueOutlined,
   AutoFixHighOutlined,
   MonitorOutlined,
-  TrendingUp,
-  TrendingDown,
   PlayArrow,
   FolderShared,
 } from "@mui/icons-material";
@@ -60,10 +58,22 @@ const recentExecutions = [
 ];
 
 const statTiles = [
-  { label: "Total Work Flows", value: "1,248", delta: "12.5%", up: true, icon: <DescriptionOutlined sx={{ fontSize: 18 }} /> },
-  { label: "Total Executions", value: "3,672", delta: "8.4%", up: true, icon: <PlayCircleOutline sx={{ fontSize: 18 }} /> },
-  { label: "Pass Rate", value: "96.3%", delta: "2.1%", up: true, icon: <VerifiedUserOutlined sx={{ fontSize: 18 }} /> },
-  { label: "Avg. Duration", value: "4m 32s", delta: "6.3%", up: false, icon: <MonitorOutlined sx={{ fontSize: 18 }} /> },
+  { label: "Total Work Flows", value: "1,248", icon: <DescriptionOutlined sx={{ fontSize: 18 }} />, color: "#3383c6" },
+  { label: "Pass Rate", value: "96.3%", icon: <VerifiedUserOutlined sx={{ fontSize: 18 }} />, color: "#0ca30c" },
+  { label: "In Progress", value: "12", icon: <PlayCircleOutline sx={{ fontSize: 18 }} />, color: "#fab219" },
+  { label: "Failed", value: "46", icon: <ErrorOutline sx={{ fontSize: 18 }} />, color: "#d03b3b" },
+];
+
+function squadStatusColor(passRate: number) {
+  if (passRate >= 70) return "#0ca30c";
+  if (passRate >= 40) return "#fab219";
+  return "#d03b3b";
+}
+
+const squadSummary = [
+  { name: "Squad A", passRate: 78 },
+  { name: "Squad B", passRate: 45 },
+  { name: "Squad C", passRate: 20 },
 ];
 
 const sidebarItems = [
@@ -296,24 +306,24 @@ export default function Login() {
             The enterprise automation platform that empowers everyone to build reliable tests visually.
           </Typography>
 
-          {/* Dashboard preview card */}
+          {/* Dashboard preview card — light theme, matches the real Dashboard exactly */}
           <Box
             sx={{
               display: "flex",
               borderRadius: 3,
               overflow: "hidden",
-              border: "1px solid rgba(255,255,255,0.08)",
-              backgroundColor: "#0d1f38",
+              border: "1px solid #e2e8f0",
+              backgroundColor: "#fff",
               boxShadow: "0 20px 60px rgba(0,0,0,0.35)",
             }}
           >
             {/* Mini sidebar */}
-            <Box sx={{ width: 150, p: 2, borderRight: "1px solid rgba(255,255,255,0.06)" }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2.5 }}>
+            <Box sx={{ width: 150, display: "flex", flexDirection: "column", borderRight: "1px solid #e2e8f0" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 2, background: "linear-gradient(135deg, #005DAC 0%, #004377 100%)" }}>
                 <img src={NovaIconWhite} alt="NOVA" style={{ width: 20, height: 20 }} />
                 <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: "0.8rem" }}>NOVA</Typography>
               </Box>
-              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
+              <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5, p: 2, pt: 1.5, flex: 1 }}>
                 {sidebarItems.map((item) => (
                   <Box
                     key={item.label}
@@ -324,8 +334,9 @@ export default function Login() {
                       px: 1,
                       py: 0.6,
                       borderRadius: 1.5,
-                      color: item.active ? "#fff" : "#7f93ab",
-                      backgroundColor: item.active ? "rgba(51,131,198,0.35)" : "transparent",
+                      color: item.active ? "#005DAC" : "#64748b",
+                      backgroundColor: item.active ? "rgba(0,93,172,0.1)" : "transparent",
+                      fontWeight: item.active ? 600 : 400,
                       fontSize: "0.7rem",
                     }}
                   >
@@ -334,58 +345,40 @@ export default function Login() {
                   </Box>
                 ))}
               </Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 3, pt: 2, borderTop: "1px solid rgba(255,255,255,0.06)" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 1.5, borderTop: "1px solid #e2e8f0" }}>
                 <Avatar sx={{ width: 24, height: 24, fontSize: "0.7rem", bgcolor: "#3383c6" }}>AR</Avatar>
                 <Box sx={{ minWidth: 0 }}>
-                  <Typography sx={{ color: "#fff", fontSize: "0.65rem", fontWeight: 600 }}>Arjun Rao</Typography>
-                  <Typography sx={{ color: "#7f93ab", fontSize: "0.6rem" }}>QA Lead</Typography>
+                  <Typography sx={{ color: "#1e293b", fontSize: "0.65rem", fontWeight: 600 }}>Arjun Rao</Typography>
+                  <Typography sx={{ color: "#94a3b8", fontSize: "0.6rem" }}>QA Lead</Typography>
                 </Box>
-                <KeyboardArrowDown sx={{ color: "#7f93ab", fontSize: 16, ml: "auto" }} />
+                <KeyboardArrowDown sx={{ color: "#94a3b8", fontSize: 16, ml: "auto" }} />
               </Box>
             </Box>
 
             {/* Main preview content */}
-            <Box sx={{ flex: 1, p: 2.5, minWidth: 0 }}>
-              <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", mb: 2 }}>
-                <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: "0.9rem" }}>Dashboard</Typography>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, backgroundColor: "rgba(255,255,255,0.06)", borderRadius: 1.5, px: 1, py: 0.4 }}>
-                    <Search sx={{ color: "#7f93ab", fontSize: 14 }} />
-                    <Typography sx={{ color: "#7f93ab", fontSize: "0.65rem" }}>Search anything...</Typography>
-                  </Box>
-                  <NotificationsNone sx={{ color: "#7f93ab", fontSize: 16 }} />
-                  <Avatar sx={{ width: 20, height: 20, fontSize: "0.6rem", bgcolor: "#3383c6" }}>AR</Avatar>
-                </Box>
+            <Box sx={{ flex: 1, p: 2.5, minWidth: 0, backgroundColor: "#fafafa" }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 2 }}>
+                <DashboardIcon sx={{ color: "#0f172a", fontSize: 16 }} />
+                <Typography sx={{ color: "#0f172a", fontWeight: 700, fontSize: "0.9rem" }}>Dashboard</Typography>
               </Box>
 
               {/* Stat tiles */}
               <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 1, mb: 2 }}>
                 {statTiles.map((tile) => (
-                  <Box key={tile.label} sx={{ backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 2, p: 1.25 }}>
+                  <Box key={tile.label} sx={{ backgroundColor: "#fff", border: "1px solid #e2e8f0", borderRadius: 2, p: 1.25 }}>
                     <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 0.5 }}>
-                      <Typography sx={{ color: "#7f93ab", fontSize: "0.6rem" }}>{tile.label}</Typography>
-                      <Box sx={{ color: "#7f93ab" }}>{tile.icon}</Box>
+                      <Typography sx={{ color: "#64748b", fontSize: "0.6rem" }}>{tile.label}</Typography>
+                      <Box sx={{ color: tile.color, backgroundColor: `${tile.color}1a`, borderRadius: 1, p: 0.4, display: "flex" }}>{tile.icon}</Box>
                     </Box>
-                    <Typography sx={{ color: "#fff", fontWeight: 700, fontSize: "1rem" }}>{tile.value}</Typography>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
-                      {tile.up ? (
-                        <TrendingUp sx={{ fontSize: 12, color: "#34D399" }} />
-                      ) : (
-                        <TrendingDown sx={{ fontSize: 12, color: "#F87171" }} />
-                      )}
-                      <Typography sx={{ fontSize: "0.6rem", color: tile.up ? "#34D399" : "#F87171" }}>
-                        {tile.delta}
-                      </Typography>
-                      <Typography sx={{ fontSize: "0.6rem", color: "#7f93ab" }}>vs last 7 days</Typography>
-                    </Box>
+                    <Typography sx={{ color: "#0f172a", fontWeight: 700, fontSize: "1rem" }}>{tile.value}</Typography>
                   </Box>
                 ))}
               </Box>
 
               {/* Trend chart + recent executions */}
-              <Box sx={{ display: "flex", gap: 1 }}>
-                <Box sx={{ flex: 1.4, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 2, p: 1.25 }}>
-                  <Typography sx={{ color: "#fff", fontSize: "0.65rem", fontWeight: 600, mb: 0.5 }}>
+              <Box sx={{ display: "flex", gap: 1, mb: 1 }}>
+                <Box sx={{ flex: 1.4, backgroundColor: "#fff", border: "1px solid #e2e8f0", borderLeft: "3px solid #14345c", borderRadius: 2, p: 1.25 }}>
+                  <Typography sx={{ color: "#0f172a", fontSize: "0.65rem", fontWeight: 600, mb: 0.5 }}>
                     Execution Trend
                   </Typography>
                   <Box sx={{ height: 90 }}>
@@ -393,42 +386,71 @@ export default function Login() {
                       <AreaChart data={trendData} margin={{ top: 4, right: 4, left: 4, bottom: 0 }}>
                         <defs>
                           <linearGradient id="passedFill" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#34D399" stopOpacity={0.35} />
-                            <stop offset="100%" stopColor="#34D399" stopOpacity={0} />
+                            <stop offset="0%" stopColor="#0ca30c" stopOpacity={0.3} />
+                            <stop offset="100%" stopColor="#0ca30c" stopOpacity={0} />
                           </linearGradient>
                         </defs>
                         <XAxis dataKey="day" hide />
                         <Tooltip
-                          contentStyle={{ backgroundColor: "#0d1f38", border: "1px solid rgba(255,255,255,0.1)", fontSize: "0.65rem" }}
+                          contentStyle={{ backgroundColor: "#fff", border: "1px solid #e2e8f0", fontSize: "0.65rem" }}
                         />
-                        <Area type="monotone" dataKey="passed" stroke="#34D399" fill="url(#passedFill)" strokeWidth={1.5} />
-                        <Area type="monotone" dataKey="failed" stroke="#F87171" fillOpacity={0} strokeWidth={1.5} />
+                        <Area type="monotone" dataKey="passed" stroke="#0ca30c" fill="url(#passedFill)" strokeWidth={1.5} />
+                        <Area type="monotone" dataKey="failed" stroke="#d03b3b" fillOpacity={0} strokeWidth={1.5} />
                       </AreaChart>
                     </ResponsiveContainer>
                   </Box>
                 </Box>
 
-                <Box sx={{ flex: 1, backgroundColor: "rgba(255,255,255,0.05)", borderRadius: 2, p: 1.25 }}>
+                <Box sx={{ flex: 1, backgroundColor: "#fff", border: "1px solid #e2e8f0", borderLeft: "3px solid #14345c", borderRadius: 2, p: 1.25 }}>
                   <Box sx={{ display: "flex", justifyContent: "space-between", mb: 0.5 }}>
-                    <Typography sx={{ color: "#fff", fontSize: "0.65rem", fontWeight: 600 }}>
+                    <Typography sx={{ color: "#0f172a", fontSize: "0.65rem", fontWeight: 600 }}>
                       Recent Executions
                     </Typography>
-                    <Typography sx={{ color: "#3383c6", fontSize: "0.6rem" }}>View all</Typography>
+                    <Typography sx={{ color: "#005DAC", fontSize: "0.6rem" }}>View all</Typography>
                   </Box>
                   {recentExecutions.map((run) => (
                     <Box key={run.name} sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", py: 0.4 }}>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
-                        <PlayArrow sx={{ fontSize: 12, color: "#7f93ab" }} />
-                        <Typography sx={{ color: "#cfd8e3", fontSize: "0.6rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                        <PlayArrow sx={{ fontSize: 12, color: "#94a3b8" }} />
+                        <Typography sx={{ color: "#334155", fontSize: "0.6rem", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {run.name}
                         </Typography>
                       </Box>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
-                        <Typography sx={{ fontSize: "0.6rem", color: run.status === "Passed" ? "#34D399" : "#F87171" }}>
+                        <Typography sx={{ fontSize: "0.6rem", color: run.status === "Passed" ? "#0ca30c" : "#d03b3b" }}>
                           {run.status}
                         </Typography>
-                        <Typography sx={{ fontSize: "0.55rem", color: "#7f93ab" }}>{run.time}</Typography>
+                        <Typography sx={{ fontSize: "0.55rem", color: "#94a3b8" }}>{run.time}</Typography>
                       </Box>
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+
+              {/* Squad-wise summary — mirrors the real Dashboard's ring-card component */}
+              <Box sx={{ backgroundColor: "#fff", border: "1px solid #e2e8f0", borderLeft: "3px solid #14345c", borderRadius: 2, p: 1.25 }}>
+                <Typography sx={{ color: "#0f172a", fontSize: "0.65rem", fontWeight: 600, mb: 1 }}>
+                  Squad-wise Summary
+                </Typography>
+                <Box sx={{ display: "flex", gap: 1.5 }}>
+                  {squadSummary.map((squad) => (
+                    <Box key={squad.name} sx={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1 }}>
+                      <Box sx={{ position: "relative", display: "inline-flex", mb: 0.5 }}>
+                        <CircularProgress variant="determinate" value={100} size={32} thickness={5} sx={{ color: "#f1f5f9" }} />
+                        <CircularProgress
+                          variant="determinate"
+                          value={squad.passRate}
+                          size={32}
+                          thickness={5}
+                          sx={{ color: squadStatusColor(squad.passRate), position: "absolute", left: 0 }}
+                        />
+                        <Box sx={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                          <Typography sx={{ fontSize: "0.5rem", fontWeight: 700, color: "#0f172a" }}>{squad.passRate}%</Typography>
+                        </Box>
+                      </Box>
+                      <Typography sx={{ fontSize: "0.55rem", color: "#64748b", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+                        {squad.name}
+                      </Typography>
                     </Box>
                   ))}
                 </Box>

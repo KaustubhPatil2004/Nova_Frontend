@@ -6,6 +6,7 @@ import {
   Analytics,
   FolderShared,
   PlayArrowOutlined,
+  Hub,
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 
@@ -19,10 +20,17 @@ export const ROUTES = {
   SUITE_EXECUTION: '/suite-execution',
   TEST_REPORTS: '/test-reports',
   GLOBAL_PROPERTIES: '/global-properties',
+  DELTA_TEST: '/delta-test',
 } as const;
 
-// Menu configuration
-export const createMenuItems = (navigate: (path: string) => void): MenuItem[] => [
+/**
+ * Sidebar items. `isAdmin` hides the integration section for non-admins — the page and the
+ * API enforce that too; this only keeps a link they can't use out of the way.
+ */
+export const createMenuItems = (
+  navigate: (path: string) => void,
+  isAdmin = false,
+): MenuItem[] => [
   {
     text: 'Dashboard',
     shortText: 'Dashboard',
@@ -88,4 +96,22 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
     icon: <Analytics />,
     onClick: () => navigate(ROUTES.TEST_REPORTS),
   },
+
+  // 🔹 Integrations (admin only)
+  ...(isAdmin
+    ? ([
+        {
+          text: 'Integrations',
+          shortText: 'Integrations',
+          icon: <Hub />,
+          divider: true,
+        },
+        {
+          text: 'DeltaTest',
+          shortText: 'DeltaTest',
+          icon: <Hub />,
+          onClick: () => navigate(ROUTES.DELTA_TEST),
+        },
+      ] as MenuItem[])
+    : []),
 ];

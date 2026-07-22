@@ -66,7 +66,7 @@ export default function ExecutionActivity() {
           Execution Trend (Last 7 Days)
         </Typography>
         <Typography sx={{ color: '#94a3b8', fontSize: '0.7rem', mb: 1.5 }}>
-          Based on each work flow's most recent run
+          Based on each workflow's most recent run
         </Typography>
         <Box sx={{ height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">

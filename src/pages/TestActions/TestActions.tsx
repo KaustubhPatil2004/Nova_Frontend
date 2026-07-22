@@ -206,7 +206,7 @@ function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
           <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Cannot Delete Action</DialogTitle>
           <DialogContent>
             <Typography gutterBottom sx={{ fontSize: '0.875rem', color: '#475569', mb: 1.5 }}>
-              This action is used in the following work flows:
+              This action is used in the following workflows:
             </Typography>
             <Box component="ul" sx={{ pl: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               {usageList.map((tc) => (

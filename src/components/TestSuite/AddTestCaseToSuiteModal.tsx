@@ -140,7 +140,7 @@ export default function AddTestCaseToSuiteModal({
                         fontWeight: 600,
                         fontSize: '1.1rem'
                     }}>
-                        Add Work Flows to Suite
+                        Add Workflows to Suite
                     </Typography>
                 </Box>
                 
@@ -170,7 +170,7 @@ export default function AddTestCaseToSuiteModal({
                 <TextField
                     fullWidth
                     size="small"
-                    placeholder="Search work flows..."
+                    placeholder="Search workflows..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     sx={{ mb: 2 }}
@@ -185,19 +185,19 @@ export default function AddTestCaseToSuiteModal({
 
                 {/* Selection info */}
                 <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                    {selectedIds.size} of {filteredTestCases.length} work flow(s) selected
+                    {selectedIds.size} of {filteredTestCases.length} workflow(s) selected
                 </Typography>
 
                 {availableTestCases.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No work flows available to add. All work flows are already in this suite.
+                            No workflows available to add. All workflows are already in this suite.
                         </Typography>
                     </Box>
                 ) : filteredTestCases.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No work flows match your search.
+                            No workflows match your search.
                         </Typography>
                     </Box>
                 ) : (
@@ -212,7 +212,7 @@ export default function AddTestCaseToSuiteModal({
                                             onChange={handleSelectAll}
                                         />
                                     </TableCell>
-                                    <TableCell>Work Flow ID</TableCell>
+                                    <TableCell>Workflow ID</TableCell>
                                     <TableCell>Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     <TableCell>Created At</TableCell>

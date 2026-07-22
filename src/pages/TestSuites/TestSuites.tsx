@@ -81,7 +81,7 @@ export default function TestSuites() {
             </Link>
           ),
           'Description': suite.description || '-',
-          'Work Flows': suite.testCases?.length || 0,
+          'Workflows': suite.testCases?.length || 0,
           'Execution Order': suite.executionOrder,
           'Status': renderStatusBadge(suite.status),
           'Created By': suite.createdBy,

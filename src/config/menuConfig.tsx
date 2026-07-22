@@ -43,8 +43,8 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
     onClick: () => navigate(ROUTES.TEST_ACTIONS),
   },
   {
-    text: 'Work Flows',         
-    shortText: 'Work Flows',
+    text: 'Workflows',         
+    shortText: 'Workflows',
     icon: <BugReport />,
     onClick: () => navigate(ROUTES.TEST_CASES),
   },

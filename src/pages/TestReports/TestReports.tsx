@@ -25,7 +25,7 @@ export default function TestReports() {
         
         const formattedRows = executedTestCases.map((testCase) => ({
           'Test Id': testCase.testId,
-          'Work Flow Name': (
+          'Workflow Name': (
             <Link
               component="button"
               variant="body2"
@@ -79,7 +79,7 @@ export default function TestReports() {
   const handleSearchOnChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const term = e.target.value.toLowerCase();
     setRows(oldData.filter(r => 
-      (r['Work Flow Name']?.props?.children || '').toLowerCase().includes(term) ||
+      (r['Workflow Name']?.props?.children || '').toLowerCase().includes(term) ||
       r['Last Execution Date'].toLowerCase().includes(term)
     ));
   };

@@ -68,16 +68,16 @@ export default function TestCaseHeader({ searchOnchange }: props) {
         >
             {/* FIXED: Replaced manual field configuration with our modern premium shared search component */}
             <SearchBar 
-                placeholder="Search Work Flows..." 
+                placeholder="Search Workflows..." 
                 value={searchValue}
                 onChange={handleInternalSearch}
                 onClear={handleClearSearch}
                 sx={{ maxWidth: '280px' }}
             />
             
-            <Tooltip title="Click to Add Work Flow" arrow>
+            <Tooltip title="Click to Add Workflow" arrow>
                 <IconButton 
-                    aria-label="Add Work Flow" 
+                    aria-label="Add Workflow" 
                     sx={{ 
                         width: '34px',
                         height: '34px',

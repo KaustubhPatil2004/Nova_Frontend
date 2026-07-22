@@ -96,7 +96,7 @@ export default function TestCases() {
         return {
           Id: testCase._id,
           rawName: testCase.testName,
-          'Work Flow Name': (                          
+          'Workflow Name': (                          
             <Link
               component="button"
               variant="body2"
@@ -114,13 +114,13 @@ export default function TestCases() {
               {testCase.testName}
             </Link>
           ),
-          'Work Flow ID': testCase.workflowId || '—',
+          'Workflow ID': testCase.workflowId || '—',
           Status: renderStatusBadge(testCase.status),
           'Created At': new Date(testCase.createdAt).toLocaleDateString(),
           'Modified At': new Date(testCase.modifiedAt).toLocaleDateString(),
           'Last Run At': testCase.lastRunAt ? new Date(testCase.lastRunAt).toLocaleDateString() : 'N/A',
           'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
-          'Run Work Flow': ( 
+          'Run Workflow': ( 
             <Box display="flex" justifyContent="center">
               <Button
                 variant="contained"
@@ -169,8 +169,8 @@ export default function TestCases() {
       setOldData(formattedRows);
       setRows(formattedRows);
     } catch (error) {
-      console.error("Error fetching work flows:", error);
-      toast.error("Failed to fetch work flows.");
+      console.error("Error fetching workflows:", error);
+      toast.error("Failed to fetch workflows.");
     }
   };
 
@@ -182,7 +182,7 @@ export default function TestCases() {
   //   try {
   //     const response = await deleteTestCase(id) as any;
   //     if (response?.status === 200 || response?.status === 204) {
-  //       toast.success('Work Flow deleted successfully');
+  //       toast.success('Workflow deleted successfully');
   //       // Now setRows is available here in the parent scope!
   //       setRows(prev => prev.filter(row => row.Id !== id));
   //       setOldData(prev => prev.filter(row => row.Id !== id));
@@ -196,10 +196,10 @@ export default function TestCases() {
 
   // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {
-    if (cellName === 'Work Flow Name' || cellName === 'Id') {
+    if (cellName === 'Workflow Name' || cellName === 'Id') {
       navigate(`/work-flows/${rowData.Id}`);
     }
-    else if (cellName === 'Run Work Flow') {
+    else if (cellName === 'Run Workflow') {
       const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
 
       if (isRunning) {
@@ -222,13 +222,13 @@ export default function TestCases() {
         const response = await executeTestCase(rowData.Id);
         if (response.status === 200 || response.status === 304) {
           if (response.data.success) {
-            toast.info(`Work flow execution started for: ${rowData.rawName}`);
+            toast.info(`Workflow execution started for: ${rowData.rawName}`);
             fetchTestCases();
           } else {
             toast.warn(`Could not start execution: ${response.data.message}`);
           }
         } else {
-          toast.error(`Error occurred while starting work flow execution.`);
+          toast.error(`Error occurred while starting workflow execution.`);
         }
       } catch (err) {
         console.error("Execution spinner connection error:", err);
@@ -240,7 +240,7 @@ export default function TestCases() {
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
       <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Work Flows
+        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Workflows
       </Typography>
 
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
@@ -276,7 +276,7 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
           open={openCloneModal}
           onClose={() => setOpenCloneModal(false)}
           testCaseData={testCaseData}
-          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Work Flow cloned successfully'); }}
+          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Workflow cloned successfully'); }}
         />
       </Box>
 
@@ -300,7 +300,7 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
                 const isSuccess = response?.status === 200 || response?.status === 204 || response?.data?.success === true;
 
                 if (isSuccess) {
-                  toast.success('Work Flow deleted successfully');
+                  toast.success('Workflow deleted successfully');
 
                   // 2. Perform UI Updates
                   onDeleteSuccess(testCaseData.id); // This triggers the filter update in the parent

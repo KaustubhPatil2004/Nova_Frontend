@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, useTheme, useMediaQuery } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import Sidebar from '../components/layout/MainSidebar';
@@ -14,9 +14,26 @@ export default function Layout({ children }: LayoutProps) {
   const navigate = useNavigate();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Role comes from the auth cookie's JWT, same as the Dashboard. Presentation only — the
+  // admin-only page and its API both enforce the role independently.
+  useEffect(() => {
+    const token = document.cookie
+      .split('; ')
+      .find((row) => row.startsWith('Authorization='))
+      ?.split('Authorization=')[1];
+    if (!token) return;
+    try {
+      const parsed = JSON.parse(atob(token.split('.')[1]));
+      setIsAdmin(parsed?.role?.toUpperCase() === 'ADMIN');
+    } catch {
+      setIsAdmin(false);
+    }
+  }, []);
 
   // Create menu items with navigation function
-  const menuItems = createMenuItems(navigate);
+  const menuItems = createMenuItems(navigate, isAdmin);
 
   const handleDrawerToggle = () => {
     setMobileOpen(!mobileOpen);

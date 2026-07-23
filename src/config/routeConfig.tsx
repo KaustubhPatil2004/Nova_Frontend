@@ -8,6 +8,7 @@ import EditTestAction from '@/pages/TestActions/EditTestAction';
 import EditTestCase from '@/pages/TestCases/EditTestCase';
 import TestReportsDetails from '@/pages/TestReports/TestReportsDetails';
 import GlobalProperties from '@/pages/Resources/GlobalProperties'; // 👈 NEW
+import DeltaTestManagement from '@/pages/Settings/DeltaTestManagement';
 import Login from '@/pages/LoginPage/LoginPage';
 import NotFound from '@/pages/NotFound';
 import { JSX } from 'react';
@@ -42,6 +43,9 @@ export const routes: AppRoute[] = [
 
   // 🔹 Resources (Protected)
   { path: '/global-properties', element: <GlobalProperties />, isProtected: true },
+
+  // 🔹 Integrations (Protected; the page itself enforces admin-only)
+  { path: '/delta-test', element: <DeltaTestManagement />, isProtected: true },
 
   // Fallback
   { path: '*', element: <NotFound /> },

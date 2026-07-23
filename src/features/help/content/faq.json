@@ -1,0 +1,39 @@
+{
+  "faqs": [
+    {
+      "id": "faq-what-is-workflow",
+      "category": "Getting Started",
+      "question": "What is a Workflow?",
+      "answer": "A Workflow (also called a test case) is an ordered chain of Test Actions that models one business flow. Workflows are grouped into Suites for execution.",
+      "keywords": ["workflow", "test case", "what is"]
+    },
+    {
+      "id": "faq-run-suite",
+      "category": "Execution",
+      "question": "How do I run a Suite?",
+      "answer": "Open Suite Execution, select a Suite, and press Run. You can monitor live status as each step executes.",
+      "keywords": ["run", "suite", "execute", "start"]
+    },
+    {
+      "id": "faq-why-failed",
+      "category": "Reports",
+      "question": "Why did my execution fail?",
+      "answer": "Open the Execution Report and read the failing step message. Common causes are a missing locator, an unavailable environment, a timeout, or an incorrect Global Property value.",
+      "keywords": ["failed", "failure", "why", "report", "error"]
+    },
+    {
+      "id": "faq-protect-property",
+      "category": "Global Properties",
+      "question": "How do I store a secret value?",
+      "answer": "When saving a Global Property, enable \"Protected\". The value is encrypted, hidden in the UI, and never returned in plain text.",
+      "keywords": ["secret", "protected", "password", "global property", "encrypt"]
+    },
+    {
+      "id": "faq-retry",
+      "category": "Execution",
+      "question": "Can I retry only the failed parts?",
+      "answer": "Yes. After a failure, use Retry to re-queue the Suite or the failed Workflows without rebuilding anything.",
+      "keywords": ["retry", "rerun", "failed", "again"]
+    }
+  ]
+}

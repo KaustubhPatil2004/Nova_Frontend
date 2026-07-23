@@ -1,0 +1,46 @@
+{
+  "id": "reports",
+  "title": "Reports",
+  "description": "Understand Execution Reports and failures.",
+  "icon": "Assessment",
+  "keywords": ["report", "result", "execution report", "export", "failure", "pass", "fail"],
+  "routes": ["/test-reports"],
+  "articles": [
+    {
+      "id": "rp-execution-reports",
+      "title": "Execution Reports",
+      "description": "Read pass/fail results per Workflow.",
+      "keywords": ["execution report", "results", "pass", "fail", "summary"],
+      "sections": [
+        {
+          "heading": "Reading a report",
+          "body": "The Test Reports list shows each executed Workflow, its latest status and timestamp. Totals and passed counts sit at the top. Click a row for step-level detail."
+        }
+      ]
+    },
+    {
+      "id": "rp-failed-reports",
+      "title": "Failed Reports",
+      "description": "Investigate failures quickly.",
+      "keywords": ["failed", "failure", "error", "investigate"],
+      "sections": [
+        {
+          "heading": "Drilling in",
+          "body": "Open a failed report to find the exact failing step, its error message and any captured screenshot, so you can reproduce and fix the issue."
+        }
+      ]
+    },
+    {
+      "id": "rp-export",
+      "title": "Export Reports",
+      "description": "Share results outside NOVA.",
+      "keywords": ["export", "download", "share", "csv"],
+      "sections": [
+        {
+          "heading": "Exporting",
+          "body": "Use the report screen to export results for sharing with stakeholders or attaching to a ticket."
+        }
+      ]
+    }
+  ]
+}

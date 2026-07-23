@@ -1,0 +1,46 @@
+{
+  "id": "test-management",
+  "title": "Test Management",
+  "description": "Create and manage Test Cases, Test Actions, Workflows and Suites.",
+  "icon": "FactCheck",
+  "keywords": ["test", "action", "workflow", "suite", "manage", "author", "test case"],
+  "routes": ["/test-actions", "/work-flows", "/test-suites"],
+  "articles": [
+    {
+      "id": "tm-actions",
+      "title": "Test Actions",
+      "description": "Create and reuse the smallest test steps.",
+      "keywords": ["action", "step", "reuse", "toolbox"],
+      "sections": [
+        {
+          "heading": "Authoring actions",
+          "body": "A Test Action is a single reusable step (click, type, verify, API call). Build it once and reuse it across many Workflows. Edit an action from the Test Actions screen."
+        }
+      ]
+    },
+    {
+      "id": "tm-workflows",
+      "title": "Workflows",
+      "description": "Chain actions into a business flow.",
+      "keywords": ["workflow", "test case", "chain", "canvas", "flow"],
+      "sections": [
+        {
+          "heading": "Building a Workflow",
+          "body": "Open a Workflow and drag actions onto the canvas in the order they should run. Workflows are what you group into Suites for execution."
+        }
+      ]
+    },
+    {
+      "id": "tm-suites",
+      "title": "Test Suites",
+      "description": "Group Workflows for execution.",
+      "keywords": ["suite", "group", "bundle", "batch"],
+      "sections": [
+        {
+          "heading": "Organising suites",
+          "body": "A Suite is a collection of Workflows executed together. Add or remove Workflows, then run the whole Suite from Suite Execution."
+        }
+      ]
+    }
+  ]
+}

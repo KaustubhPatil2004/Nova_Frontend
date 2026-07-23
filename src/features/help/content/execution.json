@@ -1,0 +1,70 @@
+{
+  "id": "execution",
+  "title": "Execution",
+  "description": "Execute Suites, monitor execution and view live status.",
+  "icon": "PlayCircle",
+  "keywords": ["execute", "run", "suite", "monitor", "live", "status", "queue", "retry", "stop"],
+  "routes": ["/suite-execution"],
+  "articles": [
+    {
+      "id": "ex-run-suite",
+      "title": "Run Suite",
+      "description": "Start a Suite execution.",
+      "keywords": ["run", "start", "suite", "execute"],
+      "sections": [
+        {
+          "heading": "Starting a run",
+          "body": "From Suite Execution, choose a Suite and press Run. Execution is queued and begins as soon as a runner is free."
+        }
+      ]
+    },
+    {
+      "id": "ex-stop",
+      "title": "Stop Execution",
+      "description": "Halt a run in progress.",
+      "keywords": ["stop", "cancel", "abort", "halt"],
+      "sections": [
+        {
+          "heading": "Stopping",
+          "body": "Use Stop on an in-progress run to halt remaining steps. Already-completed steps keep their recorded results."
+        }
+      ]
+    },
+    {
+      "id": "ex-retry",
+      "title": "Retry",
+      "description": "Re-run failed executions.",
+      "keywords": ["retry", "re-run", "rerun", "again"],
+      "sections": [
+        {
+          "heading": "Retrying",
+          "body": "After a failure, Retry re-queues the Suite (or the failed Workflows) without rebuilding anything. Useful for flaky-environment failures."
+        }
+      ]
+    },
+    {
+      "id": "ex-status",
+      "title": "Execution Status",
+      "description": "Understand live and final statuses.",
+      "keywords": ["status", "queue", "running", "passed", "failed", "live"],
+      "sections": [
+        {
+          "heading": "Status values",
+          "body": "Queued → Running → Passed/Failed. Live status updates stream as each step completes so you can watch progress in real time."
+        }
+      ]
+    },
+    {
+      "id": "ex-failure-reasons",
+      "title": "Failure Reasons",
+      "description": "Why executions fail and what to check.",
+      "keywords": ["failure", "failed", "error", "reason", "debug"],
+      "sections": [
+        {
+          "heading": "Common causes",
+          "body": "Locator not found, environment down, timeout, or bad Global Property values are the usual suspects. Open the report to see the failing step and its message."
+        }
+      ]
+    }
+  ]
+}

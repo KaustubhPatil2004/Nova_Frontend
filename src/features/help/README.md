@@ -7,9 +7,10 @@ articles, videos, FAQs, contact options, and contextual "you are on X" awareness
 ## Design goals
 
 - **Isolated.** All state, types, content and components live under `src/features/help/`. The only
-  change outside this folder is three lines in `src/layout/Layout.tsx` that mount the feature.
-- **Zero regressions.** No existing component, route, layout or API is modified. The launcher is a
-  fixed top-right control, so no page header is touched.
+  changes outside this folder are mounting the feature in `src/layout/Layout.tsx` and the "Help"
+  item in `src/config/menuConfig.tsx`.
+- **Minimal footprint.** No route or API is modified. The entry point is a "Help" item in the left
+  sidebar (plus the "?" shortcut), so no page header is touched.
 - **Lazy.** The modal and its content are code-split and fetched only when the Help Center first
   opens (`HelpCenterRoot` + `React.lazy` + dynamic content import), so the initial bundle is unchanged.
 - **Content is data, not code.** Copy lives in `content/*.json`. Editing help text never touches a
@@ -20,7 +21,7 @@ articles, videos, FAQs, contact options, and contextual "you are on X" awareness
 
 ```
 src/features/help/
-├── index.ts                       # public surface: Provider, Launcher, Root
+├── index.ts                       # public surface: Provider, useHelpCenter, KeyboardShortcut, Root
 ├── content/                       # the editable data source (JSON)
 │   ├── getting-started.json
 │   ├── test-management.json
@@ -39,7 +40,7 @@ src/features/help/
 ├── context/HelpCenterContext.tsx  # isolated state: open/close, view, nav history, search
 ├── hooks/useContextualHelp.ts     # current route → relevant category
 ├── components/
-│   ├── HelpLauncher.tsx           # top-right "?" button + "?" keyboard shortcut
+│   ├── HelpKeyboardShortcut.tsx   # global "?" keyboard shortcut (renders nothing)
 │   ├── HelpCenterRoot.tsx         # defers lazy mount of the modal until first open
 │   ├── HelpCenter.tsx             # the MUI Dialog (lazy) — backdrop blur, Grow, ESC/outside close
 │   ├── HelpHeader.tsx             # title + back + close
@@ -62,23 +63,23 @@ Mounted once in `src/layout/Layout.tsx` (the authenticated chrome, not shown on 
 
 ```tsx
 <HelpCenterProvider>
-  {/* sidebar + main content */}
-  <HelpLauncher />     {/* top-right "?" + keyboard shortcut */}
-  <HelpCenterRoot />   {/* lazy modal, mounts on first open */}
+  {/* sidebar (its "Help" item calls useHelpCenter().open()) + main content */}
+  <HelpKeyboardShortcut />  {/* global "?" shortcut, renders nothing */}
+  <HelpCenterRoot />        {/* lazy modal, mounts on first open */}
 </HelpCenterProvider>
 ```
 
 ## Triggers
 
-- The top-right **?** launcher button.
+- The **Help** item in the left sidebar.
 - The **`?`** keyboard shortcut (ignored while typing in a field).
 - **Programmatically:** any component inside the provider can call `useHelpCenter().open()`.
 
 ## Accessibility
 
-- Built on MUI `Dialog`: `role="dialog"`, focus trap, focus restoration to the launcher on close,
+- Built on MUI `Dialog`: `role="dialog"`, focus trap, focus restoration to the trigger on close,
   Escape and click-outside to close.
-- `aria-labelledby` wires the "Help Center" title; the launcher has `aria-haspopup="dialog"`.
+- `aria-labelledby` wires the "Help Center" title.
 - Search results are a `listbox`/`option` set with arrow-key roving focus and Enter to open.
 - Theme-token styling adapts to light/dark automatically if a dark palette is added later.
 

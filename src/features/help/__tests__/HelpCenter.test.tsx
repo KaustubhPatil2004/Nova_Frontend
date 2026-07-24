@@ -4,8 +4,22 @@ import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@mui/material';
 import { MemoryRouter } from 'react-router-dom';
 import { blueTheme } from '@/theme/theme';
-import { HelpCenterProvider, HelpLauncher, HelpCenterRoot } from '../index';
+import { HelpCenterProvider, useHelpCenter, HelpKeyboardShortcut, HelpCenterRoot } from '../index';
 import { __resetHelpContentCache } from '../utils/helpContentLoader';
+
+/**
+ * Stand-in for the real open trigger, which now lives in the app's left sidebar (menuConfig.tsx)
+ * and isn't mounted in this isolated Help harness. Keeps the "open help center" button the tests
+ * click while exercising the same context entry point (useHelpCenter().open).
+ */
+function OpenHelpButton() {
+  const { open } = useHelpCenter();
+  return (
+    <button type="button" aria-label="Open help center" aria-haspopup="dialog" onClick={open}>
+      Help
+    </button>
+  );
+}
 
 /**
  * Component/integration tests for the Help Center: modal open/close, backdrop behaviour,
@@ -23,7 +37,8 @@ function renderHelp(route = '/test-reports') {
     <ThemeProvider theme={blueTheme}>
       <MemoryRouter initialEntries={[route]}>
         <HelpCenterProvider>
-          <HelpLauncher />
+          <HelpKeyboardShortcut />
+          <OpenHelpButton />
           <HelpCenterRoot />
         </HelpCenterProvider>
       </MemoryRouter>
@@ -35,8 +50,8 @@ const openButton = () => screen.getByRole('button', { name: /open help center/i 
 
 beforeEach(() => __resetHelpContentCache());
 
-describe('HelpLauncher', () => {
-  it('renders an accessible launcher button', () => {
+describe('Help open triggers', () => {
+  it('exposes an accessible open trigger', () => {
     renderHelp();
     expect(openButton()).toBeInTheDocument();
     expect(openButton()).toHaveAttribute('aria-haspopup', 'dialog');

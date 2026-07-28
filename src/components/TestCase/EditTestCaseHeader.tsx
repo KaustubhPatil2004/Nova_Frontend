@@ -17,10 +17,10 @@ interface EditTestCaseHeaderProps {
 
 const checkoutStatus = {
     "ACTIVE": {
-        toolTipMessage: "Checkout Required to edit this work flow",
+        toolTipMessage: "Checkout Required to edit this workflow",
     },
     "CHECKED_OUT": {
-        toolTipMessage: "You have checked out this work flow",
+        toolTipMessage: "You have checked out this workflow",
     },
 };
 
@@ -38,9 +38,9 @@ export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseS
     const runTestCase = async () => {
         const response = await executeTestCase(testCaseId!);
         if (response.status === 200 || response.status === 304) {
-            toast.success("Work Flow execution started successfully.");
+            toast.success("Workflow execution started successfully.");
         } else {
-            toast.error("Failed to start Work Flow execution. Please try again later.");
+            toast.error("Failed to start Workflow execution. Please try again later.");
         }
     };
 
@@ -93,7 +93,7 @@ export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseS
                 </Typography>
             </Box>
 
-            {/* Work Flow checkout and run buttons toolbar array splits */}
+            {/* Workflow checkout and run buttons toolbar array splits */}
             <Box
                 display="flex"
                 alignItems="center"

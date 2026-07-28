@@ -48,7 +48,7 @@ export default function TestReportsDetails() {
                 }
             }
             else {
-                toast.error("Invalid Work Flow ID.");
+                toast.error("Invalid Workflow ID.");
                 return;
             }
         };
@@ -57,9 +57,9 @@ export default function TestReportsDetails() {
             if (response.status === 200 || response.status === 304) {
                 setTestCaseData(response.data);
             } else {
-                toast.error("Failed to fetch Work Flow details. Please try again later.");
+                toast.error("Failed to fetch Workflow details. Please try again later.");
             }
-            console.log("Work Flow Data: ", response.data);
+            console.log("Workflow Data: ", response.data);
         };
         fetchTestExecutionHistory();
         fetchTestCaseDetails();
@@ -97,7 +97,7 @@ export default function TestReportsDetails() {
                     </Panel>
                 </PanelGroup>
             ) : (
-                <Box sx={{ p: 2 }}>No execution history available for this work flow.</Box>
+                <Box sx={{ p: 2 }}>No execution history available for this workflow.</Box>
             )}
 
         </Box>

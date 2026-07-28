@@ -36,9 +36,9 @@ export default function EditTestCase() {
         };
         const response = await updateTestCase(testCaseId!, updatedTestCaseData);
         if (response.status === 200 || response.status === 304) {
-            toast.success("Work Flow updated successfully.");
+            toast.success("Workflow updated successfully.");
         } else {
-            toast.error("Failed to update Work Flow. Please try again later.");
+            toast.error("Failed to update Workflow. Please try again later.");
         }
     }
 
@@ -50,17 +50,17 @@ export default function EditTestCase() {
                     setTestCaseData(response.data);
                 }
                 else {
-                    toast.error("Failed to fetch work flow data. Please try again later.");
+                    toast.error("Failed to fetch workflow data. Please try again later.");
                 }
             } else {
-                toast.error("Invalid Work Flow ID.");
+                toast.error("Invalid Workflow ID.");
             }
         }
         fetchTestCaseData();
     }, [testCaseId]);
 
     const runHeadedTestCase = async () => {
-        console.log("Running headed work flow...");
+        console.log("Running headed workflow...");
         setExecuteActionDetails(undefined);
         setActionExecutionStatus('NOT_STARTED');
         setStartTestCaseExecution(true);

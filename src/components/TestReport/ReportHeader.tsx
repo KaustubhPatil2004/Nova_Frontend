@@ -37,7 +37,7 @@ export default function ReportHeader({ headerDetails, totalActions,errorDetails 
         >
             <Box sx={{ display: "flex", flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 2 }}>
                 <Typography variant="h6" fontWeight="bold" sx={{ color: "#111827", fontSize: 20, fontWeight: 600 }}>
-                    Work Flow: {headerDetails ? headerDetails.testName : "Select a test execution to view details"}
+                    Workflow: {headerDetails ? headerDetails.testName : "Select a test execution to view details"}
                 </Typography>
                 <Chip label={headerDetails ? headerDetails.status : ""} color={statusChipColor} />
             </Box>

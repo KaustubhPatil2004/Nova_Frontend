@@ -58,7 +58,7 @@ const recentExecutions = [
 ];
 
 const statTiles = [
-  { label: "Total Work Flows", value: "1,248", icon: <DescriptionOutlined sx={{ fontSize: 18 }} />, color: "#3383c6" },
+  { label: "Total Workflows", value: "1,248", icon: <DescriptionOutlined sx={{ fontSize: 18 }} />, color: "#3383c6" },
   { label: "Pass Rate", value: "96.3%", icon: <VerifiedUserOutlined sx={{ fontSize: 18 }} />, color: "#0ca30c" },
   { label: "In Progress", value: "12", icon: <PlayCircleOutline sx={{ fontSize: 18 }} />, color: "#fab219" },
   { label: "Failed", value: "46", icon: <ErrorOutline sx={{ fontSize: 18 }} />, color: "#d03b3b" },
@@ -79,7 +79,7 @@ const squadSummary = [
 const sidebarItems = [
   { label: "Dashboard", icon: <SpaceDashboardOutlined sx={{ fontSize: 18 }} />, active: true },
   { label: "Actions", icon: <BoltOutlined sx={{ fontSize: 18 }} /> },
-  { label: "Work Flows", icon: <DescriptionOutlined sx={{ fontSize: 18 }} /> },
+  { label: "Workflows", icon: <DescriptionOutlined sx={{ fontSize: 18 }} /> },
   { label: "Suites", icon: <AssignmentOutlined sx={{ fontSize: 18 }} /> },
   { label: "Global Props", icon: <FolderShared sx={{ fontSize: 18 }} /> },
   { label: "Executions", icon: <PlayCircleOutline sx={{ fontSize: 18 }} /> },

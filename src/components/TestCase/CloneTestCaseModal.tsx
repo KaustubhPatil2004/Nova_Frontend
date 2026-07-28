@@ -36,7 +36,7 @@ export default function CloneTestCaseModal({
 
     const handleSubmit = async () => {
         if (!testCaseName.trim()) {
-            toast.error('Work flow name is required');
+            toast.error('Workflow name is required');
             return;
         }
 
@@ -57,7 +57,7 @@ export default function CloneTestCaseModal({
             onClose();
         } catch (error: any) {
             console.error('Clone error:', error);
-            toast.error(error?.response?.data?.message || 'Failed to clone work flow');
+            toast.error(error?.response?.data?.message || 'Failed to clone workflow');
         } finally {
             setIsSubmitting(false);
         }
@@ -65,11 +65,11 @@ export default function CloneTestCaseModal({
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle>Clone Work Flow</DialogTitle>
+            <DialogTitle>Clone Workflow</DialogTitle>
             <DialogContent>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
                     <TextField
-                        label="Work Flow Name"
+                        label="Workflow Name"
                         value={testCaseName}
                         onChange={(e) => setTestCaseName(e.target.value)}
                         fullWidth
@@ -77,7 +77,7 @@ export default function CloneTestCaseModal({
                         autoFocus
                     />
                     <TextField
-                        label="Work Flow ID (optional)"
+                        label="Workflow ID (optional)"
                         value={workflowId}
                         onChange={(e) => setWorkflowId(e.target.value)}
                         fullWidth

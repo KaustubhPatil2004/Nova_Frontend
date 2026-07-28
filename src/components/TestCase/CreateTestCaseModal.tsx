@@ -114,7 +114,7 @@ export default function CreateTestCaseModal({
                         fontWeight: 600,
                         fontSize: '1.1rem'
                     }}>
-                        Create Work Flow
+                        Create Workflow
                     </Typography>
                 </Box>
 
@@ -141,7 +141,7 @@ export default function CreateTestCaseModal({
 
             <DialogContent sx={{ p: 3 }}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                    {/* Work Flow Name */}
+                    {/* Workflow Name */}
                     <Box>
                         <Typography variant="body2" sx={{
                             mb: 1,
@@ -149,14 +149,14 @@ export default function CreateTestCaseModal({
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
                         }}>
-                            Work Flow Name *
+                            Workflow Name *
                         </Typography>
                         <TextField
                             value={formData.actionName}
                             onChange={(e) => handleInputChange('actionName', e.target.value)}
                             fullWidth
                             size="small"
-                            placeholder="Enter work flow name..."
+                            placeholder="Enter workflow name..."
                             required
                             sx={{
                                 '& .MuiOutlinedInput-root': {
@@ -185,7 +185,7 @@ export default function CreateTestCaseModal({
                             color: theme.palette.text.primary,
                             fontSize: '0.875rem'
                         }}>
-                            WorkFlow ID (optional)
+                            Workflow ID (optional)
                         </Typography>
                         <TextField
                             value={formData.workflowId}
@@ -229,7 +229,7 @@ export default function CreateTestCaseModal({
                             multiline
                             rows={3}
                             size="small"
-                            placeholder="Describe what this work flow does..."
+                            placeholder="Describe what this workflow does..."
                             sx={{
                                 '& .MuiOutlinedInput-root': {
                                     borderRadius: 2,

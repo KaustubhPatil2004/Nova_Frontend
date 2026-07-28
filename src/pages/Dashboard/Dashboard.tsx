@@ -76,7 +76,7 @@ export default function Dashboard() {
       })).sort((a: any, b: any) => b.total - a.total));
 
     } catch (error) {
-      console.error('Error fetching work flow metrics data:', error);
+      console.error('Error fetching workflow metrics data:', error);
     }
   };
 

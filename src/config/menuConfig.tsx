@@ -7,6 +7,7 @@ import {
   FolderShared,
   PlayArrowOutlined,
   Hub,
+  HelpOutline,
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 
@@ -30,6 +31,7 @@ export const ROUTES = {
 export const createMenuItems = (
   navigate: (path: string) => void,
   isAdmin = false,
+  openHelp?: () => void,
 ): MenuItem[] => [
   {
     text: 'Dashboard',
@@ -51,8 +53,8 @@ export const createMenuItems = (
     onClick: () => navigate(ROUTES.TEST_ACTIONS),
   },
   {
-    text: 'Work Flows',         
-    shortText: 'Work Flows',
+    text: 'Workflows',         
+    shortText: 'Workflows',
     icon: <BugReport />,
     onClick: () => navigate(ROUTES.TEST_CASES),
   },
@@ -114,4 +116,19 @@ export const createMenuItems = (
         },
       ] as MenuItem[])
     : []),
+
+  // 🔹 Support Section
+  {
+    text: 'Support',
+    shortText: 'Support',
+    icon: <HelpOutline />,
+    divider: true,
+  },
+  // Help — opens the Help Center (also reachable via the "?" keyboard shortcut)
+  {
+    text: 'Help',
+    shortText: 'Help',
+    icon: <HelpOutline />,
+    onClick: () => openHelp?.(),
+  },
 ];

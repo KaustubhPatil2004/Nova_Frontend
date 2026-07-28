@@ -13,7 +13,7 @@ type Props = {
 };
 
 const tileMeta = [
-  { key: 'total', label: 'Total Work Flows', icon: <DescriptionOutlined sx={{ fontSize: 20 }} />, color: '#005DAC' },
+  { key: 'total', label: 'Total Workflows', icon: <DescriptionOutlined sx={{ fontSize: 20 }} />, color: '#005DAC' },
   { key: 'passRate', label: 'Pass Rate', icon: <VerifiedUserOutlined sx={{ fontSize: 20 }} />, color: '#0ca30c' },
   { key: 'inProgress', label: 'In Progress', icon: <PlayCircleOutline sx={{ fontSize: 20 }} />, color: '#fab219' },
   { key: 'failed', label: 'Failed', icon: <ErrorOutline sx={{ fontSize: 20 }} />, color: '#d03b3b' },

@@ -1,0 +1,34 @@
+{
+  "id": "global-properties",
+  "title": "Global Properties",
+  "description": "Configure reusable environment variables.",
+  "icon": "Settings",
+  "keywords": ["global", "property", "variable", "environment", "config", "reusable", "secret"],
+  "routes": ["/global-properties"],
+  "articles": [
+    {
+      "id": "gp-overview",
+      "title": "What are Global Properties?",
+      "description": "Reusable values shared across tests.",
+      "keywords": ["global property", "variable", "environment", "reuse"],
+      "sections": [
+        {
+          "heading": "Purpose",
+          "body": "Global Properties are named values (URLs, credentials, environment names) referenced across Actions and Workflows, so you change a value in one place instead of everywhere."
+        }
+      ]
+    },
+    {
+      "id": "gp-protected",
+      "title": "Protected properties",
+      "description": "Store sensitive values safely.",
+      "keywords": ["protected", "secret", "sensitive", "encrypt", "password"],
+      "sections": [
+        {
+          "heading": "Marking as protected",
+          "body": "Enable \"Protected\" when saving a property to encrypt sensitive values. Protected values are hidden in the UI and never returned in plain text by list APIs."
+        }
+      ]
+    }
+  ]
+}

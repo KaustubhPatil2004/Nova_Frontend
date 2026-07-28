@@ -21,8 +21,13 @@ export class ApiClient {
         body,
         headers = {}
     }: ApiClientOptions): Promise<ApiResponse<T>> {
+        const token = document.cookie
+            .split('; ')
+            .find(row => row.startsWith('Authorization='))
+            ?.split('=')[1] || '';
+ 
         const defaultHeaders: Record<string, string> = {
-            'Authorization':'Bearer ' + document.cookie.replace(/(?:(?:^|.*;\s*)Authorization\s*\=\s*([^;]*).*$)|^.*$/, "$1"),
+            ...(token ? { 'Authorization': 'Bearer ' + token } : {}),  // only add if token exists
             ...headers
         };
  
@@ -30,6 +35,7 @@ export class ApiClient {
         if (!(body instanceof FormData)) {
             defaultHeaders['Content-Type'] = 'application/json';
         }
+ 
 
         const config: AxiosRequestConfig = {
             url,

@@ -5,6 +5,7 @@ import { ThemeProvider } from '@mui/material';
 import { MemoryRouter } from 'react-router-dom';
 import { blueTheme } from '@/theme/theme';
 import { HelpCenterProvider, useHelpCenter, HelpKeyboardShortcut, HelpCenterRoot } from '../index';
+import { GuideTourProvider } from '@/modules/helpTour';
 import { __resetHelpContentCache } from '../utils/helpContentLoader';
 
 /**
@@ -36,11 +37,14 @@ function renderHelp(route = '/test-reports') {
   return render(
     <ThemeProvider theme={blueTheme}>
       <MemoryRouter initialEntries={[route]}>
-        <HelpCenterProvider>
-          <HelpKeyboardShortcut />
-          <OpenHelpButton />
-          <HelpCenterRoot />
-        </HelpCenterProvider>
+        {/* HelpHome now offers a "Setup Guide Tour" tile, so it needs the GuideTourProvider in scope. */}
+        <GuideTourProvider>
+          <HelpCenterProvider>
+            <HelpKeyboardShortcut />
+            <OpenHelpButton />
+            <HelpCenterRoot />
+          </HelpCenterProvider>
+        </GuideTourProvider>
       </MemoryRouter>
     </ThemeProvider>,
   );

@@ -2,7 +2,9 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import OndemandVideo from '@mui/icons-material/OndemandVideo';
 import QuestionAnswer from '@mui/icons-material/QuestionAnswer';
 import SupportAgent from '@mui/icons-material/SupportAgent';
+import Explore from '@mui/icons-material/Explore';
 import { useHelpCenter } from '../context/HelpCenterContext';
+import { useGuideTour } from '@/modules/helpTour';
 import { useContextualHelp } from '../hooks/useContextualHelp';
 import HelpCategoryCard from './HelpCategoryCard';
 import ContextualHelpBanner from './ContextualHelpBanner';
@@ -60,9 +62,16 @@ function BottomTile({
  * Categories come from loaded content; the card matching the current route is highlighted.
  */
 export default function HelpHome() {
-  const { content, openCategory, showFaq, showContact } = useHelpCenter();
+  const { content, openCategory, showFaq, showContact, close } = useHelpCenter();
+  const { openTourList } = useGuideTour();
   const ctx = useContextualHelp();
   const categories = content?.categories ?? [];
+
+  // Hand off to the Setup Guide Tour module: close the Help Center, then open the tour picker.
+  const openGuidedTours = () => {
+    close();
+    openTourList();
+  };
 
   return (
     <Box>
@@ -86,6 +95,12 @@ export default function HelpHome() {
       </Box>
 
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2.5 }}>
+        <BottomTile
+          icon={<Explore />}
+          label="Setup Guide Tour"
+          description="Interactive walkthroughs of the app"
+          onClick={openGuidedTours}
+        />
         <BottomTile
           icon={<OndemandVideo />}
           label="Video Tutorials"

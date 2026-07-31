@@ -15,6 +15,8 @@ export interface MenuItem {
   shortText?: string;
   onClick?: () => void;
   divider?: boolean;
+  /** Stable hook for the Setup Guide Tour engine (rendered as `data-guide-id`). */
+  guideId?: string;
 }
 
 interface SidebarMenuItemProps {
@@ -81,6 +83,7 @@ export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = 
   const buttonContent = (
     <ListItemButton
       onClick={handleClick}
+      data-guide-id={item.guideId}
       sx={{
         minHeight: isSubItem ? 40 : 48, // Fixed consistent heights
         maxHeight: isSubItem ? 40 : 48, // Prevent expansion

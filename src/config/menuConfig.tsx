@@ -37,6 +37,7 @@ export const createMenuItems = (
     text: 'Dashboard',
     shortText: 'Dashboard',
     icon: <Dashboard />,
+    guideId: 'nav-dashboard',
     onClick: () => navigate(ROUTES.DASHBOARD),
   },
 
@@ -50,18 +51,21 @@ export const createMenuItems = (
     text: 'Test Actions',
     shortText: 'Actions',
     icon: <Assessment />,
+    guideId: 'nav-test-actions',
     onClick: () => navigate(ROUTES.TEST_ACTIONS),
   },
   {
     text: 'Workflows',         
     shortText: 'Workflows',
     icon: <BugReport />,
+    guideId: 'nav-workflows',
     onClick: () => navigate(ROUTES.TEST_CASES),
   },
   {
     text: 'Test Suites',
     shortText: 'Suites',
     icon: <Storage />,
+    guideId: 'nav-test-suites',
     onClick: () => navigate(ROUTES.TEST_SUITES),
   },
 
@@ -78,6 +82,7 @@ export const createMenuItems = (
     shortText: 'Global',
     icon: <FolderShared />,
     // divider: true,
+    guideId: 'nav-global-properties',
     onClick: () => navigate(ROUTES.GLOBAL_PROPERTIES),
   },
   {
@@ -90,12 +95,14 @@ export const createMenuItems = (
     text: 'Suite Execution',
     shortText: 'Execution',
     icon: <PlayArrowOutlined />,
+    guideId: 'nav-suite-execution',
     onClick: () => navigate(ROUTES.SUITE_EXECUTION),
   },
   {
     text: 'Test Reports',
     shortText: 'Reports',
     icon: <Analytics />,
+    guideId: 'nav-test-reports',
     onClick: () => navigate(ROUTES.TEST_REPORTS),
   },
 
@@ -129,6 +136,7 @@ export const createMenuItems = (
     text: 'Help',
     shortText: 'Help',
     icon: <HelpOutline />,
+    guideId: 'nav-help',
     onClick: () => openHelp?.(),
   },
 ];

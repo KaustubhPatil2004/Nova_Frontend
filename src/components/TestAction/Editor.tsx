@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { ExpandMore, ExpandLess, PlayCircleOutline, DragIndicator, UploadFile, AddCircleOutline, Settings } from "@mui/icons-material";
+import { ExpandMore, ExpandLess, PlayCircleOutline, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { exportActionApi, updateAction } from "@/api/testAction.api";
@@ -70,6 +71,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
     const [selectedActionParameterName, setSelectedActionParameterName] = useState<string>("");
     const [currentParamName, setCurrentParamName] = useState<string | null>(null);
+    const [paramSearch, setParamSearch] = useState<string>("");
     const [addParameterModalOpen, setAddParameterModalOpen] = useState(false);
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
@@ -1227,6 +1229,36 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     };
 
+    // One clickable 48px row in the "Select Parameter Value" list. Kept in one place so the row
+    // styling isn't duplicated across the loop/action/global sources.
+    const renderParamOption = (name: string, badge: string) => {
+        const selected = selectedActionParameterName === name;
+        return (
+            <FormControlLabel
+                key={`${badge}-${name}`}
+                value={name}
+                control={<Radio size="small" />}
+                label={
+                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, width: "100%" }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: selected ? 600 : 400, minWidth: 0 }} noWrap>{name}</Typography>
+                        <Chip label={badge} size="small" sx={{ height: 20, fontSize: 10, fontWeight: 600, bgcolor: "action.hover", color: "text.secondary", textTransform: "uppercase" }} />
+                    </Box>
+                }
+                sx={{
+                    m: 0,
+                    width: "100%",
+                    height: 48,
+                    borderRadius: 1.5,
+                    px: 1,
+                    transition: "background-color 0.15s ease",
+                    bgcolor: selected ? (t) => alpha(t.palette.primary.main, 0.1) : "transparent",
+                    "&:hover": { bgcolor: selected ? (t) => alpha(t.palette.primary.main, 0.14) : "action.hover" },
+                    "& .MuiFormControlLabel-label": { flex: 1, minWidth: 0 },
+                }}
+            />
+        );
+    };
+
     return (
         <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, pb: 0, display: 'flex', flexDirection: 'column' }}>
             <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1, width: "100%" }}>
@@ -1503,40 +1535,82 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             <ActionParameterModal open={actionParameterModalOpen} onClose={() => setActionParameterModalOpen(false)} ariaLabelledby="action-parameter-modal-title" ariaDescribedby="action-parameter-modal-description" onAddNewParameter={() => console.log("Add new param")} existingParameters={actionParametersState || []} onParameterSave={updateParameters} />
             <AddApiModal open={addApiModalOpen} onClose={() => setAddApiModalOpen(false)} ariaLabelledby="Add New API" ariaDescribedby="Add new api to the test action" parameters={actionParametersState || []} onApiAdd={handleOnApiAdd} />
 
-            <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
-                <Box sx={{ px: 3, py: 2 }}>
-                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                        {currentParamIdx && getLoopIteratorParameters(currentParamIdx.stepIdx).map((lp) => (
-                            <Box key={`loop-${lp.name}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <input type="radio" id={`param-radio-${lp.name}`} name="paramChoice" checked={selectedActionParameterName === lp.name} onChange={() => setSelectedActionParameterName(lp.name)} style={{ accentColor: "#7b1fa2", width: 16, height: 16 }} />
-                                <label htmlFor={`param-radio-${lp.name}`} style={{ fontSize: 13, cursor: "pointer" }}>{lp.name} | <b style={{ color: "#7b1fa2" }}>LOOP</b></label>
-                            </Box>
-                        ))}
-                        {actionParametersState.map((ap) => {
-                            if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
-                                return (
-                                    <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                        <input type="radio" id={`param-radio-${ap.name}`} name="paramChoice" checked={selectedActionParameterName === ap.name} onChange={() => setSelectedActionParameterName(ap.name)} style={{ accentColor: "#7C3AED", width: 16, height: 16 }} />
-                                        <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>{ap.name} | <b>{ap.paramType}</b></label>
-                                    </Box>
-                                )
-                        })}
-                        {globalProperties.map((gp) => {
-                            if ((currentParamName !== "variableName")) {
-                                return (
-                                    <Box key={gp.globalProperty} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                        <input type="radio" id={`param-radio-${gp.globalProperty}`} name="paramChoice" checked={selectedActionParameterName === gp.globalProperty} onChange={() => setSelectedActionParameterName(gp.globalProperty)} style={{ accentColor: "#7C3AED", width: 16, height: 16 }} />
-                                        <label htmlFor={`param-radio-${gp.globalProperty}`} style={{ fontSize: 13, cursor: "pointer" }}>{gp.globalProperty} | <b>{'GLOBAL'}</b></label>
-                                    </Box>
-                                )
-                            }
-                        })}
+            <Dialog
+                open={customParamModalOpen}
+                onClose={() => { setCustomParamModalOpen(false); setParamSearch(""); }}
+                fullWidth
+                maxWidth="xs"
+                slots={{ transition: Grow }}
+                aria-labelledby="select-parameter-title"
+                slotProps={{
+                    paper: { sx: { borderRadius: 3, boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)" } },
+                    backdrop: { sx: { backdropFilter: "blur(3px)", backgroundColor: "rgba(15, 23, 42, 0.45)" } },
+                }}
+            >
+                <DialogTitle id="select-parameter-title" sx={{ p: 2.5, pb: 1.5 }}>
+                    <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2 }}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Select Parameter Value</Typography>
+                            <Typography variant="body2" color="text.secondary">Choose an existing parameter</Typography>
+                        </Box>
+                        <IconButton aria-label="Close" size="small" onClick={() => { setCustomParamModalOpen(false); setParamSearch(""); }} sx={{ mt: -0.5, mr: -0.5 }}>
+                            <Close fontSize="small" />
+                        </IconButton>
                     </Box>
-                </Box>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button variant="contained" size="small" sx={{ textTransform: "none", background: "#7C3AED", color: "#fff", minWidth: 80 }} onClick={() => {
+                </DialogTitle>
+
+                <DialogContent dividers sx={{ p: 2.5 }}>
+                    <TextField
+                        fullWidth
+                        size="small"
+                        autoFocus
+                        placeholder="Search parameters…"
+                        value={paramSearch}
+                        onChange={(e) => setParamSearch(e.target.value)}
+                        slotProps={{ input: { startAdornment: (<InputAdornment position="start"><Search fontSize="small" /></InputAdornment>) } }}
+                        sx={{ mb: 1.5 }}
+                    />
+                    <Box
+                        sx={{
+                            maxHeight: 260,
+                            overflowY: "auto",
+                            pr: 0.5,
+                            scrollbarWidth: "thin",
+                            "&::-webkit-scrollbar": { width: 6 },
+                            "&::-webkit-scrollbar-thumb": { backgroundColor: "rgba(0,0,0,0.2)", borderRadius: 3 },
+                        }}
+                    >
+                        {(() => {
+                            const q = paramSearch.trim().toLowerCase();
+                            const matches = (s: string) => s.toLowerCase().includes(q);
+                            const rows: ReturnType<typeof renderParamOption>[] = [];
+                            if (currentParamIdx) {
+                                getLoopIteratorParameters(currentParamIdx.stepIdx).forEach((lp) => {
+                                    if (matches(lp.name)) rows.push(renderParamOption(lp.name, "LOOP"));
+                                });
+                            }
+                            actionParametersState.forEach((ap) => {
+                                if (((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name))
+                                    rows.push(renderParamOption(ap.name, ap.paramType));
+                            });
+                            globalProperties.forEach((gp) => {
+                                if (currentParamName !== "variableName" && matches(gp.globalProperty))
+                                    rows.push(renderParamOption(gp.globalProperty, "GLOBAL"));
+                            });
+                            if (!rows.length)
+                                return <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center", py: 3 }}>No parameters found.</Typography>;
+                            return (
+                                <RadioGroup value={selectedActionParameterName} onChange={(e) => setSelectedActionParameterName(e.target.value)}>
+                                    {rows}
+                                </RadioGroup>
+                            );
+                        })()}
+                    </Box>
+                </DialogContent>
+
+                <DialogActions sx={{ px: 2.5, py: 1.5 }}>
+                    <Button variant="text" size="small" sx={{ textTransform: "none", minWidth: 72 }} onClick={() => { setCustomParamModalOpen(false); setSelectedActionParameterName(""); setParamSearch(""); }}>Cancel</Button>
+                    <Button variant="contained" size="small" sx={{ textTransform: "none", minWidth: 88 }} onClick={() => {
                         if (currentParamIdx && currentParamName) {
                             setSteps(prev => {
                                 const updated = [...prev];
@@ -1555,8 +1629,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         }
                         setCustomParamModalOpen(false);
                         setSelectedActionParameterName("");
+                        setParamSearch("");
                     }}>Save</Button>
-                    <Button variant="text" size="small" sx={{ textTransform: "none", minWidth: 60 }} onClick={() => { setCustomParamModalOpen(false); setSelectedActionParameterName(""); }}>Cancel</Button>
                 </DialogActions>
             </Dialog>
 

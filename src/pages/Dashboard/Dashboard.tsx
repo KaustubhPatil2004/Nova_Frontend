@@ -1,5 +1,6 @@
-import { Box, Typography, Button, TextField, Stack, Dialog, DialogTitle, DialogContent, DialogActions, useTheme, useMediaQuery, Collapse, IconButton } from '@mui/material';
-import { Add, ExpandMore, ExpandLess, Dashboard as DashboardIcon } from '@mui/icons-material';
+import { Box, Typography, Button, TextField, Dialog, DialogTitle, DialogContent, DialogActions, useTheme, useMediaQuery, Collapse, IconButton, Grow, CircularProgress } from '@mui/material';
+import { alpha } from '@mui/material/styles';
+import { Add, ExpandMore, ExpandLess, Dashboard as DashboardIcon, Close, PersonAddAlt1 } from '@mui/icons-material';
 import { useEffect, useState } from 'react';
 import Overview from '@/components/Dashboard/Overview';
 import UsersTable from '@/components/Dashboard/UsersTable';
@@ -13,6 +14,18 @@ import { User } from '@/types/login.types';
 import { addUserApi, deleteUser, fetchUsersSummary, addTeamSquadToUserApi, removeTeamSquadFromUserApi } from '@/api/login.api';
 import SearchableDropdown from '@/components/common/SearchableDropdown';
 import { roles } from '@/config/login.config';
+import type { SxProps, Theme } from '@mui/material';
+
+// Subtle uppercase section header used inside the Add User dialog (kept in one place, not duplicated).
+const SECTION_LABEL_SX: SxProps<Theme> = {
+  display: 'block',
+  fontWeight: 700,
+  color: 'text.secondary',
+  textTransform: 'uppercase',
+  letterSpacing: '0.6px',
+  fontSize: '0.72rem',
+  mb: 1.5,
+};
 
 export default function Dashboard() {
   const [testCaseSummary, setTestCaseSummary] = useState<TestCaseSummary[]>([{ squad: '', team: '', totalTestCases: 0, inProgressTestCases: 0, passedTestCases: 0, failedTestCases: 0 } as TestCaseSummary]);
@@ -26,6 +39,7 @@ export default function Dashboard() {
   const [newUserTeam, setNewUserTeam] = useState('');
   const [role, setRole] = useState('');
   const [openAddDialog, setOpenAddDialog] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<{ open: boolean; id?: string }>({ open: false });
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -101,6 +115,7 @@ export default function Dashboard() {
 
     const newUser = { id: `${Date.now()}`, name: `${first} ${last}`, firstName: first, lastName: last, username, email, role: userRole, teams: newUserTeam && newUserSquad ? [{ team: newUserTeam.trim(), squad: newUserSquad.trim() }] : [] };
 
+    setSubmitting(true);
     try {
       const response = await addUserApi(newUser);
       if (response.status >= 400) return toast.error('Failed to append profile records');
@@ -113,6 +128,8 @@ export default function Dashboard() {
     } catch (error) {
       console.error('Network failure during creation routine executions:', error);
       toast.error('Network connection timeout. Failed to commit user profile.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -202,17 +219,79 @@ export default function Dashboard() {
       )}
 
       {isAdmin && (
-        <Dialog open={openAddDialog} onClose={() => setOpenAddDialog(false)} fullWidth maxWidth="sm" PaperProps={{ sx: { borderRadius: '14px', p: 1 } }}>
-          <DialogTitle sx={{ fontWeight: 700 }}>Add New User</DialogTitle>
-          <DialogContent>
-            <Stack direction="row" spacing={2} sx={{ mt: 1, mb: 2 }}><TextField label="First Name" value={newFirstName} fullWidth onChange={e => setNewFirstName(e.target.value)} /><TextField label="Last Name" value={newLastName} fullWidth onChange={e => setNewLastName(e.target.value)} /></Stack>
-            <Stack direction="row" spacing={2} sx={{ mb: 2 }}><TextField label="Username" value={newUsername} fullWidth onChange={e => setNewUsername(e.target.value)} /><TextField label="Email" value={newEmail} fullWidth onChange={e => setNewEmail(e.target.value)} /></Stack>
-            <Stack direction="row" spacing={2} sx={{ mb: 2 }}><TextField label="Squad" value={newUserSquad} fullWidth onChange={e => setNewUserSquad(e.target.value)} /><TextField label="Team" value={newUserTeam} fullWidth onChange={e => setNewUserTeam(e.target.value)} /></Stack>
-            <SearchableDropdown label="Role" data={roles} onSelect={(r) => setRole(r?.id || '')} />
+        <Dialog
+          open={openAddDialog}
+          onClose={() => setOpenAddDialog(false)}
+          fullWidth
+          maxWidth="md"
+          slots={{ transition: Grow }}
+          aria-labelledby="add-user-dialog-title"
+          slotProps={{
+            paper: { sx: { borderRadius: 3, width: '100%', maxWidth: 700, boxShadow: '0 24px 60px rgba(15, 23, 42, 0.18)' } },
+            backdrop: { sx: { backdropFilter: 'blur(3px)', backgroundColor: 'rgba(15, 23, 42, 0.45)' } },
+          }}
+        >
+          <DialogTitle id="add-user-dialog-title" sx={{ p: 3, pb: 2 }}>
+            <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Box
+                  sx={{
+                    width: 44, height: 44, borderRadius: 2, flexShrink: 0,
+                    display: 'grid', placeItems: 'center',
+                    bgcolor: alpha(theme.palette.primary.main, 0.1), color: 'primary.main',
+                  }}
+                >
+                  <PersonAddAlt1 />
+                </Box>
+                <Box>
+                  <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.25 }}>Add New User</Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Create a new workspace user and assign access.
+                  </Typography>
+                </Box>
+              </Box>
+              <IconButton aria-label="Close" onClick={() => setOpenAddDialog(false)} size="small" sx={{ mt: -0.5, mr: -0.5 }}>
+                <Close fontSize="small" />
+              </IconButton>
+            </Box>
+          </DialogTitle>
+
+          <DialogContent dividers sx={{ p: 3 }}>
+            <Box
+              component="form"
+              id="add-user-form"
+              onSubmit={(e) => { e.preventDefault(); addUser(); }}
+              noValidate
+            >
+              <Typography variant="subtitle2" sx={SECTION_LABEL_SX}>User Information</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2, mb: 3 }}>
+                <TextField required label="First Name" placeholder="e.g. Jane" value={newFirstName} onChange={e => setNewFirstName(e.target.value)} fullWidth size="small" autoFocus />
+                <TextField required label="Last Name" placeholder="e.g. Doe" value={newLastName} onChange={e => setNewLastName(e.target.value)} fullWidth size="small" />
+                <TextField required label="Username" placeholder="e.g. jane.doe" value={newUsername} onChange={e => setNewUsername(e.target.value)} fullWidth size="small" />
+                <TextField required label="Email" type="email" placeholder="jane.doe@company.com" value={newEmail} onChange={e => setNewEmail(e.target.value)} fullWidth size="small" />
+              </Box>
+
+              <Typography variant="subtitle2" sx={SECTION_LABEL_SX}>Access Configuration</Typography>
+              <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+                <TextField required label="Squad" placeholder="e.g. Payments" value={newUserSquad} onChange={e => setNewUserSquad(e.target.value)} fullWidth size="small" />
+                <TextField required label="Team" placeholder="e.g. Platform" value={newUserTeam} onChange={e => setNewUserTeam(e.target.value)} fullWidth size="small" />
+                <SearchableDropdown label="Role" data={roles} onSelect={(r) => setRole(r?.id || '')} sx={{ width: '100%' }} />
+              </Box>
+            </Box>
           </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={() => setOpenAddDialog(false)}>Cancel</Button>
-            <Button variant="contained" onClick={addUser} disabled={!newFirstName.trim() || !newLastName.trim() || !newUsername.trim() || !newEmail.trim() || !newUserSquad.trim() || !newUserTeam.trim() || !role.trim()}>Add User</Button>
+
+          <DialogActions sx={{ px: 3, py: 2 }}>
+            <Button onClick={() => setOpenAddDialog(false)} sx={{ textTransform: 'none' }}>Cancel</Button>
+            <Button
+              type="submit"
+              form="add-user-form"
+              variant="contained"
+              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+              disabled={submitting || !newFirstName.trim() || !newLastName.trim() || !newUsername.trim() || !newEmail.trim() || !newUserSquad.trim() || !newUserTeam.trim() || !role.trim()}
+              sx={{ textTransform: 'none', minWidth: 130 }}
+            >
+              {submitting ? 'Adding…' : 'Add User'}
+            </Button>
           </DialogActions>
         </Dialog>
       )}

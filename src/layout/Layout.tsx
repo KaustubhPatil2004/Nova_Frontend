@@ -7,6 +7,9 @@ import { createMenuItems } from '../config/menuConfig';
 // Help Center: isolated feature module. Provider holds its own state; the sidebar "Help" item opens
 // it, HelpKeyboardShortcut wires the "?" shortcut, and the root lazy-loads the modal on first open.
 import { HelpCenterProvider, useHelpCenter, HelpKeyboardShortcut, HelpCenterRoot } from '../features/help';
+// Setup Guide Tour: isolated module. Provider owns tour state; the Help Center "Setup Guide Tour" tile
+// opens the picker, and the root lazy-loads the picker + active-tour overlay on first use.
+import { GuideTourProvider, GuideTourRoot } from '../modules/helpTour';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -16,9 +19,11 @@ export default function Layout({ children }: LayoutProps) {
   // The Help Center provider must wrap LayoutInner so the sidebar's "Help" item (built there) can
   // call useHelpCenter().open().
   return (
-    <HelpCenterProvider>
-      <LayoutInner>{children}</LayoutInner>
-    </HelpCenterProvider>
+    <GuideTourProvider>
+      <HelpCenterProvider>
+        <LayoutInner>{children}</LayoutInner>
+      </HelpCenterProvider>
+    </GuideTourProvider>
   );
 }
 
@@ -85,6 +90,10 @@ function LayoutInner({ children }: LayoutProps) {
           visible entry point lives in the sidebar (see menuConfig.tsx). */}
       <HelpKeyboardShortcut />
       <HelpCenterRoot />
+
+      {/* Setup Guide Tour: lazy picker dialog + active-tour overlay. Entry point is the "Setup Guide
+          Tour" tile in the Help Center (see features/help/components/HelpHome.tsx). */}
+      <GuideTourRoot />
     </Box>
   );
 }

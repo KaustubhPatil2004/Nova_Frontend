@@ -126,9 +126,9 @@ export default function AddTestCaseToSuiteModal({
                 }
             }}
         >
-            <DialogTitle 
-                sx={{ 
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            <DialogTitle
+                sx={{
+                    background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                     color: 'white',
                     p: 2.5,
                     position: 'relative'
@@ -212,7 +212,6 @@ export default function AddTestCaseToSuiteModal({
                                             onChange={handleSelectAll}
                                         />
                                     </TableCell>
-                                    <TableCell>Workflow ID</TableCell>
                                     <TableCell>Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     <TableCell>Created At</TableCell>
@@ -228,11 +227,6 @@ export default function AddTestCaseToSuiteModal({
                                     >
                                         <TableCell padding="checkbox">
                                             <Checkbox checked={selectedIds.has(tc._id)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Typography variant="body2" sx={{ color: '#1976d2' }}>
-                                                {tc.testId}
-                                            </Typography>
                                         </TableCell>
                                         <TableCell>{tc.testName}</TableCell>
                                         <TableCell>
@@ -260,47 +254,38 @@ export default function AddTestCaseToSuiteModal({
                 borderTop: `1px solid ${theme.palette.divider}`,
                 gap: 1.5
             }}>
-                <Button 
-                    onClick={handleClose} 
-                    color="inherit"
+                <Button
+                    onClick={handleClose}
+                    variant="outlined"
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
                         fontWeight: 500,
-                        color: theme.palette.text.secondary,
-                        '&:hover': {
-                            backgroundColor: theme.palette.grey[100]
-                        }
                     }}
                 >
                     Cancel
                 </Button>
-                <Button 
-                    onClick={handleAdd} 
-                    variant="contained" 
+                <Button
+                    onClick={handleAdd}
+                    variant="contained"
                     startIcon={<AddIcon />}
                     disabled={selectedIds.size === 0}
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
                         fontWeight: 600,
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        boxShadow: '0 3px 8px rgba(103, 126, 234, 0.3)',
-                        '&:hover': {
-                            background: 'linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%)',
-                            boxShadow: '0 4px 12px rgba(103, 126, 234, 0.4)',
-                            transform: 'translateY(-1px)'
+                        color: theme.palette.primary.contrastText,
+                        '& .MuiButton-startIcon': { color: theme.palette.primary.contrastText },
+                        // Disabled: keep the NOVA blue, dim via opacity, keep text/icon readable.
+                        '&.Mui-disabled': {
+                            backgroundColor: theme.palette.primary.main,
+                            color: theme.palette.primary.contrastText,
+                            opacity: 0.6,
                         },
-                        '&:disabled': {
-                            background: theme.palette.grey[300],
-                            boxShadow: 'none',
-                            transform: 'none'
-                        },
-                        transition: 'all 0.2s ease-in-out'
                     }}
                 >
                     Add Selected ({selectedIds.size})

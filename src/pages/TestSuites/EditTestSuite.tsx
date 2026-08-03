@@ -24,7 +24,6 @@ import {
 } from "@mui/material";
 import {
     ArrowBack,
-    Edit as EditIcon,
     Save as SaveIcon,
     Add as AddIcon,
     Delete as DeleteIcon,
@@ -474,10 +473,10 @@ export default function EditTestSuite() {
                         ) : (
                             <Button
                                 variant="outlined"
-                                startIcon={<EditIcon />}
-                                onClick={() => setIsEditing(true)}
+                                startIcon={<AddIcon />}
+                                onClick={() => { setIsEditing(true); setIsAddModalOpen(true); }}
                             >
-                                Edit Suite
+                                Add Workflow
                             </Button>
                         )}
                     </Box>
@@ -547,7 +546,7 @@ export default function EditTestSuite() {
                         <Typography variant="body2">{new Date(suiteData.createdAt).toLocaleString()}</Typography>
                     </Box>
                     <Box>
-                        <Typography variant="caption" color="text.secondary">Last Run At</Typography>
+                        <Typography variant="caption" color="text.secondary">Last Executed At</Typography>
                         <Typography variant="body2">
                             {suiteData.lastRunAt ? new Date(suiteData.lastRunAt).toLocaleString() : 'Never'}
                         </Typography>
@@ -774,7 +773,6 @@ export default function EditTestSuite() {
                                 <TableRow>
                                     {isEditing && <TableCell width={50}>Order</TableCell>}
                                     <TableCell width={80}>#</TableCell>
-                                    <TableCell>Workflow ID</TableCell>
                                     <TableCell>Workflow Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     {isEditing && <TableCell width={100} align="center">Actions</TableCell>}
@@ -805,41 +803,26 @@ export default function EditTestSuite() {
                                         )}
                                         <TableCell>{tc.order}</TableCell>
                                         <TableCell>
-                                            <Tooltip title={tc.testId || ''} arrow placement="top">
-                                                <Typography
-                                                    variant="body2"
-                                                    sx={{
-                                                        color: '#1976d2',
-                                                        cursor: 'pointer',
-                                                        maxWidth: 280,
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        whiteSpace: 'nowrap',
-                                                        '&:hover': { textDecoration: 'underline' }
-                                                    }}
-                                                    onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
-                                                >
-                                                    {truncateText(tc.testId || '', 35)}
-                                                </Typography>
-                                            </Tooltip>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Tooltip title={tc.testName || ''} arrow placement="top">
-                                                <Typography
-                                                    variant="body2"
-                                                    sx={{
-                                                        cursor: 'pointer',
-                                                        maxWidth: 200,
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        whiteSpace: 'nowrap',
-                                                        '&:hover': { textDecoration: 'underline' }
-                                                    }}
-                                                    onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
-                                                >
-                                                    {truncateText(tc.testName || '', 25)}
-                                                </Typography>
-                                            </Tooltip>
+                                            <Box
+                                                sx={{ cursor: 'pointer', maxWidth: 320, '&:hover .wf-name': { textDecoration: 'underline' } }}
+                                                onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
+                                            >
+                                                <Tooltip title={tc.testName || ''} arrow placement="top">
+                                                    <Typography
+                                                        className="wf-name"
+                                                        variant="body2"
+                                                        sx={{
+                                                            fontWeight: 500,
+                                                            color: '#1976d2',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                            whiteSpace: 'nowrap',
+                                                        }}
+                                                    >
+                                                        {truncateText(tc.testName || '', 40)}
+                                                    </Typography>
+                                                </Tooltip>
+                                            </Box>
                                         </TableCell>
                                         <TableCell>
                                             <Chip

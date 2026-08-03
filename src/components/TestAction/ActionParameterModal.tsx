@@ -194,7 +194,17 @@ export default function ActionParameterModal({
                                                     sx={{
                                                         width: '130px',
                                                         fontSize: "14px",
-                                                        height: "30px"
+                                                        height: "30px",
+                                                        // Keep the "Select Type" label fixed so it never jumps upward when the
+                                                        // dropdown opens — pin it to the shrunk position across all states.
+                                                        '& .MuiInputLabel-root, & .MuiInputLabel-root.Mui-focused, & .MuiInputLabel-root.MuiFormLabel-filled': {
+                                                            transform: 'translate(14px, -9px) scale(1) !important',
+                                                            fontSize: '0.65rem !important',
+                                                        },
+                                                        // Keep the control visually stable while open: lighten it slightly,
+                                                        // then restore to normal once focus leaves (a value is selected).
+                                                        '& .MuiInputBase-root': { transition: 'opacity 0.2s ease-in-out' },
+                                                        '&:focus-within .MuiInputBase-root': { opacity: 0.6 },
                                                     }}
                                                 />
                                             </TableCell>

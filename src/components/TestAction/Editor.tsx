@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { ExpandMore, ExpandLess, PlayCircleOutline, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
+import { ExpandMore, ExpandLess, PlayCircleOutline, StopCircle, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { exportActionApi, updateAction } from "@/api/testAction.api";
@@ -74,6 +74,22 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [paramSearch, setParamSearch] = useState<string>("");
     const [addParameterModalOpen, setAddParameterModalOpen] = useState(false);
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
+    // Run All: sequentially drives the existing per-step runner across every recorded step.
+    // 'idle' -> nothing running; 'running' -> stepping through.
+    const [runAllStatus, setRunAllStatus] = useState<'idle' | 'running'>('idle');
+    // Resolver for the in-flight step during Run All; settled by the stepExecutionResult effect below.
+    const runAllResolverRef = useRef<((result: StepExecutionResult) => void) | null>(null);
+    // Snapshot of the serialized steps for the active run, and the index of the next pending step.
+    const runAllStepsRef = useRef<any[]>([]);
+    const runAllIndexRef = useRef<number>(0);
+    // Cancellation token: every Run All captures the current runId; Stop (or a new run) bumps it so the
+    // now-stale loop bails at its next checkpoint and can never restart. This is the single source of
+    // truth for "is my loop still the active one?" — avoids a boolean that could be reset mid-await.
+    const runIdRef = useRef<number>(0);
+    // The single active timer (inter-step delay or step-result timeout) so Stop can clear it.
+    const runAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Wakes a loop currently awaiting the inter-step delay so it can bail immediately on Stop.
+    const runAllWakeRef = useRef<(() => void) | null>(null);
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -225,6 +241,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 }
                 return step;
             }));
+            // Advance the Run All loop: settle the promise the runner is awaiting for this step.
+            if (runAllResolverRef.current) {
+                const resolve = runAllResolverRef.current;
+                runAllResolverRef.current = null;
+                resolve(stepExecutionResult);
+            }
         }
     }, [stepExecutionResult]);
 
@@ -307,6 +329,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     };
 
     const sendStepToRunner = (step: EditorStep) => () => {
+        if (runAllStatus !== 'idle') return; // ignore single-step clicks while a Run All is running/paused
         const serialisedSteps: any = serializeSteps(steps);
         setRunningStepId(step.id);
         const serialisedStep: any = getStepFromSerializedSteps(step.number, serialisedSteps);
@@ -318,6 +341,154 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         if ((actionParameters && actionParameters.length > 0 && actionParamterForStepRunner.length > 0) || (actionParameters && actionParameters.filter(p => p.paramType === 'input').length === 0)) {
             runStep(serialisedStep, actionParamterForStepRunner);
         }
+    };
+
+    // Clears the single active Run All timer (if any). Called on Stop, on completion, and whenever a
+    // new await is scheduled — so no stray timeout can fire against a cancelled execution.
+    const clearRunAllTimer = () => {
+        if (runAllTimerRef.current) {
+            clearTimeout(runAllTimerRef.current);
+            runAllTimerRef.current = null;
+        }
+    };
+
+    // Awaits the next step-execution result (settled by the stepExecutionResult effect). A generous
+    // timeout guards against a hang if the browser session isn't connected and no result arrives.
+    const waitForStepResult = (): Promise<StepExecutionResult> =>
+        new Promise((resolve) => {
+            runAllTimerRef.current = setTimeout(() => {
+                runAllTimerRef.current = null;
+                if (runAllResolverRef.current) {
+                    runAllResolverRef.current = null;
+                    resolve({ stepOrder: -1, success: false, error: 'Timed out waiting for the step result. Is the browser session connected?' });
+                }
+            }, 300000);
+            runAllResolverRef.current = (result: StepExecutionResult) => {
+                clearRunAllTimer();
+                resolve(result);
+            };
+        });
+
+    // Delay between consecutive steps during Run All (500ms). Cancellable: Stop clears the timer and
+    // calls the wake callback so the awaiting loop resumes immediately (and then bails on its runId).
+    const runAllDelay = (ms: number): Promise<void> =>
+        new Promise((resolve) => {
+            runAllTimerRef.current = setTimeout(() => {
+                runAllTimerRef.current = null;
+                runAllWakeRef.current = null;
+                resolve();
+            }, ms);
+            runAllWakeRef.current = () => {
+                clearRunAllTimer();
+                runAllWakeRef.current = null;
+                resolve();
+            };
+        });
+
+    // Resets all Run All bookkeeping back to the idle state (after completion, failure, or stop).
+    // Does NOT change runIdRef — the token is only ever bumped forward (by Stop / a new run), never
+    // reset, so a suspended stale loop can never observe a token that lets it continue.
+    const finishRunAll = () => {
+        clearRunAllTimer();
+        runAllResolverRef.current = null;
+        runAllWakeRef.current = null;
+        runAllIndexRef.current = 0;
+        runAllStepsRef.current = [];
+        setRunningStepId(null);
+        setRunAllStatus('idle');
+    };
+
+    // The sequential Run All loop. `runId` is captured once; if it ever stops matching the live
+    // runIdRef the loop is stale (Stop was pressed, or a new run started) and returns immediately
+    // WITHOUT touching shared state — so it can neither restart nor clobber a newer execution.
+    const executeRunAllLoop = async (runId: number) => {
+        const serialisedSteps = runAllStepsRef.current;
+        while (runAllIndexRef.current < serialisedSteps.length) {
+            if (runId !== runIdRef.current) return; // cancelled before starting the next step
+
+            const idx = runAllIndexRef.current;
+            const serialisedStep = serialisedSteps[idx];
+            const editorStep = steps.find(s => s.number === serialisedStep.stepOrder);
+            if (editorStep) setRunningStepId(editorStep.id);
+
+            runStep(serialisedStep, actionParamterForStepRunner);
+            const result = await waitForStepResult();
+
+            if (runId !== runIdRef.current) return; // cancelled while the step was in flight
+
+            if (!result.success) {
+                const detail = result.error
+                    ? `: ${typeof result.error === 'string' ? result.error : JSON.stringify(result.error)}`
+                    : '';
+                toast.error(`Run All stopped at step ${serialisedStep.stepOrder}${detail}`);
+                finishRunAll();
+                return;
+            }
+
+            // Step completed successfully -> advance the pending pointer so it never re-runs.
+            runAllIndexRef.current = idx + 1;
+            const hasMoreSteps = runAllIndexRef.current < serialisedSteps.length;
+
+            // 500ms delay between consecutive steps only (not after the final step).
+            if (hasMoreSteps) {
+                await runAllDelay(500);
+                if (runId !== runIdRef.current) return; // cancelled during the delay
+            }
+        }
+
+        if (runId !== runIdRef.current) return;
+        toast.success('All steps executed successfully!');
+        finishRunAll();
+    };
+
+    // Run All: executes the entire Test Action from step 1 to the last recorded step, sequentially,
+    // by reusing the existing per-step runner (runStep) and its WebSocket-driven result stream.
+    const handleRunAll = () => {
+        if (runAllStatus !== 'idle') return; // one execution instance at a time
+
+        const serialisedSteps: any[] = serializeSteps(steps);
+        if (!serialisedSteps || serialisedSteps.length === 0) {
+            toast.error('No steps to run!');
+            return;
+        }
+
+        // Same input-parameter gating used by single-step execution.
+        if (actionParamterForStepRunner.length === 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
+            toast.info('Please set the action parameters before running.');
+            setAddParameterModalOpen(true);
+            return;
+        }
+
+        // Fresh generation: invalidates any lingering loop and dispatches exactly one new execution.
+        clearRunAllTimer();
+        runAllResolverRef.current = null;
+        runAllWakeRef.current = null;
+        const runId = ++runIdRef.current;
+        runAllStepsRef.current = serialisedSteps;
+        runAllIndexRef.current = 0;
+        setRunAllStatus('running');
+        void executeRunAllLoop(runId);
+    };
+
+    // Stop: immediately terminates the run, cancels every pending step/timer/callback, resets to idle.
+    // Bumping runIdRef invalidates the running loop; clearing the timer + waking the pending await make
+    // the loop resume at once and return at its runId guard. No resume path exists, no auto-restart.
+    const handleStopRunAll = () => {
+        if (runAllStatus !== 'running') return;
+        runIdRef.current++;      // invalidate the active loop's generation
+        clearRunAllTimer();      // drop the pending step-timeout / inter-step delay timer
+        // Wake whichever await is pending so the now-stale loop unblocks and bails immediately.
+        if (runAllResolverRef.current) {
+            const resolve = runAllResolverRef.current;
+            runAllResolverRef.current = null;
+            resolve({ stepOrder: -1, success: false, error: 'stopped' });
+        }
+        if (runAllWakeRef.current) {
+            const wake = runAllWakeRef.current;
+            runAllWakeRef.current = null;
+            wake();
+        }
+        finishRunAll();          // reset UI + refs back to idle
     };
 
     const parseExistingSteps = (existingSteps: actionSteps[], testCommands: TestCommands[]): EditorStep[] => {
@@ -1318,6 +1489,26 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         >
                             Parameters
                         </Button>
+                        {/* Single dynamic execution control: Run All (idle) <-> Stop (running).
+                            Label, icon, click handler and colour are all derived from runAllStatus. */}
+                        {(() => {
+                            const running = runAllStatus === 'running';
+                            const runControl = running
+                                ? { label: 'Stop', icon: <StopCircle sx={{ fontSize: '1rem !important' }} />, onClick: handleStopRunAll, bg: '#dc2626', bgHover: '#b91c1c' }
+                                : { label: 'Run All', icon: <PlayCircleOutline sx={{ fontSize: '1rem !important' }} />, onClick: handleRunAll, bg: '#2563eb', bgHover: '#1d4ed8' };
+                            return (
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    startIcon={runControl.icon}
+                                    onClick={runControl.onClick}
+                                    aria-label={runControl.label}
+                                    sx={{ textTransform: "none", backgroundColor: runControl.bg, color: "#fff", height: "32px", minWidth: "104px", fontSize: '0.8rem', boxShadow: 'none', '&:hover': { backgroundColor: runControl.bgHover, boxShadow: 'none' } }}
+                                >
+                                    {runControl.label}
+                                </Button>
+                            );
+                        })()}
                     </Box>
 
                     {/* Right Split Action Group: Final State Actions */}
@@ -1584,15 +1775,29 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                             const q = paramSearch.trim().toLowerCase();
                             const matches = (s: string) => s.toLowerCase().includes(q);
                             const rows: ReturnType<typeof renderParamOption>[] = [];
+                            // Display order: Local -> Input -> Output -> Global (presentation only).
+                            const paramTypeRank = (t?: string) => {
+                                switch (t) {
+                                    case 'local': return 0;
+                                    case 'input': return 1;
+                                    case 'inputoutput': return 2; // input/output hybrid grouped with Input
+                                    case 'output': return 3;
+                                    default: return 4;
+                                }
+                            };
+                            // 1. Local Variables — loop iterators (local scope) first.
                             if (currentParamIdx) {
                                 getLoopIteratorParameters(currentParamIdx.stepIdx).forEach((lp) => {
                                     if (matches(lp.name)) rows.push(renderParamOption(lp.name, "LOOP"));
                                 });
                             }
-                            actionParametersState.forEach((ap) => {
-                                if (((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name))
-                                    rows.push(renderParamOption(ap.name, ap.paramType));
-                            });
+                            // 2. Action parameters ordered Local -> Input -> Output (stable within each type).
+                            actionParametersState
+                                .filter((ap) => (((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name)))
+                                .slice()
+                                .sort((a, b) => paramTypeRank(a.paramType) - paramTypeRank(b.paramType))
+                                .forEach((ap) => rows.push(renderParamOption(ap.name, ap.paramType)));
+                            // 3. Global Variables last.
                             globalProperties.forEach((gp) => {
                                 if (currentParamName !== "variableName" && matches(gp.globalProperty))
                                     rows.push(renderParamOption(gp.globalProperty, "GLOBAL"));

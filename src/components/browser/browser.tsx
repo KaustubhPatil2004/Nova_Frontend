@@ -727,8 +727,12 @@ export function Browser({
                             textTransform: 'none',
                             borderRadius: '6px',
                             boxShadow: 'none',
-                            backgroundColor: connectionStatus === 'connected' ? '#475569' : '#2563eb',
-                            '&:hover': { backgroundColor: connectionStatus === 'connected' ? '#334155' : '#1d4ed8', boxShadow: 'none' }
+                            // NOVA primary blue with guaranteed white text/icons; slate for the reconnect state.
+                            backgroundColor: connectionStatus === 'connected' ? '#475569' : 'primary.main',
+                            color: '#fff',
+                            '& .MuiSvgIcon-root, & .MuiButton-startIcon, & .MuiCircularProgress-root': { color: '#fff' },
+                            '&:hover': { backgroundColor: connectionStatus === 'connected' ? '#334155' : 'primary.dark', boxShadow: 'none' },
+                            '&.Mui-disabled': { color: 'rgba(255, 255, 255, 0.75)' }
                         }}
                     >
                         {isLoading ? <CircularProgress size={14} color="inherit" /> : connectionStatus === 'connected' ? 'Reconnect' : 'Connect'}

@@ -187,6 +187,8 @@ export default function TestCaseEditor({ testActions, onStepDataUpdate, actionEx
                                         onUpdateStepHandler={onUpdateStepHandler}
                                         actionExecutionStatus={executionStatus}
                                         handleExecuteAction={handleExecuteAction}
+                                        // Disable every row's Run All while any action is executing (shared browser session).
+                                        isExecutionActive={actionExecutionStatus === 'RUNNING'}
                                         // Add this line to pass down the navigation callback:
                                         onActionRedirect={(actionId) => navigate(`/test-actions/${actionId}`)}
                                     />

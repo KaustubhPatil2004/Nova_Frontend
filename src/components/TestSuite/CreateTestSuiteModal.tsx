@@ -102,9 +102,9 @@ export default function CreateTestSuiteModal({
                 }
             }}
         >
-            <DialogTitle 
-                sx={{ 
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            <DialogTitle
+                sx={{
+                    background: `linear-gradient(135deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
                     color: 'white',
                     p: 2.5,
                     position: 'relative'
@@ -255,47 +255,30 @@ export default function CreateTestSuiteModal({
                 borderTop: `1px solid ${theme.palette.divider}`,
                 gap: 1.5
             }}>
-                <Button 
-                    onClick={handleClose} 
-                    color="inherit"
+                <Button
+                    onClick={handleClose}
+                    variant="outlined"
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
                         fontWeight: 500,
-                        color: theme.palette.text.secondary,
-                        '&:hover': {
-                            backgroundColor: theme.palette.grey[100]
-                        }
                     }}
                 >
                     Cancel
                 </Button>
-                <Button 
-                    onClick={handleSave} 
-                    variant="contained" 
+                <Button
+                    onClick={handleSave}
+                    variant="contained"
                     startIcon={<SaveIcon />}
                     disabled={!formData.name.trim()}
                     size="small"
-                    sx={{ 
+                    sx={{
                         borderRadius: 2,
                         px: 3,
                         fontSize: '0.875rem',
                         fontWeight: 600,
-                        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                        boxShadow: '0 3px 8px rgba(103, 126, 234, 0.3)',
-                        '&:hover': {
-                            background: 'linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%)',
-                            boxShadow: '0 4px 12px rgba(103, 126, 234, 0.4)',
-                            transform: 'translateY(-1px)'
-                        },
-                        '&:disabled': {
-                            background: theme.palette.grey[300],
-                            boxShadow: 'none',
-                            transform: 'none'
-                        },
-                        transition: 'all 0.2s ease-in-out'
                     }}
                 >
                     Create

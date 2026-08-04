@@ -81,13 +81,32 @@ export default function Dashboard() {
         inProgress: s.inProgressTestCases || 0,
       })).sort((a: any, b: any) => b.total - a.total));
 
-      setTeamStatsNew(response.data.map((s: TestCaseSummary) => ({
-        name: s.team?.trim() || 'Unassigned',
-        total: s.totalTestCases,
-        passed: s.passedTestCases || 0,
-        failed: s.failedTestCases || 0,
-        inProgress: s.inProgressTestCases || 0,
-      })).sort((a: any, b: any) => b.total - a.total));
+      // Team-wise summary: reuse the same dataset as the squad summary, but aggregate the rows by
+      // team (multiple squads can belong to one team) so each unique team yields a single card.
+      // Same metrics/calculation as Squad-wise — only the grouping key differs (team instead of squad).
+      const teamAggregates = response.data.reduce((acc: Record<string, any>, s: TestCaseSummary) => {
+        const name = s.team?.trim() || 'Unassigned';
+        if (!acc[name]) {
+          acc[name] = { name, total: 0, passed: 0, failed: 0, inProgress: 0 };
+        }
+        acc[name].total += s.totalTestCases || 0;
+        acc[name].passed += s.passedTestCases || 0;
+        acc[name].failed += s.failedTestCases || 0;
+        acc[name].inProgress += s.inProgressTestCases || 0;
+        return acc;
+      }, {} as Record<string, any>);
+
+      // Success percentage, computed exactly as RingCard does (rounded passed/total * 100).
+      const teamPassRate = (t: any) => (t.total > 0 ? Math.round((t.passed / t.total) * 100) : 0);
+      // Sort by highest success % first; ties broken by total (desc); full ties keep existing order
+      // (Array.prototype.sort is stable).
+      setTeamStatsNew(
+        (Object.values(teamAggregates) as any[]).sort((a, b) => {
+          const rateDiff = teamPassRate(b) - teamPassRate(a);
+          if (rateDiff !== 0) return rateDiff;
+          return b.total - a.total;
+        })
+      );
 
     } catch (error) {
       console.error('Error fetching workflow metrics data:', error);

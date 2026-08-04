@@ -52,7 +52,9 @@ function RingCard({ name, total, passed }: { name: string; total: number; passed
 }
 
 function SummaryGrid({ title, data }: { title: string; data: Stats }) {
-  const sorted = [...data].sort((a, b) => b.total - a.total);
+  // Render in the order provided by the caller. The Dashboard is the single source of truth for
+  // ordering (Squad-wise by total, Team-wise by success %), so no re-sort happens here.
+  const sorted = data;
 
   return (
     <Card sx={{ flex: 1, border: '1px solid #e2e8f0', borderLeft: '4px solid #14345c', borderRadius: '12px', boxShadow: 'none', p: 2.5 }}>

@@ -61,6 +61,18 @@ export default function EditTestAction() {
         setTestApis(updatedApis);
     };
 
+    const fetchFiles = async () => {
+        try {
+            if (!actionId) return;
+            const response = await getFileDetailsByActionId(actionId);
+            if (response.status === 200 || response.status === 304) {
+                setFiles(response.data || []);
+            }
+        } catch (err) {
+            console.error('Error fetching files by action ID:', err);
+        }
+    };
+
     useEffect(() => {
         async function fetchAction() {
             if (!actionId) {
@@ -137,25 +149,13 @@ export default function EditTestAction() {
             }
         }
 
-        async function fetchFilesByActionId() {
-            try {
-                if (!actionId) return;
-                const response = await getFileDetailsByActionId(actionId);
-                if (response.status === 200 || response.status === 304) {
-                    setFiles(response.data || []);
-                }
-            } catch (err) {
-                console.error('Error fetching files by action ID:', err);
-            }
-        }
-
         async function getRequiredData() {
             await fetchAction();
             await fetchTestCommands();
             await fetchLocators();
             await fetchConditionDetails();
             await fetchTestApis();
-            await fetchFilesByActionId();
+            await fetchFiles();
         }
 
         getRequiredData();
@@ -223,6 +223,7 @@ export default function EditTestAction() {
                                 actionId={actionId}
                                 context={browserContext}
                                 reloadLocators={fetchLocators}
+                                reloadFiles={fetchFiles}
                                 actionName={action?.actionName || `Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
                                 actionParameters={action?.parameters || []}
                                 conditionActions={conditionActions}

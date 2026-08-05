@@ -45,6 +45,7 @@ interface EditorProps {
     actionId?: string;
     context: string;
     reloadLocators: () => Promise<void>;
+    reloadFiles?: () => Promise<void>;
     actionName: string;
     actionParameters?: Parameter[] | [];
     conditionActions: ConditionAction[];
@@ -55,7 +56,7 @@ interface EditorProps {
     newActionStep?: actionSteps;
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -1462,15 +1463,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1, flexWrap: "wrap", gap: 2, ml: { xs: 0, sm: 2 } }}>
                     {/* Left Split Action Group: Injection Utilities */}
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<UploadFile sx={{ fontSize: '1rem !important' }} />}
-                            sx={{ textTransform: "none", color: "#475569", borderColor: "#cbd5e1", height: "32px", fontSize: '0.8rem', '&:hover': { backgroundColor: '#f8fafc', borderColor: '#94a3b8' } }}
-                            onClick={() => setFileUploadModal(!fileUploadModal)}
-                        >
-                            Upload File
-                        </Button>
+                        <Tooltip title={actionId?.trim() ? '' : 'Save the action first'}>
+                            <span>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    disabled={!actionId?.trim()}
+                                    startIcon={<UploadFile sx={{ fontSize: '1rem !important' }} />}
+                                    sx={{ textTransform: "none", color: "#475569", borderColor: "#cbd5e1", height: "32px", fontSize: '0.8rem', '&:hover': { backgroundColor: '#f8fafc', borderColor: '#94a3b8' } }}
+                                    onClick={() => setFileUploadModal(!fileUploadModal)}
+                                >
+                                    Upload File
+                                </Button>
+                            </span>
+                        </Tooltip>
                         <Button
                             variant="outlined"
                             size="small"
@@ -1848,7 +1854,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             )}
 
             <SetParameterModal open={addParameterModalOpen} onClose={() => setAddParameterModalOpen(false)} onSave={handleParameterAdd} title="Set Parameter Values" paramterData={actionParametersState.filter(param => param.paramType === "input")} />
-            <FileUploadModal open={fileUploadModal} onClose={() => setFileUploadModal(false)} onSave={async (data: { name: string, file: File }) => { await uploadFile(data.name, data.file, actionId); setFileUploadModal(false); }} />
+            <FileUploadModal open={fileUploadModal} onClose={() => setFileUploadModal(false)} onSave={async (data: { name: string, file: File }) => {
+                const response = await uploadFile(data.name, data.file, actionId);
+                if (response.status >= 400) {
+                    toast.error(response.data?.message || 'Failed to upload file.');
+                    return;
+                }
+                await reloadFiles?.();
+                setFileUploadModal(false);
+            }} />
         </Paper>
     );
 }

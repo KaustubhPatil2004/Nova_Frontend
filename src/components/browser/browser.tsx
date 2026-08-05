@@ -89,6 +89,10 @@ export function Browser({
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+    // Tracks which stepToRun we've already auto-connected for, so the transient 'disconnected'
+    // state that connectWebSocket() itself passes through mid-flow (via disconnectWebSocket())
+    // doesn't retrigger another connection attempt for the same step.
+    const navAutoConnectRef = useRef<any>(null);
     const defaultCanvasWidth = 1280;
     const defaultCanvasHeight = 720;
 
@@ -200,7 +204,17 @@ export function Browser({
     }, [executeActionDetails]);
 
     useEffect(() => {
-        if (stepToRun && connectionStatus === 'connected') {
+        if (!stepToRun) return;
+        if (connectionStatus === 'connected') {
+            if (navAutoConnectRef.current === stepToRun) {
+                // This exact step already ran as part of establishing the connection — the
+                // initial WS connect navigates to this same URL server-side (see
+                // playwright.service.ts's createBrowserSession). Re-sending 'runStep' here would
+                // navigate a second time, redundantly, and leave the step looking "still running"
+                // until that second full page load finishes. Report it done directly instead.
+                onStepExecuted?.(stepToRun.stepOrder, true);
+                return;
+            }
             sendMessage({
                 type: 'runStep',
                 step: stepToRun,
@@ -208,8 +222,23 @@ export function Browser({
                 context: currentContext,
                 testCaseParameters: testCaseParameters
             });
+        } else if (stepToRun.actionId === 'NAV_001' && navAutoConnectRef.current !== stepToRun) {
+            // "Go to URL" is the step that establishes the browser session in the first place —
+            // don't require an already-live connection for it. Connect using this step's own
+            // target URL; once connectionStatus flips to 'connected', this effect re-runs
+            // (stepToRun is unchanged) and the branch above reports it done (see above) instead
+            // of re-running it.
+            // Guarded by navAutoConnectRef so the transient 'disconnected' state connectWebSocket()
+            // itself passes through mid-connect doesn't retrigger this and spawn a new connection
+            // attempt on top of the one already in flight.
+            const targetUrl = stepToRun.parameters?.find((p: any) => p.name === 'url' || p.name === 'value')?.value;
+            if (targetUrl) {
+                navAutoConnectRef.current = stepToRun;
+                setCurrentUrl(targetUrl);
+                connectWebSocket(targetUrl);
+            }
         }
-    }, [stepToRun]);
+    }, [stepToRun, connectionStatus]);
 
     useEffect(() => {
         if (autoConnect && currentUrl && currentContext) {
@@ -223,8 +252,9 @@ export function Browser({
         onConnectionChange?.(status);
     }, [onConnectionChange]);
 
-    const connectWebSocket = useCallback(async () => {
-        if ((!currentUrl || !currentContext) && !testCaseId) {
+    const connectWebSocket = useCallback(async (urlOverride?: string) => {
+        const targetUrl = urlOverride || currentUrl;
+        if ((!targetUrl || !currentContext) && !testCaseId) {
             setError('URL and Context are required');
             return;
         }
@@ -244,7 +274,7 @@ export function Browser({
             const token = document.cookie.split(";").find(c => c.split("=")[0].includes("Authorization"))?.split("=")[1];
 
             const params = new URLSearchParams({
-                url: currentUrl,
+                url: targetUrl,
                 width: canvasWidth.toString(),
                 height: canvasHeight.toString(),
                 context: currentContext,
@@ -256,12 +286,13 @@ export function Browser({
             wsRef.current = wsConnection;
 
             wsConnection.onopen = () => {
-                updateConnectionStatus('connected');
-                setIsLoading(false);
-                setTimeout(() => {
-                    resizeCanvas(canvasWidth, canvasHeight);
-                    sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
-                }, 100);
+                // The WS handshake completing here is a transport-level event only — the server's
+                // handleConnection is still awaiting createUserSession() (browser launch + page
+                // navigation) at this point and hasn't registered this client in clientSessions yet.
+                // Sending anything now (canvasResize, runStep, ...) risks landing before that
+                // registration and being silently dropped ("No session found for client"). The real
+                // "ready" signal is the server's 'sessionCreated' message — connectionStatus flips to
+                // 'connected' there instead, once it actually arrives.
             };
 
             wsConnection.onclose = () => {
@@ -352,6 +383,15 @@ export function Browser({
                         if (onStepExecuted) onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
                     case 'sessionCreated':
+                        // This is the real "ready" signal — the server has finished createUserSession()
+                        // (browser launch + initial page navigation) and registered this client, so it's
+                        // now safe to send runStep/canvasResize/etc. without them being dropped.
+                        updateConnectionStatus('connected');
+                        setIsLoading(false);
+                        setTimeout(() => {
+                            resizeCanvas(canvasWidth, canvasHeight);
+                            sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
+                        }, 100);
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
                                 const updatedParameters = executeActionIdRef.current.parameters.map(param => {
@@ -717,7 +757,7 @@ export function Browser({
 
                     <Button
                         variant="contained"
-                        onClick={connectWebSocket}
+                        onClick={() => connectWebSocket()}
                         disabled={isLoading || !currentUrl || !currentContext}
                         size="small"
                         sx={{
@@ -842,7 +882,7 @@ export function Browser({
                             <Button
                                 variant="contained"
                                 size="small"
-                                onClick={connectWebSocket}
+                                onClick={() => connectWebSocket()}
                                 disabled={!currentUrl || !currentContext}
                                 sx={{ textTransform: 'none', fontWeight: 600, backgroundColor: '#2563eb', px: 2, boxShadow: 'none', '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}
                             >

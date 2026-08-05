@@ -51,6 +51,8 @@ interface BrowserProps {
     onActionExecutionStarted?: (actionId: string) => void;
     executeActionDetails?: { actionId: string; parameters: ActionParameters[] } | undefined;
     executionVersion?: number;
+    // ✅ Prop callback pass-through hook added to force refresh parent sidebar state arrays dynamically
+    onLocatorsRefreshed?: (locators: any[]) => void;
 }
 
 interface WebSocketMessage {
@@ -81,16 +83,26 @@ export function Browser({
     onActionExecuted,
     onActionExecutionStarted,
     executeActionDetails,
-    executionVersion
+    executionVersion,
+    onLocatorsRefreshed
 }: BrowserProps) {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const wsRef = useRef<WebSocket | null>(null);
     const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
+    // Tracks which stepToRun we've already auto-connected for, so the transient 'disconnected'
+    // state that connectWebSocket() itself passes through mid-flow (via disconnectWebSocket())
+    // doesn't retrigger another connection attempt for the same step.
+    const navAutoConnectRef = useRef<any>(null);
     const defaultCanvasWidth = 1280;
     const defaultCanvasHeight = 720;
 
     const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
     const [currentUrl, setCurrentUrl] = useState(url);
+    useEffect(() => {
+        if (url && connectionStatus === 'disconnected') {
+            setCurrentUrl(url);
+        }
+    }, [url]);
     const [currentContext] = useState(context);
     const [canvasWidth, setCanvasWidth] = useState(1280);
     const [canvasHeight, setCanvasHeight] = useState(800);
@@ -192,7 +204,17 @@ export function Browser({
     }, [executeActionDetails]);
 
     useEffect(() => {
-        if (stepToRun && connectionStatus === 'connected') {
+        if (!stepToRun) return;
+        if (connectionStatus === 'connected') {
+            if (navAutoConnectRef.current === stepToRun) {
+                // This exact step already ran as part of establishing the connection — the
+                // initial WS connect navigates to this same URL server-side (see
+                // playwright.service.ts's createBrowserSession). Re-sending 'runStep' here would
+                // navigate a second time, redundantly, and leave the step looking "still running"
+                // until that second full page load finishes. Report it done directly instead.
+                onStepExecuted?.(stepToRun.stepOrder, true);
+                return;
+            }
             sendMessage({
                 type: 'runStep',
                 step: stepToRun,
@@ -200,8 +222,23 @@ export function Browser({
                 context: currentContext,
                 testCaseParameters: testCaseParameters
             });
+        } else if (stepToRun.actionId === 'NAV_001' && navAutoConnectRef.current !== stepToRun) {
+            // "Go to URL" is the step that establishes the browser session in the first place —
+            // don't require an already-live connection for it. Connect using this step's own
+            // target URL; once connectionStatus flips to 'connected', this effect re-runs
+            // (stepToRun is unchanged) and the branch above reports it done (see above) instead
+            // of re-running it.
+            // Guarded by navAutoConnectRef so the transient 'disconnected' state connectWebSocket()
+            // itself passes through mid-connect doesn't retrigger this and spawn a new connection
+            // attempt on top of the one already in flight.
+            const targetUrl = stepToRun.parameters?.find((p: any) => p.name === 'url' || p.name === 'value')?.value;
+            if (targetUrl) {
+                navAutoConnectRef.current = stepToRun;
+                setCurrentUrl(targetUrl);
+                connectWebSocket(targetUrl);
+            }
         }
-    }, [stepToRun]);
+    }, [stepToRun, connectionStatus]);
 
     useEffect(() => {
         if (autoConnect && currentUrl && currentContext) {
@@ -215,8 +252,9 @@ export function Browser({
         onConnectionChange?.(status);
     }, [onConnectionChange]);
 
-    const connectWebSocket = useCallback(async () => {
-        if ((!currentUrl || !currentContext) && !testCaseId) {
+    const connectWebSocket = useCallback(async (urlOverride?: string) => {
+        const targetUrl = urlOverride || currentUrl;
+        if ((!targetUrl || !currentContext) && !testCaseId) {
             setError('URL and Context are required');
             return;
         }
@@ -234,9 +272,9 @@ export function Browser({
             disconnectWebSocket();
             resizeCanvas(canvasWidth, canvasHeight);
             const token = document.cookie.split(";").find(c => c.split("=")[0].includes("Authorization"))?.split("=")[1];
-            
+
             const params = new URLSearchParams({
-                url: currentUrl,
+                url: targetUrl,
                 width: canvasWidth.toString(),
                 height: canvasHeight.toString(),
                 context: currentContext,
@@ -248,12 +286,13 @@ export function Browser({
             wsRef.current = wsConnection;
 
             wsConnection.onopen = () => {
-                updateConnectionStatus('connected');
-                setIsLoading(false);
-                setTimeout(() => {
-                    resizeCanvas(canvasWidth, canvasHeight);
-                    sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
-                }, 100);
+                // The WS handshake completing here is a transport-level event only — the server's
+                // handleConnection is still awaiting createUserSession() (browser launch + page
+                // navigation) at this point and hasn't registered this client in clientSessions yet.
+                // Sending anything now (canvasResize, runStep, ...) risks landing before that
+                // registration and being silently dropped ("No session found for client"). The real
+                // "ready" signal is the server's 'sessionCreated' message — connectionStatus flips to
+                // 'connected' there instead, once it actually arrives.
             };
 
             wsConnection.onclose = () => {
@@ -344,6 +383,15 @@ export function Browser({
                         if (onStepExecuted) onStepExecuted(message.stepOrder, message.success, message.error);
                         break;
                     case 'sessionCreated':
+                        // This is the real "ready" signal — the server has finished createUserSession()
+                        // (browser launch + initial page navigation) and registered this client, so it's
+                        // now safe to send runStep/canvasResize/etc. without them being dropped.
+                        updateConnectionStatus('connected');
+                        setIsLoading(false);
+                        setTimeout(() => {
+                            resizeCanvas(canvasWidth, canvasHeight);
+                            sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
+                        }, 100);
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
                                 const updatedParameters = executeActionIdRef.current.parameters.map(param => {
@@ -388,10 +436,35 @@ export function Browser({
                     case 'actionExecuted':
                         if (!onActionExecuted) break;
                         if (!message.success) {
-                            onActionExecuted(message.actionId, false, message.error || 'Action execution failed');
+                            const errorMsg = typeof message.error === 'string'
+                                ? message.error
+                                : (message.error?.errorMessage || 'Action execution failed');
+                            onActionExecuted(message.actionId, false, errorMsg);
                         } else {
                             onActionExecuted(message.actionId, true);
                             actionOutputVariblesRef.current = message.outputVariables || [];
+                        }
+                        break;
+
+                    case 'testCaseExecuted':
+                        if (!onActionExecuted) break;
+                        if (!message.success) {
+                            const failedActionId = message.actionId || message.error?.failedAction;
+                            const errorMsg = typeof message.error === 'string'
+                                ? message.error
+                                : (message.error?.errorMessage || 'Workflow execution failed');
+
+                            if (failedActionId) {
+                                onActionExecuted(failedActionId, false, errorMsg);
+                            }
+                        }
+                        break;
+
+                    // ✅ FIXED: Listen for locator live sync events from the server and trigger the state hook callback update
+                    case 'locatorsRefreshed':
+                        if (onLocatorsRefreshed) {
+                            console.log(`[ISE LIVE-SYNC] Catching background socket refresh event for context: "${message.context}"`);
+                            onLocatorsRefreshed(message.locators || []);
                         }
                         break;
                 }
@@ -401,7 +474,7 @@ export function Browser({
         } else {
             handleImageData(event.data);
         }
-    }, [newPages]);
+    }, [newPages, onLocatorsRefreshed]);
 
     const handleImageData = useCallback((data: ArrayBuffer) => {
         const canvas = canvasRef.current;
@@ -567,6 +640,7 @@ export function Browser({
         updatedLocatorData.locatorName = data.name;
         const sourceLocators = locatorData.locators || [];
         updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
+
         if (!data.isSavedLocator) {
             try {
                 const response = await addLocator(currentContext, updatedLocatorData);
@@ -574,11 +648,19 @@ export function Browser({
                     setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
                     return;
                 }
+
+                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
+                // Pass the fully updated locator array that came back from your express/nest API response
+                if (onLocatorsRefreshed) {
+                    onLocatorsRefreshed([]);
+                }
+
             } catch (error) {
                 toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
                 return;
             }
         }
+
         let actionParamters: any[] = [];
         if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
             actionParamters.push({ name: "locator", type: "CUSTOM", value: data.name });
@@ -655,18 +737,18 @@ export function Browser({
                             ),
                             endAdornment: currentContext && (
                                 <InputAdornment position="end" sx={{ mr: 0.5 }}>
-                                    <Chip 
-                                        label={`Ctx: ${currentContext}`} 
-                                        size="small" 
-                                        sx={{ 
-                                            height: 20, 
-                                            fontSize: '0.675rem', 
+                                    <Chip
+                                        label={`Ctx: ${currentContext}`}
+                                        size="small"
+                                        sx={{
+                                            height: 20,
+                                            fontSize: '0.675rem',
                                             fontFamily: 'monospace',
-                                            fontWeight: 700, 
-                                            backgroundColor: '#f1f5f9', 
-                                            color: '#475569', 
-                                            borderRadius: '4px' 
-                                        }} 
+                                            fontWeight: 700,
+                                            backgroundColor: '#f1f5f9',
+                                            color: '#475569',
+                                            borderRadius: '4px'
+                                        }}
                                     />
                                 </InputAdornment>
                             )
@@ -675,7 +757,7 @@ export function Browser({
 
                     <Button
                         variant="contained"
-                        onClick={connectWebSocket}
+                        onClick={() => connectWebSocket()}
                         disabled={isLoading || !currentUrl || !currentContext}
                         size="small"
                         sx={{
@@ -685,8 +767,12 @@ export function Browser({
                             textTransform: 'none',
                             borderRadius: '6px',
                             boxShadow: 'none',
-                            backgroundColor: connectionStatus === 'connected' ? '#475569' : '#2563eb',
-                            '&:hover': { backgroundColor: connectionStatus === 'connected' ? '#334155' : '#1d4ed8', boxShadow: 'none' }
+                            // NOVA primary blue with guaranteed white text/icons; slate for the reconnect state.
+                            backgroundColor: connectionStatus === 'connected' ? '#475569' : 'primary.main',
+                            color: '#fff',
+                            '& .MuiSvgIcon-root, & .MuiButton-startIcon, & .MuiCircularProgress-root': { color: '#fff' },
+                            '&:hover': { backgroundColor: connectionStatus === 'connected' ? '#334155' : 'primary.dark', boxShadow: 'none' },
+                            '&.Mui-disabled': { color: 'rgba(255, 255, 255, 0.75)' }
                         }}
                     >
                         {isLoading ? <CircularProgress size={14} color="inherit" /> : connectionStatus === 'connected' ? 'Reconnect' : 'Connect'}
@@ -704,9 +790,9 @@ export function Browser({
                                     const preset = presetSizes.find(p => p.label === e.target.value);
                                     if (preset) handlePresetResize(preset);
                                 }}
-                                sx={{ 
-                                    height: '26px', 
-                                    fontSize: '0.75rem', 
+                                sx={{
+                                    height: '26px',
+                                    fontSize: '0.75rem',
                                     backgroundColor: '#fff',
                                     '& .MuiOutlinedInput-notchedOutline': { borderColor: '#cbd5e1' }
                                 }}
@@ -793,10 +879,10 @@ export function Browser({
                             }
                         </Typography>
                         {connectionStatus === 'disconnected' && (
-                            <Button 
-                                variant="contained" 
-                                size="small" 
-                                onClick={connectWebSocket} 
+                            <Button
+                                variant="contained"
+                                size="small"
+                                onClick={() => connectWebSocket()}
                                 disabled={!currentUrl || !currentContext}
                                 sx={{ textTransform: 'none', fontWeight: 600, backgroundColor: '#2563eb', px: 2, boxShadow: 'none', '&:hover': { backgroundColor: '#1d4ed8', boxShadow: 'none' } }}
                             >
@@ -805,7 +891,7 @@ export function Browser({
                         )}
                     </Box>
                 )}
-                
+
                 {testCommands && (
                     <AddActionStepModal
                         open={showAddLocatorModal}

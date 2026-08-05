@@ -44,6 +44,7 @@ export default function TestCaseHeader({ searchOnchange }: props) {
     const handleSaveAction = async (actionData: TestCaseFormData) => {
         const response = await createTestCase({
             testName: actionData.actionName,
+            workflowId: actionData.workflowId,
             description: actionData.description
         });
         if (response.status !== 201) {
@@ -52,7 +53,7 @@ export default function TestCaseHeader({ searchOnchange }: props) {
         }
         toast.success('Action created successfully!', { position: "top-right", autoClose: 3000 });
         setIsModalOpen(false);
-        navigate(`/test-cases/${response.data.id}`);
+        navigate(`/work-flows/${response.data.id}`);
     };
 
     return (
@@ -66,18 +67,21 @@ export default function TestCaseHeader({ searchOnchange }: props) {
             }}
         >
             {/* FIXED: Replaced manual field configuration with our modern premium shared search component */}
-            <SearchBar 
-                placeholder="Search Test Cases..." 
-                value={searchValue}
-                onChange={handleInternalSearch}
-                onClear={handleClearSearch}
-                sx={{ maxWidth: '280px' }}
-            />
-            
-            <Tooltip title="Click to Add Test Case" arrow>
-                <IconButton 
-                    aria-label="Add Test Case" 
-                    sx={{ 
+            {/* data-guide-id: target for the "Create a Workflow" guided tour (see modules/helpTour) */}
+            <Box data-guide-id="workflow-search" sx={{ maxWidth: '280px', width: '100%' }}>
+                <SearchBar
+                    placeholder="Search Workflows..."
+                    value={searchValue}
+                    onChange={handleInternalSearch}
+                    onClear={handleClearSearch}
+                />
+            </Box>
+
+            <Tooltip title="Click to Add Workflow" arrow>
+                <IconButton
+                    data-guide-id="workflow-create-btn"
+                    aria-label="Add Workflow"
+                    sx={{
                         width: '34px',
                         height: '34px',
                         borderRadius: '6px',

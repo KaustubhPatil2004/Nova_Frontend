@@ -63,19 +63,19 @@ export default function TestActions() {
   const renderStatusBadge = (statusStr: string) => {
     const isActive = statusStr?.toUpperCase() === 'ACTIVE' || statusStr === 'true';
     return (
-      <Box 
-        component="span" 
-        sx={{ 
-          px: 1.5, 
-          py: 0.5, 
-          borderRadius: '6px', 
-          fontSize: '0.75rem', 
-          fontWeight: 600, 
-          textTransform: 'uppercase', 
+      <Box
+        component="span"
+        sx={{
+          px: 1.5,
+          py: 0.5,
+          borderRadius: '6px',
+          fontSize: '0.75rem',
+          fontWeight: 600,
+          textTransform: 'uppercase',
           letterSpacing: '0.5px',
-          backgroundColor: isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)', 
-          color: isActive ? '#10b981' : '#ef4444', 
-          border: `1px solid ${isActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}` 
+          backgroundColor: isActive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+          color: isActive ? '#10b981' : '#ef4444',
+          border: `1px solid ${isActive ? 'rgba(16, 185, 129, 0.2)' : 'rgba(239, 68, 68, 0.2)'}`
         }}
       >
         {isActive ? 'ACTIVE' : 'INACTIVE'}
@@ -97,7 +97,7 @@ export default function TestActions() {
               onClick={() => navigate(`/test-actions/${action._id}`)}
               sx={{
                 textAlign: 'left',
-                fontFamily: 'Segoe UI',
+
                 fontSize: '14px',
                 fontWeight: 600,
                 color: '#2a2a2a',
@@ -126,10 +126,10 @@ export default function TestActions() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Assessment sx={{ fontSize: '1.75rem' }} /> Test Actions
       </Typography>
-      
+
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <TestActionHeader searchOnchange={handleSearchOnChange} onSelectContext={onSelectContext} />
       </Box>
@@ -152,8 +152,8 @@ function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
   };
 
   const handleTestCaseClick = (testCaseId: string) => {
-    setOpenUsageModal(false); 
-    navigate(`/test-cases/${testCaseId}`); 
+    setOpenUsageModal(false);
+    navigate(`/work-flows/${testCaseId}`);
   };
 
   const handleDeleteClick = async (e: React.MouseEvent) => {
@@ -199,14 +199,14 @@ function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
         <IconButton size="small" color="error" sx={{ p: '4px' }} onClick={handleDeleteClick}>
           <Delete sx={{ fontSize: '1.15rem' }} />
         </IconButton>
-        
+
         <CloneActionModal open={openCloneModal} onClose={() => setOpenCloneModal(false)} actionData={actionData} onSave={handleCloneSave} />
 
         <Dialog open={openUsageModal} onClose={() => setOpenUsageModal(false)} PaperProps={{ sx: { borderRadius: '10px' } }}>
-          <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: '1.05rem' }}>Cannot Delete Action</DialogTitle>
+          <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Cannot Delete Action</DialogTitle>
           <DialogContent>
-            <Typography gutterBottom sx={{ fontFamily: 'Segoe UI', fontSize: '0.875rem', color: '#475569', mb: 1.5 }}>
-              This action is used in the following test cases:
+            <Typography gutterBottom sx={{ fontSize: '0.875rem', color: '#475569', mb: 1.5 }}>
+              This action is used in the following workflows:
             </Typography>
             <Box component="ul" sx={{ pl: 2, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
               {usageList.map((tc) => (
@@ -219,18 +219,18 @@ function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
             </Box>
           </DialogContent>
           <DialogActions sx={{ p: 2, pt: 0 }}>
-            <Button onClick={() => setOpenUsageModal(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Close</Button>
+            <Button onClick={() => setOpenUsageModal(false)} sx={{ textTransform: 'none', color: '#64748b' }}>Close</Button>
           </DialogActions>
         </Dialog>
 
         <Dialog open={openConfirmDelete} onClose={() => setOpenConfirmDelete(false)} PaperProps={{ sx: { borderRadius: '10px' } }}>
-          <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
+          <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
           <DialogContent>
-            <Typography sx={{ fontFamily: 'Segoe UI', fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{actionData.actionName}</b>?</Typography>
+            <Typography sx={{ fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{actionData.actionName}</b>?</Typography>
           </DialogContent>
           <DialogActions sx={{ p: 2, pt: 0 }}>
-            <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Cancel</Button>
-            <Button color="error" variant="contained" onClick={handleConfirmDelete} sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}>Delete</Button>
+            <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
+            <Button color="error" variant="contained" onClick={handleConfirmDelete} sx={{ textTransform: 'none', boxShadow: 'none' }}>Delete</Button>
           </DialogActions>
         </Dialog>
       </Box>

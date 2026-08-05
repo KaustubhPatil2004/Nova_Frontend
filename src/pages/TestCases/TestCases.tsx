@@ -5,7 +5,8 @@ import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { headers, hyperLinkHeaders } from '@/config/testCase.config';
 import { toast } from 'react-toastify';
-import { getAllTestCases, deleteTestCase } from '@/api/testCase.api'; // Cleaned unused API imports
+// RESTORED: API endpoints for running and aborting execution
+import { abortTestCaseExecution, executeTestCase, getAllTestCases, deleteTestCase } from '@/api/testCase.api';
 import TestCaseHeader from '@/components/TestCase/TestCaseHeader';
 import CloneTestCaseModal from '@/components/TestCase/CloneTestCaseModal';
 
@@ -14,8 +15,10 @@ interface EditTestCaseProp {
     id: string;
     testCaseName: string;
     description: string;
+    workflowId?: string;
   };
   onRefresh: () => void;
+  onDeleteSuccess: (id: string) => void;
 }
 
 export default function TestCases() {
@@ -47,11 +50,11 @@ export default function TestCases() {
   };
 
   const renderRunStatusBadge = (status?: string) => {
-    if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8', fontFamily: 'Segoe UI' }}>—</Typography>;
-    
+    if (!status || status === 'N/A') return <Typography variant="body2" sx={{ color: '#94a3b8' }}>—</Typography>;
+
     let bg = 'rgba(148, 163, 184, 0.12)';
     let color = '#64748b';
-    
+
     const upperStatus = status.toUpperCase();
     if (upperStatus === 'PASSED') { bg = 'rgba(16, 185, 129, 0.12)'; color = '#10b981'; }
     else if (upperStatus === 'FAILED') { bg = 'rgba(239, 68, 68, 0.12)'; color = '#ef4444'; }
@@ -59,7 +62,7 @@ export default function TestCases() {
     else if (upperStatus === 'ABORTED') { bg = 'rgba(245, 158, 11, 0.12)'; color = '#f59e0b'; }
 
     return (
-      <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color, fontFamily: 'Segoe UI' }}>
+      <Box component="span" sx={{ px: 1.2, py: 0.4, borderRadius: '6px', fontSize: '0.75rem', fontWeight: 600, backgroundColor: bg, color: color }}>
         {status}
       </Box>
     );
@@ -70,7 +73,8 @@ export default function TestCases() {
   const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const searchTerm = event.target.value.toLowerCase();
     const filteredRows = oldData.filter(row =>
-      (row['Test Case Name']?.props?.children || row['Test Case Name'] || '').toString().toLowerCase().includes(searchTerm) ||
+      (row['rawName'] || '').toLowerCase().includes(searchTerm) ||
+      (row['Id'] || '').toLowerCase().includes(searchTerm) ||
       row['Status'].props.children.toLowerCase().includes(searchTerm)
     );
     setRows(filteredRows);
@@ -80,7 +84,7 @@ export default function TestCases() {
     try {
       const response = await getAllTestCases();
       const testCases = response.data;
-      
+
       const sortedTestCases = [...testCases].sort(
         (a, b) => new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime()
       );
@@ -91,14 +95,15 @@ export default function TestCases() {
 
         return {
           Id: testCase._id,
-          'Test Case Name': (
+          rawName: testCase.testName,
+          'Workflow Name': (                          
             <Link
               component="button"
               variant="body2"
-              onClick={() => navigate(`/test-cases/${testCase._id}`)}
+              onClick={() => navigate(`/work-flows/${testCase._id}`)}
               sx={{
                 textAlign: 'left',
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '14px',
                 fontWeight: 600,
                 color: '#2a2a2a',
@@ -109,24 +114,25 @@ export default function TestCases() {
               {testCase.testName}
             </Link>
           ),
+          'Workflow ID': testCase.workflowId || '—',
           Status: renderStatusBadge(testCase.status),
           'Created At': new Date(testCase.createdAt).toLocaleDateString(),
           'Modified At': new Date(testCase.modifiedAt).toLocaleDateString(),
           'Last Run At': testCase.lastRunAt ? new Date(testCase.lastRunAt).toLocaleDateString() : 'N/A',
           'Last Run Status': renderRunStatusBadge(testCase.lastRunStatus),
-          'Run Test Case': (
+          'Run Workflow': ( 
             <Box display="flex" justifyContent="center">
               <Button
                 variant="contained"
                 size="small"
                 startIcon={isExecutionRunning ? <Stop /> : <PlayArrow />}
-                disabled={!isActive && !isExecutionRunning} 
+                disabled={!isActive && !isExecutionRunning}
                 sx={{
                   textTransform: 'none',
                   borderRadius: '6px',
                   fontWeight: 600,
                   boxShadow: 'none',
-                  fontFamily: 'Segoe UI',
+                  
                   backgroundColor: isExecutionRunning ? '#ef4444' : '#10b981',
                   color: '#fff',
                   '&:hover': {
@@ -149,8 +155,13 @@ export default function TestCases() {
                 id: testCase._id,
                 testCaseName: testCase.testName,
                 description: testCase.description || '',
+                workflowId: testCase.workflowId,
               }}
               onRefresh={fetchTestCases}
+              onDeleteSuccess={(id) => {
+                setRows(prev => prev.filter(row => row.Id !== id));
+                setOldData(prev => prev.filter(row => row.Id !== id));
+              }}
             />
           ),
         };
@@ -158,8 +169,8 @@ export default function TestCases() {
       setOldData(formattedRows);
       setRows(formattedRows);
     } catch (error) {
-      console.error("Error fetching test cases:", error);
-      toast.error("Failed to fetch test cases.");
+      console.error("Error fetching workflows:", error);
+      toast.error("Failed to fetch workflows.");
     }
   };
 
@@ -167,34 +178,87 @@ export default function TestCases() {
     fetchTestCases();
   }, []);
 
+  // const handleDelete = async (id: string, name: string) => {
+  //   try {
+  //     const response = await deleteTestCase(id) as any;
+  //     if (response?.status === 200 || response?.status === 204) {
+  //       toast.success('Workflow deleted successfully');
+  //       // Now setRows is available here in the parent scope!
+  //       setRows(prev => prev.filter(row => row.Id !== id));
+  //       setOldData(prev => prev.filter(row => row.Id !== id));
+  //     } else {
+  //       toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
+  //     }
+  //   } catch {
+  //     toast.error('Failed to communicate with server');
+  //   }
+  // };
+
+  // RESTORED: Re-wired click callback matrix back into PaginationTable cells
   const onCellClick = async (rowData: any, cellName: string) => {
-    if (cellName === 'Test Case Name' || cellName === 'Id') {
-      navigate(`/test-cases/${rowData.Id}`);
+    if (cellName === 'Workflow Name' || cellName === 'Id') {
+      navigate(`/work-flows/${rowData.Id}`);
+    }
+    else if (cellName === 'Run Workflow') {
+      const isRunning = rowData['Last Run Status']?.props?.children === 'IN_PROGRESS';
+
+      if (isRunning) {
+        try {
+          const response = await abortTestCaseExecution(rowData.Id) as any;
+          if (response?.status === 200 && response?.data?.success) {
+            toast.info(`Test case execution aborted for: ${rowData.rawName}`);
+            fetchTestCases();
+          } else {
+            toast.error(`Failed to abort execution: ${response?.data?.message || 'Server error'}`);
+          }
+        } catch (err) {
+          console.error("Abort communication rejection:", err);
+          toast.error("Network error. Could not reach execution server.");
+        }
+        return;
+      }
+
+      try {
+        const response = await executeTestCase(rowData.Id);
+        if (response.status === 200 || response.status === 304) {
+          if (response.data.success) {
+            toast.info(`Workflow execution started for: ${rowData.rawName}`);
+            fetchTestCases();
+          } else {
+            toast.warn(`Could not start execution: ${response.data.message}`);
+          }
+        } else {
+          toast.error(`Error occurred while starting workflow execution.`);
+        }
+      } catch (err) {
+        console.error("Execution spinner connection error:", err);
+        toast.error("Network communication failure. Execution runner could not be initialized.");
+      }
     }
   };
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
-        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Test Cases
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+        <Assessment sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Workflows
       </Typography>
 
       <Box sx={{ p: 2.5, backgroundColor: '#fff', borderRadius: '12px', border: '1px solid #e2e8f0', mb: 3 }}>
         <TestCaseHeader searchOnchange={handleSearchOnChange} />
       </Box>
 
-      <PaginationTable 
-        headers={filteredHeaders} 
-        rows={rows} 
-        rowsPerPageProp={10} 
-        hyperLinkHeaders={hyperLinkHeaders} 
-        onCellClick={onCellClick} 
+      <PaginationTable
+        headers={filteredHeaders}
+        rows={rows}
+        rowsPerPageProp={10}
+        hyperLinkHeaders={hyperLinkHeaders}
+        onCellClick={onCellClick}
       />
     </Box>
   );
 }
 
-function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
+function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCaseProp) {
   const [openCloneModal, setOpenCloneModal] = useState(false);
   const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
 
@@ -212,31 +276,48 @@ function EditTestCase({ testCaseData, onRefresh }: EditTestCaseProp) {
           open={openCloneModal}
           onClose={() => setOpenCloneModal(false)}
           testCaseData={testCaseData}
-          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Test Case cloned successfully'); }}
+          onSave={() => { onRefresh(); setOpenCloneModal(false); toast.success('Workflow cloned successfully'); }}
         />
       </Box>
 
       <Dialog open={openConfirmDelete} onClose={() => setOpenConfirmDelete(false)} onClick={(e) => e.stopPropagation()} PaperProps={{ sx: { borderRadius: '10px' } }}>
-        <DialogTitle sx={{ fontFamily: 'Segoe UI', fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Confirm Delete</DialogTitle>
         <DialogContent>
-          <Typography sx={{ fontFamily: 'Segoe UI', fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
+          <Typography sx={{ fontSize: '0.875rem', color: '#475569' }}>Are you sure you want to delete <b>{testCaseData.testCaseName}</b>?</Typography>
         </DialogContent>
         <DialogActions sx={{ p: 2, pt: 0 }}>
-          <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b', fontFamily: 'Segoe UI' }}>Cancel</Button>
-          <Button color="error" variant="contained" onClick={async () => {
-            try {
-              const response = await deleteTestCase(testCaseData.id) as any;
-              if (response?.status === 200 && response?.data?.success) {
-                toast.success('Test Case deleted successfully');
-                setOpenConfirmDelete(false);
-                onRefresh();
-              } else {
-                toast.error(`Deletion rejected: ${response?.data?.message || 'Server error'}`);
+          <Button onClick={() => setOpenConfirmDelete(false)} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={async () => {
+              try {
+                const response = await deleteTestCase(testCaseData.id) as any;
+                console.log("Delete API Response:", response);
+
+                // 1. Check if the deletion was successful
+                // Some backends return 200/204, some return { success: true }
+                const isSuccess = response?.status === 200 || response?.status === 204 || response?.data?.success === true;
+
+                if (isSuccess) {
+                  toast.success('Workflow deleted successfully');
+
+                  // 2. Perform UI Updates
+                  onDeleteSuccess(testCaseData.id); // This triggers the filter update in the parent
+
+                  // 3. THIS IS THE MISSING PIECE: Force close the modal
+                  setOpenConfirmDelete(false);
+                } else {
+                  toast.error(`Deletion failed: ${response?.data?.message || 'Server error'}`);
+                }
+              } catch (err) {
+                toast.error('Failed to communicate with server');
               }
-            } catch {
-              toast.error('Failed to delete test case');
-            }
-          }} sx={{ textTransform: 'none', boxShadow: 'none', fontFamily: 'Segoe UI' }}>Delete</Button>
+            }}
+            sx={{ textTransform: 'none', boxShadow: 'none' }}
+          >
+            Delete
+          </Button>
         </DialogActions>
       </Dialog>
     </>

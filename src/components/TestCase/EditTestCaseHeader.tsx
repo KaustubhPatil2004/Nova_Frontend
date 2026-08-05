@@ -1,29 +1,33 @@
 import { executeTestCase } from "@/api/testCase.api";
-import { ExpandMore, Lock, Save, PlayArrow } from "@mui/icons-material";
-import { Box, Button, Menu, MenuItem, Tooltip, Typography } from "@mui/material";
-import { Fragment, useState } from "react";
+import { ExpandMore, Lock, Save, PlayArrow, Edit } from "@mui/icons-material";
+import { Box, Button, Menu, MenuItem, TextField, IconButton, Tooltip, Typography } from "@mui/material";
+import { Fragment, useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import PopupState, { bindTrigger, bindMenu } from 'material-ui-popup-state';
 
 interface EditTestCaseHeaderProps {
     testCaseName: string;
+    workflowId?: string;
     testCaseStatus: string;
     onSave: () => Promise<void>;
     testCaseId?: string;
+    onWorkflowIdChange?: (id: string) => void;
     runHeadedTestCase: () => Promise<void>;
 }
 
 const checkoutStatus = {
     "ACTIVE": {
-        toolTipMessage: "Checkout Required to edit this test case",
+        toolTipMessage: "Checkout Required to edit this workflow",
     },
     "CHECKED_OUT": {
-        toolTipMessage: "You have checked out this test case",
+        toolTipMessage: "You have checked out this workflow",
     },
 };
 
-export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSave, testCaseId, runHeadedTestCase }: EditTestCaseHeaderProps) {
+export default function EditTestCaseHeader({ testCaseName, workflowId, testCaseStatus, onSave, testCaseId, onWorkflowIdChange, runHeadedTestCase }: EditTestCaseHeaderProps) {
     const [isSaving, setIsSaving] = useState(false);
+    const [editingWfId, setEditingWfId] = useState(false);
+    const [wfIdValue, setWfIdValue] = useState(workflowId || '');
 
     const saveData = async () => {
         setIsSaving(true);
@@ -34,11 +38,15 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
     const runTestCase = async () => {
         const response = await executeTestCase(testCaseId!);
         if (response.status === 200 || response.status === 304) {
-            toast.success("Test Case execution started successfully.");
+            toast.success("Workflow execution started successfully.");
         } else {
-            toast.error("Failed to start Test Case execution. Please try again later.");
+            toast.error("Failed to start Workflow execution. Please try again later.");
         }
     };
+
+    useEffect(() => {
+        setWfIdValue(workflowId || '');
+    }, [workflowId]);
 
     return (
         <Box
@@ -47,46 +55,45 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
             justifyContent="space-between"
             sx={{ width: "100%", py: 0.5 }}
         >
-            {/* Test case name and lock icon section */}
-            <Box
-                display="flex"
-                alignItems="center"
-                gap={1}
-                flexDirection="row"
-                sx={{ overflowX: "hidden" }}
-            >
+            <Box display="flex" alignItems="center" gap={1.5}>
                 <Tooltip title={checkoutStatus[testCaseStatus as keyof typeof checkoutStatus]?.toolTipMessage || ""} arrow>
-                    <Lock sx={{
-                        color: "#94a3b8",
-                        ml: 0.5,
-                        fontSize: "18px",
-                    }}
-                    />
+                    <Lock sx={{ color: "#94a3b8", fontSize: "18px" }} />
                 </Tooltip>
-                
-                {/* FIXED: Formatted rigid layout margins and text sizes to support premium borderless typography looks */}
-                <Typography
-                    component="h2"
-                    sx={{
-                        fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-                        fontWeight: 700,
-                        fontSize: '1.05rem',
-                        color: '#0f172a',
-                        letterSpacing: '-0.3px',
-                        px: 1,
-                        py: 0.5,
-                        borderRadius: '6px',
-                        transition: 'background-color 0.15s ease',
-                        '&:hover': {
-                            backgroundColor: '#f1f5f9'
-                        }
-                    }}
-                >
+
+                {/* WF ID section */}
+                <Box display="flex" alignItems="center" gap={0.5}>
+                    <Typography sx={{ fontSize: '0.75rem', color: '#0a0a0a', fontWeight: 600 }}>
+                        WF ID:
+                    </Typography>
+                    {editingWfId ? (
+                        <TextField
+                            value={wfIdValue}
+                            onChange={(e) => setWfIdValue(e.target.value)}
+                            onBlur={() => { setEditingWfId(false); onWorkflowIdChange?.(wfIdValue); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { setEditingWfId(false); onWorkflowIdChange?.(wfIdValue); } }}
+                            size="small"
+                            autoFocus
+                            sx={{ width: '100px', '& input': { fontSize: '0.8rem', py: '2px' } }}
+                        />
+                    ) : (
+                        <Typography sx={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', minWidth: '40px' }}>
+                            {wfIdValue || '—'}
+                        </Typography>
+                    )}
+                    <IconButton size="small" onClick={() => setEditingWfId(true)} sx={{ p: '2px' }}>
+                        <Edit sx={{ fontSize: '0.85rem', color: '#18191b' }} />
+                    </IconButton>
+                </Box>
+
+                <Typography sx={{ color: '#101011' }}>|</Typography>
+
+                {/* Workflow Name */}
+                <Typography component="h2" sx={{ fontWeight: 700, fontSize: '1.05rem', color: '#0f172a' }}>
                     {testCaseName}
                 </Typography>
             </Box>
 
-            {/* Test case checkout and run buttons toolbar array splits */}
+            {/* Workflow checkout and run buttons toolbar array splits */}
             <Box
                 display="flex"
                 alignItems="center"
@@ -98,7 +105,7 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
                 <PopupState variant="popover" popupId="demo-popup-menu">
                     {(popupState) => (
                         <Fragment>
-                            <Button 
+                            <Button
                                 variant="contained"
                                 startIcon={<PlayArrow sx={{ fontSize: '1.1rem !important' }} />}
                                 endIcon={<ExpandMore sx={{ fontSize: '1rem !important', ml: -0.25 }} />}
@@ -123,7 +130,7 @@ export default function EditTestCaseHeader({ testCaseName, testCaseStatus, onSav
                             >
                                 Run
                             </Button>
-                            <Menu 
+                            <Menu
                                 {...bindMenu(popupState)}
                                 slotProps={{
                                     paper: {

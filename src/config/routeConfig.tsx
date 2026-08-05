@@ -8,6 +8,7 @@ import EditTestAction from '@/pages/TestActions/EditTestAction';
 import EditTestCase from '@/pages/TestCases/EditTestCase';
 import TestReportsDetails from '@/pages/TestReports/TestReportsDetails';
 import GlobalProperties from '@/pages/Resources/GlobalProperties'; // 👈 NEW
+import DeltaTestManagement from '@/pages/Settings/DeltaTestManagement';
 import Login from '@/pages/LoginPage/LoginPage';
 import NotFound from '@/pages/NotFound';
 import { JSX } from 'react';
@@ -31,8 +32,8 @@ export const routes: AppRoute[] = [
   { path: '/dashboard', element: <Dashboard />, isProtected: true },
   { path: '/test-actions', element: <TestActions />, isProtected: true },
   { path: '/test-actions/:actionId', element: <EditTestAction />, isProtected: true },
-  { path: '/test-cases', element: <TestCases />, isProtected: true },
-  { path: '/test-cases/:testCaseId', element: <EditTestCase />, isProtected: true },
+  { path: '/work-flows', element: <TestCases />, isProtected: true },
+  { path: '/work-flows/:testCaseId', element: <EditTestCase />, isProtected: true },
   { path: '/test-suites', element: <TestSuites />, isProtected: true },
   { path: '/test-suites/:suiteId', element: <EditTestSuite />, isProtected: true },
   { path: '/suite-execution', element: <SuiteExecution />, isProtected: true },
@@ -42,6 +43,9 @@ export const routes: AppRoute[] = [
 
   // 🔹 Resources (Protected)
   { path: '/global-properties', element: <GlobalProperties />, isProtected: true },
+
+  // 🔹 Integrations (Protected; the page itself enforces admin-only)
+  { path: '/delta-test', element: <DeltaTestManagement />, isProtected: true },
 
   // Fallback
   { path: '*', element: <NotFound /> },

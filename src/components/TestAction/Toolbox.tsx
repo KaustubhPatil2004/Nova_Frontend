@@ -40,7 +40,6 @@ function CustomTabPanel(props: TabPanelProps) {
   );
 }
 
-// FIXED: Re-added missing structural helper to resolve ts(2304) compiler break
 function a11yProps(index: number) {
   return {
     id: `simple-tab-${index}`,
@@ -56,9 +55,11 @@ interface ToolboxProps {
   files: fileDetailsResponse[];
   onFileDelete: (fileId: string) => Promise<void>;
   actionId: string;
+  // ✅ added prop callback interface definition
+  onLocatorDelete?: () => void; 
 }
 
-export default function Toolbox({ locators, apis, actionParameters, onApiUpdate, files, onFileDelete, actionId }: ToolboxProps) {
+export default function Toolbox({ locators, apis, actionParameters, onApiUpdate, files, onFileDelete, actionId, onLocatorDelete }: ToolboxProps) {
   const [value, setValue] = useState(0);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -153,9 +154,9 @@ export default function Toolbox({ locators, apis, actionParameters, onApiUpdate,
         </Tabs>
       </Box>
 
-      {/* FIXED: Elements now safely match downstream interface models with zero parameter leaks */}
       <CustomTabPanel value={value} index={0}>
-        <LocatorToolBoxPanel locators={locators}/>
+        {/* ✅ Pass callback downward into the panel child block */}
+        <LocatorToolBoxPanel locators={locators} onLocatorDelete={onLocatorDelete}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={1}>
         <ApiToolBoxPanel apis={apis} actionParameters={actionParameters} onApiUpdate={onApiUpdate}/>

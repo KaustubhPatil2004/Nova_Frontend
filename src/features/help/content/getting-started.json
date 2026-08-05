@@ -1,0 +1,81 @@
+{
+  "id": "getting-started",
+  "title": "Getting Started",
+  "description": "Learn the basics and set up your account.",
+  "icon": "RocketLaunch",
+  "keywords": ["start", "begin", "setup", "account", "onboarding", "basics", "intro"],
+  "routes": ["/", "/dashboard"],
+  "articles": [
+    {
+      "id": "gs-overview",
+      "title": "Overview",
+      "description": "What NOVA is and how the pieces fit together.",
+      "keywords": ["overview", "introduction", "platform", "nova"],
+      "sections": [
+        {
+          "heading": "What is NOVA?",
+          "body": "NOVA is a no-code visual automation platform. You build Test Actions, compose them into Workflows (test cases), group Workflows into Suites, execute those Suites against live environments, and review Execution Reports — all without writing code."
+        },
+        {
+          "heading": "The core building blocks",
+          "body": "Test Actions are the smallest reusable steps. Workflows chain actions into a business flow. Suites bundle Workflows for execution. Global Properties hold reusable environment values shared across everything."
+        }
+      ]
+    },
+    {
+      "id": "gs-first-test-case",
+      "title": "Create your first Workflow",
+      "description": "Build your first workflow from reusable Test Actions.",
+      "keywords": ["create", "workflow", "test case", "first", "build"],
+      "sections": [
+        {
+          "heading": "Steps",
+          "body": "1. Open Test Actions and create the steps you need. 2. Go to Workflows and add a new Workflow. 3. Drag your actions into the Workflow canvas in order. 4. Save. Your Workflow is now available to add to a Suite."
+        }
+      ]
+    },
+    {
+      "id": "gs-first-suite",
+      "title": "Execute your first Suite",
+      "description": "Run a Suite and watch it live.",
+      "keywords": ["execute", "run", "suite", "first"],
+      "sections": [
+        {
+          "heading": "Steps",
+          "body": "1. Create a Suite and add one or more Workflows. 2. Open Suite Execution and pick your Suite. 3. Start the run and monitor live status as each step executes."
+        }
+      ]
+    },
+    {
+      "id": "gs-view-reports",
+      "title": "View Reports",
+      "description": "Find and read your Execution Reports.",
+      "keywords": ["reports", "results", "view", "execution report"],
+      "sections": [
+        {
+          "heading": "Where to look",
+          "body": "Open Test Reports to see every executed Workflow with its latest status and timestamp. Click a row to drill into step-by-step results and failure details."
+        }
+      ]
+    },
+    {
+      "id": "gs-common-workflow",
+      "title": "Common Workflow",
+      "description": "The end-to-end path most teams follow.",
+      "keywords": ["workflow", "common", "end to end", "process"],
+      "sections": [
+        {
+          "heading": "The typical loop",
+          "body": "Author Actions → assemble a Workflow → add it to a Suite → execute the Suite → review Reports → fix and re-run. Global Properties keep environment values consistent across every run."
+        }
+      ],
+      "video": {
+        "title": "NOVA in 5 minutes",
+        "description": "A quick tour of the end-to-end authoring and execution flow.",
+        "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        "thumbnail": "https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+        "duration": "5:00"
+      }
+    }
+  ]
+}

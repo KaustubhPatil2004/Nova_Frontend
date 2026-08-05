@@ -1,13 +1,13 @@
 export const headers = [
     { headerName: 'Test Id', minWidth: 100 },
-    { headerName: 'Test Case Name', minWidth: 250 },
+    { headerName: 'Workflow Name', minWidth: 250 },
     { headerName: 'Last Execution Status', minWidth: 100 },
     { headerName: 'Last Execution Date', minWidth: 150 },
 ];
 
 export const hyperLinkHeaders = [
     {
-        headerName: 'Test Case Name',
+        headerName: 'Workflow Name',
         sxStyle: {
             color: '#3e3e3eff',
             textDecoration: 'underline',

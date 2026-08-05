@@ -1,0 +1,58 @@
+{
+  "id": "troubleshooting",
+  "title": "Troubleshooting",
+  "description": "Common problems and solutions.",
+  "icon": "Build",
+  "keywords": ["troubleshoot", "problem", "issue", "fix", "solution", "error", "help"],
+  "routes": [],
+  "articles": [
+    {
+      "id": "ts-locator-not-found",
+      "title": "Locator not found",
+      "description": "A step cannot find its target element.",
+      "keywords": ["locator", "element", "not found", "selector"],
+      "sections": [
+        {
+          "heading": "Problem",
+          "body": "Execution fails with \"element not found\" for a step."
+        },
+        {
+          "heading": "Solution",
+          "body": "Re-generate the locator for the action, confirm the target page has loaded before the step runs, and check the environment matches the one the locator was captured on."
+        }
+      ]
+    },
+    {
+      "id": "ts-auth-expired",
+      "title": "Session / login issues",
+      "description": "You are redirected to login unexpectedly.",
+      "keywords": ["login", "session", "unauthorized", "401", "token", "expired"],
+      "sections": [
+        {
+          "heading": "Problem",
+          "body": "The app bounces you to the login screen mid-session."
+        },
+        {
+          "heading": "Solution",
+          "body": "Your auth token expired. Log back in. If it recurs quickly, clear the Authorization cookie and sign in again."
+        }
+      ]
+    },
+    {
+      "id": "ts-execution-stuck",
+      "title": "Execution stuck in Queued",
+      "description": "A run never leaves the queue.",
+      "keywords": ["queue", "stuck", "pending", "not running", "hang"],
+      "sections": [
+        {
+          "heading": "Problem",
+          "body": "A Suite stays Queued and never starts."
+        },
+        {
+          "heading": "Solution",
+          "body": "A runner may be busy or unavailable. Wait for the current run to finish, or Stop and Retry. If it persists, contact support with the execution id."
+        }
+      ]
+    }
+  ]
+}

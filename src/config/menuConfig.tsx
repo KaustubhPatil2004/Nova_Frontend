@@ -6,6 +6,8 @@ import {
   Analytics,
   FolderShared,
   PlayArrowOutlined,
+  Hub,
+  HelpOutline,
 } from '@mui/icons-material';
 import { MenuItem } from '../components/layout/SidebarMenuItem';
 
@@ -14,19 +16,28 @@ export const ROUTES = {
   HOME: '/',
   DASHBOARD: '/dashboard',
   TEST_ACTIONS: '/test-actions',
-  TEST_CASES: '/test-cases',
+  TEST_CASES: '/work-flows',
   TEST_SUITES: '/test-suites',
   SUITE_EXECUTION: '/suite-execution',
   TEST_REPORTS: '/test-reports',
   GLOBAL_PROPERTIES: '/global-properties',
+  DELTA_TEST: '/delta-test',
 } as const;
 
-// Menu configuration
-export const createMenuItems = (navigate: (path: string) => void): MenuItem[] => [
+/**
+ * Sidebar items. `isAdmin` hides the integration section for non-admins — the page and the
+ * API enforce that too; this only keeps a link they can't use out of the way.
+ */
+export const createMenuItems = (
+  navigate: (path: string) => void,
+  isAdmin = false,
+  openHelp?: () => void,
+): MenuItem[] => [
   {
     text: 'Dashboard',
     shortText: 'Dashboard',
     icon: <Dashboard />,
+    guideId: 'nav-dashboard',
     onClick: () => navigate(ROUTES.DASHBOARD),
   },
 
@@ -40,18 +51,21 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
     text: 'Test Actions',
     shortText: 'Actions',
     icon: <Assessment />,
+    guideId: 'nav-test-actions',
     onClick: () => navigate(ROUTES.TEST_ACTIONS),
   },
   {
-    text: 'Test Cases',
-    shortText: 'Cases',
+    text: 'Workflows',         
+    shortText: 'Workflows',
     icon: <BugReport />,
+    guideId: 'nav-workflows',
     onClick: () => navigate(ROUTES.TEST_CASES),
   },
   {
     text: 'Test Suites',
     shortText: 'Suites',
     icon: <Storage />,
+    guideId: 'nav-test-suites',
     onClick: () => navigate(ROUTES.TEST_SUITES),
   },
 
@@ -68,6 +82,7 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
     shortText: 'Global',
     icon: <FolderShared />,
     // divider: true,
+    guideId: 'nav-global-properties',
     onClick: () => navigate(ROUTES.GLOBAL_PROPERTIES),
   },
   {
@@ -80,12 +95,48 @@ export const createMenuItems = (navigate: (path: string) => void): MenuItem[] =>
     text: 'Suite Execution',
     shortText: 'Execution',
     icon: <PlayArrowOutlined />,
+    guideId: 'nav-suite-execution',
     onClick: () => navigate(ROUTES.SUITE_EXECUTION),
   },
   {
     text: 'Test Reports',
     shortText: 'Reports',
     icon: <Analytics />,
+    guideId: 'nav-test-reports',
     onClick: () => navigate(ROUTES.TEST_REPORTS),
+  },
+
+  // 🔹 Integrations (admin only)
+  ...(isAdmin
+    ? ([
+        {
+          text: 'Integrations',
+          shortText: 'Integrations',
+          icon: <Hub />,
+          divider: true,
+        },
+        {
+          text: 'DeltaTest',
+          shortText: 'DeltaTest',
+          icon: <Hub />,
+          onClick: () => navigate(ROUTES.DELTA_TEST),
+        },
+      ] as MenuItem[])
+    : []),
+
+  // 🔹 Support Section
+  {
+    text: 'Support',
+    shortText: 'Support',
+    icon: <HelpOutline />,
+    divider: true,
+  },
+  // Help — opens the Help Center (also reachable via the "?" keyboard shortcut)
+  {
+    text: 'Help',
+    shortText: 'Help',
+    icon: <HelpOutline />,
+    guideId: 'nav-help',
+    onClick: () => openHelp?.(),
   },
 ];

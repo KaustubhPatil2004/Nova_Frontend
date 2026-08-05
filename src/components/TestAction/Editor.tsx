@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
-import { ExpandMore, ExpandLess, PlayCircleOutline, DragIndicator, UploadFile, AddCircleOutline, Settings } from "@mui/icons-material";
+import { ExpandMore, ExpandLess, PlayCircleOutline, StopCircle, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
 import { exportActionApi, updateAction } from "@/api/testAction.api";
@@ -44,6 +45,7 @@ interface EditorProps {
     actionId?: string;
     context: string;
     reloadLocators: () => Promise<void>;
+    reloadFiles?: () => Promise<void>;
     actionName: string;
     actionParameters?: Parameter[] | [];
     conditionActions: ConditionAction[];
@@ -54,7 +56,7 @@ interface EditorProps {
     newActionStep?: actionSteps;
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -70,8 +72,25 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [currentParamIdx, setCurrentParamIdx] = useState<{ stepIdx: number; paramIdx: number } | null>(null);
     const [selectedActionParameterName, setSelectedActionParameterName] = useState<string>("");
     const [currentParamName, setCurrentParamName] = useState<string | null>(null);
+    const [paramSearch, setParamSearch] = useState<string>("");
     const [addParameterModalOpen, setAddParameterModalOpen] = useState(false);
     const [runningStepId, setRunningStepId] = useState<string | null>(null);
+    // Run All: sequentially drives the existing per-step runner across every recorded step.
+    // 'idle' -> nothing running; 'running' -> stepping through.
+    const [runAllStatus, setRunAllStatus] = useState<'idle' | 'running'>('idle');
+    // Resolver for the in-flight step during Run All; settled by the stepExecutionResult effect below.
+    const runAllResolverRef = useRef<((result: StepExecutionResult) => void) | null>(null);
+    // Snapshot of the serialized steps for the active run, and the index of the next pending step.
+    const runAllStepsRef = useRef<any[]>([]);
+    const runAllIndexRef = useRef<number>(0);
+    // Cancellation token: every Run All captures the current runId; Stop (or a new run) bumps it so the
+    // now-stale loop bails at its next checkpoint and can never restart. This is the single source of
+    // truth for "is my loop still the active one?" — avoids a boolean that could be reset mid-await.
+    const runIdRef = useRef<number>(0);
+    // The single active timer (inter-step delay or step-result timeout) so Stop can clear it.
+    const runAllTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    // Wakes a loop currently awaiting the inter-step delay so it can bail immediately on Stop.
+    const runAllWakeRef = useRef<(() => void) | null>(null);
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -200,7 +219,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 action: testCommands.find(cmd => cmd.action === newActionStep.action) || null,
                 parameters: newActionStep.parameters
             };
-            setSteps(prev => [...prev, newEditorStep]);
+            setSteps(prev => {
+                // If only one blank step exists (empty editor), replace it instead of appending
+                if (prev.length === 1 && !prev[0].text?.trim() && prev[0].stepType === "ACTION") {
+                    return [{ ...newEditorStep, number: 1 }];
+                }
+                return [...prev, { ...newEditorStep, number: prev.length + 1 }];
+            });
         }
     }, [newActionStep]);
 
@@ -217,6 +242,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 }
                 return step;
             }));
+            // Advance the Run All loop: settle the promise the runner is awaiting for this step.
+            if (runAllResolverRef.current) {
+                const resolve = runAllResolverRef.current;
+                runAllResolverRef.current = null;
+                resolve(stepExecutionResult);
+            }
         }
     }, [stepExecutionResult]);
 
@@ -299,6 +330,7 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     };
 
     const sendStepToRunner = (step: EditorStep) => () => {
+        if (runAllStatus !== 'idle') return; // ignore single-step clicks while a Run All is running/paused
         const serialisedSteps: any = serializeSteps(steps);
         setRunningStepId(step.id);
         const serialisedStep: any = getStepFromSerializedSteps(step.number, serialisedSteps);
@@ -310,6 +342,154 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         if ((actionParameters && actionParameters.length > 0 && actionParamterForStepRunner.length > 0) || (actionParameters && actionParameters.filter(p => p.paramType === 'input').length === 0)) {
             runStep(serialisedStep, actionParamterForStepRunner);
         }
+    };
+
+    // Clears the single active Run All timer (if any). Called on Stop, on completion, and whenever a
+    // new await is scheduled — so no stray timeout can fire against a cancelled execution.
+    const clearRunAllTimer = () => {
+        if (runAllTimerRef.current) {
+            clearTimeout(runAllTimerRef.current);
+            runAllTimerRef.current = null;
+        }
+    };
+
+    // Awaits the next step-execution result (settled by the stepExecutionResult effect). A generous
+    // timeout guards against a hang if the browser session isn't connected and no result arrives.
+    const waitForStepResult = (): Promise<StepExecutionResult> =>
+        new Promise((resolve) => {
+            runAllTimerRef.current = setTimeout(() => {
+                runAllTimerRef.current = null;
+                if (runAllResolverRef.current) {
+                    runAllResolverRef.current = null;
+                    resolve({ stepOrder: -1, success: false, error: 'Timed out waiting for the step result. Is the browser session connected?' });
+                }
+            }, 300000);
+            runAllResolverRef.current = (result: StepExecutionResult) => {
+                clearRunAllTimer();
+                resolve(result);
+            };
+        });
+
+    // Delay between consecutive steps during Run All (500ms). Cancellable: Stop clears the timer and
+    // calls the wake callback so the awaiting loop resumes immediately (and then bails on its runId).
+    const runAllDelay = (ms: number): Promise<void> =>
+        new Promise((resolve) => {
+            runAllTimerRef.current = setTimeout(() => {
+                runAllTimerRef.current = null;
+                runAllWakeRef.current = null;
+                resolve();
+            }, ms);
+            runAllWakeRef.current = () => {
+                clearRunAllTimer();
+                runAllWakeRef.current = null;
+                resolve();
+            };
+        });
+
+    // Resets all Run All bookkeeping back to the idle state (after completion, failure, or stop).
+    // Does NOT change runIdRef — the token is only ever bumped forward (by Stop / a new run), never
+    // reset, so a suspended stale loop can never observe a token that lets it continue.
+    const finishRunAll = () => {
+        clearRunAllTimer();
+        runAllResolverRef.current = null;
+        runAllWakeRef.current = null;
+        runAllIndexRef.current = 0;
+        runAllStepsRef.current = [];
+        setRunningStepId(null);
+        setRunAllStatus('idle');
+    };
+
+    // The sequential Run All loop. `runId` is captured once; if it ever stops matching the live
+    // runIdRef the loop is stale (Stop was pressed, or a new run started) and returns immediately
+    // WITHOUT touching shared state — so it can neither restart nor clobber a newer execution.
+    const executeRunAllLoop = async (runId: number) => {
+        const serialisedSteps = runAllStepsRef.current;
+        while (runAllIndexRef.current < serialisedSteps.length) {
+            if (runId !== runIdRef.current) return; // cancelled before starting the next step
+
+            const idx = runAllIndexRef.current;
+            const serialisedStep = serialisedSteps[idx];
+            const editorStep = steps.find(s => s.number === serialisedStep.stepOrder);
+            if (editorStep) setRunningStepId(editorStep.id);
+
+            runStep(serialisedStep, actionParamterForStepRunner);
+            const result = await waitForStepResult();
+
+            if (runId !== runIdRef.current) return; // cancelled while the step was in flight
+
+            if (!result.success) {
+                const detail = result.error
+                    ? `: ${typeof result.error === 'string' ? result.error : JSON.stringify(result.error)}`
+                    : '';
+                toast.error(`Run All stopped at step ${serialisedStep.stepOrder}${detail}`);
+                finishRunAll();
+                return;
+            }
+
+            // Step completed successfully -> advance the pending pointer so it never re-runs.
+            runAllIndexRef.current = idx + 1;
+            const hasMoreSteps = runAllIndexRef.current < serialisedSteps.length;
+
+            // 500ms delay between consecutive steps only (not after the final step).
+            if (hasMoreSteps) {
+                await runAllDelay(500);
+                if (runId !== runIdRef.current) return; // cancelled during the delay
+            }
+        }
+
+        if (runId !== runIdRef.current) return;
+        toast.success('All steps executed successfully!');
+        finishRunAll();
+    };
+
+    // Run All: executes the entire Test Action from step 1 to the last recorded step, sequentially,
+    // by reusing the existing per-step runner (runStep) and its WebSocket-driven result stream.
+    const handleRunAll = () => {
+        if (runAllStatus !== 'idle') return; // one execution instance at a time
+
+        const serialisedSteps: any[] = serializeSteps(steps);
+        if (!serialisedSteps || serialisedSteps.length === 0) {
+            toast.error('No steps to run!');
+            return;
+        }
+
+        // Same input-parameter gating used by single-step execution.
+        if (actionParamterForStepRunner.length === 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
+            toast.info('Please set the action parameters before running.');
+            setAddParameterModalOpen(true);
+            return;
+        }
+
+        // Fresh generation: invalidates any lingering loop and dispatches exactly one new execution.
+        clearRunAllTimer();
+        runAllResolverRef.current = null;
+        runAllWakeRef.current = null;
+        const runId = ++runIdRef.current;
+        runAllStepsRef.current = serialisedSteps;
+        runAllIndexRef.current = 0;
+        setRunAllStatus('running');
+        void executeRunAllLoop(runId);
+    };
+
+    // Stop: immediately terminates the run, cancels every pending step/timer/callback, resets to idle.
+    // Bumping runIdRef invalidates the running loop; clearing the timer + waking the pending await make
+    // the loop resume at once and return at its runId guard. No resume path exists, no auto-restart.
+    const handleStopRunAll = () => {
+        if (runAllStatus !== 'running') return;
+        runIdRef.current++;      // invalidate the active loop's generation
+        clearRunAllTimer();      // drop the pending step-timeout / inter-step delay timer
+        // Wake whichever await is pending so the now-stale loop unblocks and bails immediately.
+        if (runAllResolverRef.current) {
+            const resolve = runAllResolverRef.current;
+            runAllResolverRef.current = null;
+            resolve({ stepOrder: -1, success: false, error: 'stopped' });
+        }
+        if (runAllWakeRef.current) {
+            const wake = runAllWakeRef.current;
+            runAllWakeRef.current = null;
+            wake();
+        }
+        finishRunAll();          // reset UI + refs back to idle
     };
 
     const parseExistingSteps = (existingSteps: actionSteps[], testCommands: TestCommands[]): EditorStep[] => {
@@ -1221,6 +1401,36 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     };
 
+    // One clickable 48px row in the "Select Parameter Value" list. Kept in one place so the row
+    // styling isn't duplicated across the loop/action/global sources.
+    const renderParamOption = (name: string, badge: string) => {
+        const selected = selectedActionParameterName === name;
+        return (
+            <FormControlLabel
+                key={`${badge}-${name}`}
+                value={name}
+                control={<Radio size="small" />}
+                label={
+                    <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1, width: "100%" }}>
+                        <Typography sx={{ fontSize: 13, fontWeight: selected ? 600 : 400, minWidth: 0 }} noWrap>{name}</Typography>
+                        <Chip label={badge} size="small" sx={{ height: 20, fontSize: 10, fontWeight: 600, bgcolor: "action.hover", color: "text.secondary", textTransform: "uppercase" }} />
+                    </Box>
+                }
+                sx={{
+                    m: 0,
+                    width: "100%",
+                    height: 48,
+                    borderRadius: 1.5,
+                    px: 1,
+                    transition: "background-color 0.15s ease",
+                    bgcolor: selected ? (t) => alpha(t.palette.primary.main, 0.1) : "transparent",
+                    "&:hover": { bgcolor: selected ? (t) => alpha(t.palette.primary.main, 0.14) : "action.hover" },
+                    "& .MuiFormControlLabel-label": { flex: 1, minWidth: 0 },
+                }}
+            />
+        );
+    };
+
     return (
         <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, pb: 0, display: 'flex', flexDirection: 'column' }}>
             <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1, width: "100%" }}>
@@ -1253,15 +1463,20 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", flex: 1, flexWrap: "wrap", gap: 2, ml: { xs: 0, sm: 2 } }}>
                     {/* Left Split Action Group: Injection Utilities */}
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<UploadFile sx={{ fontSize: '1rem !important' }} />}
-                            sx={{ textTransform: "none", color: "#475569", borderColor: "#cbd5e1", height: "32px", fontSize: '0.8rem', '&:hover': { backgroundColor: '#f8fafc', borderColor: '#94a3b8' } }}
-                            onClick={() => setFileUploadModal(!fileUploadModal)}
-                        >
-                            Upload File
-                        </Button>
+                        <Tooltip title={actionId?.trim() ? '' : 'Save the action first'}>
+                            <span>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    disabled={!actionId?.trim()}
+                                    startIcon={<UploadFile sx={{ fontSize: '1rem !important' }} />}
+                                    sx={{ textTransform: "none", color: "#475569", borderColor: "#cbd5e1", height: "32px", fontSize: '0.8rem', '&:hover': { backgroundColor: '#f8fafc', borderColor: '#94a3b8' } }}
+                                    onClick={() => setFileUploadModal(!fileUploadModal)}
+                                >
+                                    Upload File
+                                </Button>
+                            </span>
+                        </Tooltip>
                         <Button
                             variant="outlined"
                             size="small"
@@ -1280,6 +1495,26 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         >
                             Parameters
                         </Button>
+                        {/* Single dynamic execution control: Run All (idle) <-> Stop (running).
+                            Label, icon, click handler and colour are all derived from runAllStatus. */}
+                        {(() => {
+                            const running = runAllStatus === 'running';
+                            const runControl = running
+                                ? { label: 'Stop', icon: <StopCircle sx={{ fontSize: '1rem !important' }} />, onClick: handleStopRunAll, bg: '#dc2626', bgHover: '#b91c1c' }
+                                : { label: 'Run All', icon: <PlayCircleOutline sx={{ fontSize: '1rem !important' }} />, onClick: handleRunAll, bg: '#2563eb', bgHover: '#1d4ed8' };
+                            return (
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    startIcon={runControl.icon}
+                                    onClick={runControl.onClick}
+                                    aria-label={runControl.label}
+                                    sx={{ textTransform: "none", backgroundColor: runControl.bg, color: "#fff", height: "32px", minWidth: "104px", fontSize: '0.8rem', boxShadow: 'none', '&:hover': { backgroundColor: runControl.bgHover, boxShadow: 'none' } }}
+                                >
+                                    {runControl.label}
+                                </Button>
+                            );
+                        })()}
                     </Box>
 
                     {/* Right Split Action Group: Final State Actions */}
@@ -1497,40 +1732,96 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             <ActionParameterModal open={actionParameterModalOpen} onClose={() => setActionParameterModalOpen(false)} ariaLabelledby="action-parameter-modal-title" ariaDescribedby="action-parameter-modal-description" onAddNewParameter={() => console.log("Add new param")} existingParameters={actionParametersState || []} onParameterSave={updateParameters} />
             <AddApiModal open={addApiModalOpen} onClose={() => setAddApiModalOpen(false)} ariaLabelledby="Add New API" ariaDescribedby="Add new api to the test action" parameters={actionParametersState || []} onApiAdd={handleOnApiAdd} />
 
-            <Dialog open={customParamModalOpen} onClose={() => setCustomParamModalOpen(false)}>
-                <DialogTitle sx={{ fontSize: 16, fontWeight: 600, pb: 1 }}>Select Parameter Value</DialogTitle>
-                <Box sx={{ px: 3, py: 2 }}>
-                    <Typography sx={{ fontSize: 13, mb: 1 }}>Choose an existing parameter:</Typography>
-                    <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-                        {currentParamIdx && getLoopIteratorParameters(currentParamIdx.stepIdx).map((lp) => (
-                            <Box key={`loop-${lp.name}`} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                <input type="radio" id={`param-radio-${lp.name}`} name="paramChoice" checked={selectedActionParameterName === lp.name} onChange={() => setSelectedActionParameterName(lp.name)} style={{ accentColor: "#7b1fa2", width: 16, height: 16 }} />
-                                <label htmlFor={`param-radio-${lp.name}`} style={{ fontSize: 13, cursor: "pointer" }}>{lp.name} | <b style={{ color: "#7b1fa2" }}>LOOP</b></label>
-                            </Box>
-                        ))}
-                        {actionParametersState.map((ap) => {
-                            if ((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName"))
-                                return (
-                                    <Box key={ap.name} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                        <input type="radio" id={`param-radio-${ap.name}`} name="paramChoice" checked={selectedActionParameterName === ap.name} onChange={() => setSelectedActionParameterName(ap.name)} style={{ accentColor: "#7C3AED", width: 16, height: 16 }} />
-                                        <label htmlFor={`param-radio-${ap.name}`} style={{ fontSize: 13, cursor: "pointer" }}>{ap.name} | <b>{ap.paramType}</b></label>
-                                    </Box>
-                                )
-                        })}
-                        {globalProperties.map((gp) => {
-                            if ((currentParamName !== "variableName")) {
-                                return (
-                                    <Box key={gp.globalProperty} sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                                        <input type="radio" id={`param-radio-${gp.globalProperty}`} name="paramChoice" checked={selectedActionParameterName === gp.globalProperty} onChange={() => setSelectedActionParameterName(gp.globalProperty)} style={{ accentColor: "#7C3AED", width: 16, height: 16 }} />
-                                        <label htmlFor={`param-radio-${gp.globalProperty}`} style={{ fontSize: 13, cursor: "pointer" }}>{gp.globalProperty} | <b>{'GLOBAL'}</b></label>
-                                    </Box>
-                                )
-                            }
-                        })}
+            <Dialog
+                open={customParamModalOpen}
+                onClose={() => { setCustomParamModalOpen(false); setParamSearch(""); }}
+                fullWidth
+                maxWidth="xs"
+                slots={{ transition: Grow }}
+                aria-labelledby="select-parameter-title"
+                slotProps={{
+                    paper: { sx: { borderRadius: 3, boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)" } },
+                    backdrop: { sx: { backdropFilter: "blur(3px)", backgroundColor: "rgba(15, 23, 42, 0.45)" } },
+                }}
+            >
+                <DialogTitle id="select-parameter-title" sx={{ p: 2.5, pb: 1.5 }}>
+                    <Box sx={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 2 }}>
+                        <Box>
+                            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>Select Parameter Value</Typography>
+                            <Typography variant="body2" color="text.secondary">Choose an existing parameter</Typography>
+                        </Box>
+                        <IconButton aria-label="Close" size="small" onClick={() => { setCustomParamModalOpen(false); setParamSearch(""); }} sx={{ mt: -0.5, mr: -0.5 }}>
+                            <Close fontSize="small" />
+                        </IconButton>
                     </Box>
-                </Box>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button variant="contained" size="small" sx={{ textTransform: "none", background: "#7C3AED", color: "#fff", minWidth: 80 }} onClick={() => {
+                </DialogTitle>
+
+                <DialogContent dividers sx={{ p: 2.5 }}>
+                    <TextField
+                        fullWidth
+                        size="small"
+                        autoFocus
+                        placeholder="Search parameters…"
+                        value={paramSearch}
+                        onChange={(e) => setParamSearch(e.target.value)}
+                        slotProps={{ input: { startAdornment: (<InputAdornment position="start"><Search fontSize="small" /></InputAdornment>) } }}
+                        sx={{ mb: 1.5 }}
+                    />
+                    <Box
+                        sx={{
+                            maxHeight: 260,
+                            overflowY: "auto",
+                            pr: 0.5,
+                            scrollbarWidth: "thin",
+                            "&::-webkit-scrollbar": { width: 6 },
+                            "&::-webkit-scrollbar-thumb": { backgroundColor: "rgba(0,0,0,0.2)", borderRadius: 3 },
+                        }}
+                    >
+                        {(() => {
+                            const q = paramSearch.trim().toLowerCase();
+                            const matches = (s: string) => s.toLowerCase().includes(q);
+                            const rows: ReturnType<typeof renderParamOption>[] = [];
+                            // Display order: Local -> Input -> Output -> Global (presentation only).
+                            const paramTypeRank = (t?: string) => {
+                                switch (t) {
+                                    case 'local': return 0;
+                                    case 'input': return 1;
+                                    case 'inputoutput': return 2; // input/output hybrid grouped with Input
+                                    case 'output': return 3;
+                                    default: return 4;
+                                }
+                            };
+                            // 1. Local Variables — loop iterators (local scope) first.
+                            if (currentParamIdx) {
+                                getLoopIteratorParameters(currentParamIdx.stepIdx).forEach((lp) => {
+                                    if (matches(lp.name)) rows.push(renderParamOption(lp.name, "LOOP"));
+                                });
+                            }
+                            // 2. Action parameters ordered Local -> Input -> Output (stable within each type).
+                            actionParametersState
+                                .filter((ap) => (((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name)))
+                                .slice()
+                                .sort((a, b) => paramTypeRank(a.paramType) - paramTypeRank(b.paramType))
+                                .forEach((ap) => rows.push(renderParamOption(ap.name, ap.paramType)));
+                            // 3. Global Variables last.
+                            globalProperties.forEach((gp) => {
+                                if (currentParamName !== "variableName" && matches(gp.globalProperty))
+                                    rows.push(renderParamOption(gp.globalProperty, "GLOBAL"));
+                            });
+                            if (!rows.length)
+                                return <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center", py: 3 }}>No parameters found.</Typography>;
+                            return (
+                                <RadioGroup value={selectedActionParameterName} onChange={(e) => setSelectedActionParameterName(e.target.value)}>
+                                    {rows}
+                                </RadioGroup>
+                            );
+                        })()}
+                    </Box>
+                </DialogContent>
+
+                <DialogActions sx={{ px: 2.5, py: 1.5 }}>
+                    <Button variant="text" size="small" sx={{ textTransform: "none", minWidth: 72 }} onClick={() => { setCustomParamModalOpen(false); setSelectedActionParameterName(""); setParamSearch(""); }}>Cancel</Button>
+                    <Button variant="contained" size="small" sx={{ textTransform: "none", minWidth: 88 }} onClick={() => {
                         if (currentParamIdx && currentParamName) {
                             setSteps(prev => {
                                 const updated = [...prev];
@@ -1549,8 +1840,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         }
                         setCustomParamModalOpen(false);
                         setSelectedActionParameterName("");
+                        setParamSearch("");
                     }}>Save</Button>
-                    <Button variant="text" size="small" sx={{ textTransform: "none", minWidth: 60 }} onClick={() => { setCustomParamModalOpen(false); setSelectedActionParameterName(""); }}>Cancel</Button>
                 </DialogActions>
             </Dialog>
 
@@ -1563,7 +1854,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             )}
 
             <SetParameterModal open={addParameterModalOpen} onClose={() => setAddParameterModalOpen(false)} onSave={handleParameterAdd} title="Set Parameter Values" paramterData={actionParametersState.filter(param => param.paramType === "input")} />
-            <FileUploadModal open={fileUploadModal} onClose={() => setFileUploadModal(false)} onSave={async (data: { name: string, file: File }) => { await uploadFile(data.name, data.file, actionId); setFileUploadModal(false); }} />
+            <FileUploadModal open={fileUploadModal} onClose={() => setFileUploadModal(false)} onSave={async (data: { name: string, file: File }) => {
+                const response = await uploadFile(data.name, data.file, actionId);
+                if (response.status >= 400) {
+                    toast.error(response.data?.message || 'Failed to upload file.');
+                    return;
+                }
+                await reloadFiles?.();
+                setFileUploadModal(false);
+            }} />
         </Paper>
     );
 }

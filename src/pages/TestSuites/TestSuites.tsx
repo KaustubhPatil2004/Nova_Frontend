@@ -69,7 +69,7 @@ export default function TestSuites() {
               onClick={() => navigate(`/test-suites/${suite._id}`)}
               sx={{
                 textAlign: 'left',
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '14px',
                 fontWeight: 600,
                 color: '#2a2a2a',
@@ -81,7 +81,7 @@ export default function TestSuites() {
             </Link>
           ),
           'Description': suite.description || '-',
-          'Test Cases': suite.testCases?.length || 0,
+          'Workflows': suite.testCases?.length || 0,
           'Execution Order': suite.executionOrder,
           'Status': renderStatusBadge(suite.status),
           'Created By': suite.createdBy,
@@ -109,7 +109,7 @@ export default function TestSuites() {
 
   return (
     <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh' }}>
-      <Typography variant="h5" component="h1" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+      <Typography variant="h5" component="h1" sx={{ fontWeight: 700, color: '#1e293b', mb: 3, display: 'flex', alignItems: 'center', gap: 1.5 }}>
         <Storage sx={{ color: '#0f172a', fontSize: '1.75rem' }} /> Test Suites
       </Typography>
 

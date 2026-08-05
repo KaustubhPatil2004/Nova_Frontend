@@ -24,7 +24,6 @@ import {
 } from "@mui/material";
 import {
     ArrowBack,
-    Edit as EditIcon,
     Save as SaveIcon,
     Add as AddIcon,
     Delete as DeleteIcon,
@@ -137,12 +136,12 @@ export default function EditTestSuite() {
 
                 setAllTestCases(testCasesResponse.data || []);
 
-                // Map test cases with their details
+                // Map workflows with their details
                 const casesWithDetails: TestCaseWithDetails[] = (suiteResponse.data.data.testCases || []).map(tc => {
                     const fullTestCase = testCasesResponse.data?.find(c => c._id === tc.testCaseId);
                     return {
                         ...tc,
-                        testName: fullTestCase?.testName || 'Unknown Test Case',
+                        testName: fullTestCase?.testName || 'Unknown Workflow',
                         status: fullTestCase?.status || 'N/A',
                         testId: fullTestCase?.testId || tc.testCaseId
                     };
@@ -253,7 +252,7 @@ export default function EditTestSuite() {
         if (newTestCases.length > 0) {
             setTestCasesWithDetails(prev => [...prev, ...newTestCases]);
             setHasChanges(true);
-            toast.info(`Added ${newTestCases.length} test case(s) to the suite.`);
+            toast.info(`Added ${newTestCases.length} Workflow(s) to the suite.`);
         }
         setIsAddModalOpen(false);
     };
@@ -270,7 +269,7 @@ export default function EditTestSuite() {
                     .map((tc, index) => ({ ...tc, order: index + 1 }))
             );
             setHasChanges(true);
-            toast.info("Test case removed from suite.");
+            toast.info("Workflow removed from suite.");
         }
         setDeleteDialogOpen(false);
         setTestCaseToDelete(null);
@@ -292,7 +291,7 @@ export default function EditTestSuite() {
 
     const handleRunSuite = async () => {
         if (!suiteId || testCasesWithDetails.length === 0) {
-            toast.warning("Cannot run an empty suite. Please add test cases first.");
+            toast.warning("Cannot run an empty suite. Please add workflows first.");
             return;
         }
 
@@ -353,7 +352,7 @@ export default function EditTestSuite() {
         );
     }
 
-    // Get available test cases (not already in suite)
+    // Get available workflows (not already in suite)
     const availableTestCases = allTestCases.filter(
         tc => !testCasesWithDetails.some(stc => stc.testCaseId === tc._id)
     );
@@ -474,10 +473,10 @@ export default function EditTestSuite() {
                         ) : (
                             <Button
                                 variant="outlined"
-                                startIcon={<EditIcon />}
-                                onClick={() => setIsEditing(true)}
+                                startIcon={<AddIcon />}
+                                onClick={() => { setIsEditing(true); setIsAddModalOpen(true); }}
                             >
-                                Edit Suite
+                                Add Workflow
                             </Button>
                         )}
                     </Box>
@@ -547,7 +546,7 @@ export default function EditTestSuite() {
                         <Typography variant="body2">{new Date(suiteData.createdAt).toLocaleString()}</Typography>
                     </Box>
                     <Box>
-                        <Typography variant="caption" color="text.secondary">Last Run At</Typography>
+                        <Typography variant="caption" color="text.secondary">Last Executed At</Typography>
                         <Typography variant="body2">
                             {suiteData.lastRunAt ? new Date(suiteData.lastRunAt).toLocaleString() : 'Never'}
                         </Typography>
@@ -732,11 +731,11 @@ export default function EditTestSuite() {
             </Drawer>
 
 
-            {/* Test Cases Section */}
+            {/* workflows Section */}
             <Paper sx={{ p: 2 }}>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                     <Typography variant="h6">
-                        Test Cases ({testCasesWithDetails.length})
+                        Workflows ({testCasesWithDetails.length})
                     </Typography>
                     {isEditing && (
                         <Button
@@ -745,7 +744,7 @@ export default function EditTestSuite() {
                             onClick={() => setIsAddModalOpen(true)}
                             disabled={availableTestCases.length === 0}
                         >
-                            Add Test Cases
+                            Add Workflows
                         </Button>
                     )}
                 </Box>
@@ -753,7 +752,7 @@ export default function EditTestSuite() {
                 {testCasesWithDetails.length === 0 ? (
                     <Box sx={{ textAlign: 'center', py: 4 }}>
                         <Typography color="text.secondary">
-                            No test cases in this suite.
+                            No workflows in this suite.
                         </Typography>
                         {isEditing && (
                             <Button
@@ -763,7 +762,7 @@ export default function EditTestSuite() {
                                 sx={{ mt: 2 }}
                                 disabled={availableTestCases.length === 0}
                             >
-                                Add Test Cases
+                                Add Workflows
                             </Button>
                         )}
                     </Box>
@@ -774,8 +773,7 @@ export default function EditTestSuite() {
                                 <TableRow>
                                     {isEditing && <TableCell width={50}>Order</TableCell>}
                                     <TableCell width={80}>#</TableCell>
-                                    <TableCell>Test Case ID</TableCell>
-                                    <TableCell>Test Case Name</TableCell>
+                                    <TableCell>Workflow Name</TableCell>
                                     <TableCell>Status</TableCell>
                                     {isEditing && <TableCell width={100} align="center">Actions</TableCell>}
                                 </TableRow>
@@ -805,41 +803,26 @@ export default function EditTestSuite() {
                                         )}
                                         <TableCell>{tc.order}</TableCell>
                                         <TableCell>
-                                            <Tooltip title={tc.testId || ''} arrow placement="top">
-                                                <Typography
-                                                    variant="body2"
-                                                    sx={{
-                                                        color: '#1976d2',
-                                                        cursor: 'pointer',
-                                                        maxWidth: 280,
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        whiteSpace: 'nowrap',
-                                                        '&:hover': { textDecoration: 'underline' }
-                                                    }}
-                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
-                                                >
-                                                    {truncateText(tc.testId || '', 35)}
-                                                </Typography>
-                                            </Tooltip>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Tooltip title={tc.testName || ''} arrow placement="top">
-                                                <Typography
-                                                    variant="body2"
-                                                    sx={{
-                                                        cursor: 'pointer',
-                                                        maxWidth: 200,
-                                                        overflow: 'hidden',
-                                                        textOverflow: 'ellipsis',
-                                                        whiteSpace: 'nowrap',
-                                                        '&:hover': { textDecoration: 'underline' }
-                                                    }}
-                                                    onClick={() => navigate(`/test-cases/${tc.testCaseId}`)}
-                                                >
-                                                    {truncateText(tc.testName || '', 25)}
-                                                </Typography>
-                                            </Tooltip>
+                                            <Box
+                                                sx={{ cursor: 'pointer', maxWidth: 320, '&:hover .wf-name': { textDecoration: 'underline' } }}
+                                                onClick={() => navigate(`/work-flows/${tc.testCaseId}`)}
+                                            >
+                                                <Tooltip title={tc.testName || ''} arrow placement="top">
+                                                    <Typography
+                                                        className="wf-name"
+                                                        variant="body2"
+                                                        sx={{
+                                                            fontWeight: 500,
+                                                            color: '#1976d2',
+                                                            overflow: 'hidden',
+                                                            textOverflow: 'ellipsis',
+                                                            whiteSpace: 'nowrap',
+                                                        }}
+                                                    >
+                                                        {truncateText(tc.testName || '', 40)}
+                                                    </Typography>
+                                                </Tooltip>
+                                            </Box>
                                         </TableCell>
                                         <TableCell>
                                             <Chip
@@ -869,7 +852,7 @@ export default function EditTestSuite() {
                 )}
             </Paper>
 
-            {/* Add Test Cases Modal */}
+            {/* Add workflows Modal */}
             <AddTestCaseToSuiteModal
                 open={isAddModalOpen}
                 onClose={() => setIsAddModalOpen(false)}
@@ -879,10 +862,10 @@ export default function EditTestSuite() {
 
             {/* Delete Confirmation Dialog */}
             <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)}>
-                <DialogTitle>Remove Test Case</DialogTitle>
+                <DialogTitle>Remove Workflow</DialogTitle>
                 <DialogContent>
                     <Typography>
-                        Are you sure you want to remove this test case from the suite?
+                        Are you sure you want to remove this workflow from the suite?
                         This action can be undone by canceling the edit.
                     </Typography>
                 </DialogContent>

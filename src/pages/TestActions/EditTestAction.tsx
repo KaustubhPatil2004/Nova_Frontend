@@ -27,7 +27,7 @@ export default function EditTestAction() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [browserUrl] = useState('');
+    const [browserUrl, setBrowserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
     const [autoConnectBrowser] = useState(false);
 
@@ -61,6 +61,18 @@ export default function EditTestAction() {
         setTestApis(updatedApis);
     };
 
+    const fetchFiles = async () => {
+        try {
+            if (!actionId) return;
+            const response = await getFileDetailsByActionId(actionId);
+            if (response.status === 200 || response.status === 304) {
+                setFiles(response.data || []);
+            }
+        } catch (err) {
+            console.error('Error fetching files by action ID:', err);
+        }
+    };
+
     useEffect(() => {
         async function fetchAction() {
             if (!actionId) {
@@ -78,6 +90,20 @@ export default function EditTestAction() {
                 setAction(actionData);
                 const context = actionData.context;
                 setBrowserContext(context);
+
+                // ✅ ADD THIS PARSING LOGIC RIGHT HERE:
+                if (actionData?.steps && actionData.steps.length > 0) {
+                    // Look for the first navigation command step
+                    const navStep = actionData.steps.find((step: any) => step.actionId === 'NAV_001');
+
+                    // Find if it has an explicit URL or value string defined
+                    const mappedUrlParam = navStep?.parameters?.find((p: any) => p.name === 'url' || p.name === 'value');
+
+                    if (mappedUrlParam?.value && mappedUrlParam.value.trim() !== '') {
+                        console.log(`[ISE] Pre-mapping action environment context to: ${mappedUrlParam.value}`);
+                        setBrowserUrl(mappedUrlParam.value);
+                    }
+                }
             } catch (err) {
                 console.error('Error fetching action:', err);
                 setError('Failed to load action details');
@@ -123,25 +149,13 @@ export default function EditTestAction() {
             }
         }
 
-        async function fetchFilesByActionId() {
-            try {
-                if (!actionId) return;
-                const response = await getFileDetailsByActionId(actionId);
-                if (response.status === 200 || response.status === 304) {
-                    setFiles(response.data || []);
-                }
-            } catch (err) {
-                console.error('Error fetching files by action ID:', err);
-            }
-        }
-
         async function getRequiredData() {
             await fetchAction();
             await fetchTestCommands();
             await fetchLocators();
             await fetchConditionDetails();
             await fetchTestApis();
-            await fetchFilesByActionId();
+            await fetchFiles();
         }
 
         getRequiredData();
@@ -198,7 +212,7 @@ export default function EditTestAction() {
     return (
         <div style={{ height: "98vh" }}>
             <PanelGroup direction="horizontal">
-                <Panel defaultSize={60} minSize={30}>
+                <Panel defaultSize={72} minSize={30}>
                     <PanelGroup direction="vertical">
                         {/* FIXED: Shifted resizable threshold defaults from 91/4 parameters to 74/26 to guarantee accordion view clearance layout sizes */}
                         <Panel defaultSize={74} minSize={40}>
@@ -209,6 +223,7 @@ export default function EditTestAction() {
                                 actionId={actionId}
                                 context={browserContext}
                                 reloadLocators={fetchLocators}
+                                reloadFiles={fetchFiles}
                                 actionName={action?.actionName || `Test_${new Date().toISOString().slice(0, 19).replace(/:/g, '-')}`}
                                 actionParameters={action?.parameters || []}
                                 conditionActions={conditionActions}
@@ -221,7 +236,7 @@ export default function EditTestAction() {
                         </Panel>
                         <PanelResizeHandle style={{ height: "5px", background: "#e2e8f0", cursor: "row-resize", transition: 'background-color 0.2s' }} />
                         <Panel minSize={18} defaultSize={26}>
-                            <Toolbox 
+                            <Toolbox
                                 locators={locators}
                                 apis={testApis}
                                 actionParameters={action?.parameters || []}
@@ -229,6 +244,8 @@ export default function EditTestAction() {
                                 files={files}
                                 onFileDelete={onFileDelete}
                                 actionId={actionId!}
+                                // Add this callback here:
+                                onLocatorDelete={fetchLocators}
                             />
                         </Panel>
                     </PanelGroup>
@@ -236,7 +253,7 @@ export default function EditTestAction() {
 
                 <PanelResizeHandle style={{ width: "4px", background: "#e0e0e0", cursor: "col-resize", transition: 'background-color 0.2s' }} />
 
-                <Panel minSize={15}>
+                <Panel defaultSize={28} minSize={15}>
                     <Browser
                         url={browserUrl}
                         context={browserContext}
@@ -249,6 +266,32 @@ export default function EditTestAction() {
                         testCaseParameters={testCaseParameters}
                         testCommands={testCommands}
                         onAddStep={addStep}
+                        // ✅ FIXED: Safely merge the newly fetched database payload into the existing state structure
+                        onLocatorsRefreshed={async () => {
+                            console.log("[ISE Parent] Live sync signal received, safely pulling fresh database records...");
+                            try {
+                                if (browserContext) {
+                                    const response = await getLocatorsByContext(browserContext);
+                                    if (response.status === 200 || response.status === 304) {
+                                        const incomingData = response.data.data;
+
+                                        if (Array.isArray(incomingData)) {
+                                            // If the API directly returns a list of items
+                                            setLocators(prev => ({ ...prev, locators: incomingData }));
+                                        } else if (incomingData && typeof incomingData === 'object') {
+                                            // If it's a full document containing a .locators field
+                                            setLocators(prev => ({
+                                                ...prev,
+                                                ...incomingData,
+                                                locators: incomingData.locators || []
+                                            }));
+                                        }
+                                    }
+                                }
+                            } catch (err) {
+                                console.error('Error during live locator sync re-fetch:', err);
+                            }
+                        }}
                     />
                 </Panel>
             </PanelGroup>

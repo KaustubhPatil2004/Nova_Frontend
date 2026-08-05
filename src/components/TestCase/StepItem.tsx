@@ -1,4 +1,4 @@
-import { Box, Typography, IconButton } from "@mui/material";
+import { Box, Typography, IconButton, Button, CircularProgress } from "@mui/material";
 import { DeleteOutline, EditOutlined, PlayArrowRounded, DragIndicatorRounded } from "@mui/icons-material";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -10,6 +10,10 @@ interface StepItemProps {
   onUpdateStepHandler: (step: StepItemType) => void;
   actionExecutionStatus: "RUNNING" | "SUCCESS" | "FAILED" | "NOT_STARTED";
   handleExecuteAction?: (actionId: string, parameters: any[]) => void;
+  onActionRedirect?: (actionId: string) => void;
+  // True when any action in the workflow is currently executing — used to disable every
+  // "Run All" button so only one Test Action runs against the shared browser session at a time.
+  isExecutionActive?: boolean;
 }
 
 export default function StepItem({
@@ -18,7 +22,11 @@ export default function StepItem({
   onUpdateStepHandler,
   actionExecutionStatus,
   handleExecuteAction,
+  onActionRedirect,
+  isExecutionActive = false,
 }: StepItemProps) {
+  // Only this row shows the spinner; other rows are merely disabled while a run is active.
+  const isThisRunning = actionExecutionStatus === "RUNNING";
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: step.id,
   });
@@ -59,7 +67,7 @@ export default function StepItem({
         p: 2,
         borderRadius: "8px",
         backgroundColor: "#ffffff",
-        border: status.border, // Highlight complete step block borders on execution changes
+        border: status.border,
         mb: 1.5,
         position: "relative",
         overflow: "hidden",
@@ -74,8 +82,8 @@ export default function StepItem({
           backgroundColor: status.color,
         },
         "&:hover": {
-          borderColor: actionExecutionStatus === "NOT_STARTED" ? "#cbd5e1" : status.color,
-          boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+          borderColor: status.color,
+          boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
           "& .step-actions-panel": { opacity: 1 },
         },
       }}
@@ -91,22 +99,68 @@ export default function StepItem({
               {step.position}
             </Typography>
 
-            <Typography sx={{ fontFamily: "Segoe UI", fontWeight: 600, color: "#0f172a", fontSize: "0.875rem" }}>
+            {/* ✅ FIXED: Interactive Typography action link with hover styles */}
+            <Typography
+              onClick={() => {
+                const actionId = step.id.split('_')[1];
+                if (actionId && onActionRedirect) {
+                  onActionRedirect(actionId);
+                }
+              }}
+              sx={{
+                fontFamily: "Segoe UI",
+                fontWeight: 600,
+                color: "#0f172a", // Back to original dark charcoal color
+                fontSize: "0.875rem",
+                cursor: "pointer",
+                "&:hover": {
+                  textDecoration: "underline" // Subtle indicator that it's clickable
+                }
+              }}
+            >
               {step.action}
-              {actionExecutionStatus !== "NOT_STARTED" && (
-                <Box component="span" sx={{ ml: 1.5, fontSize: "0.7rem", fontWeight: 700, color: status.labelColor, textTransform: "uppercase", letterSpacing: "0.5px" }}>
-                  ({actionExecutionStatus})
-                </Box>
-              )}
             </Typography>
+
+            {/* Run All: executes the COMPLETE Test Action (all recorded steps) via the existing
+                runAction engine (handleExecuteAction -> executeActionDetails -> WS). Disabled while
+                any action in the workflow is executing; shows a spinner while this one is running. */}
+            {handleExecuteAction && (
+              <Button
+                size="small"
+                variant="contained"
+                disableElevation
+                startIcon={
+                  isThisRunning
+                    ? <CircularProgress size={13} sx={{ color: "#fff" }} />
+                    : <PlayArrowRounded sx={{ fontSize: "1.1rem" }} />
+                }
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleExecuteAction(step.id.split("_")[1], step.parameters);
+                }}
+                disabled={isExecutionActive}
+                sx={{
+                  ml: 0.5,
+                  textTransform: "none",
+                  backgroundColor: "#2563eb",
+                  color: "#fff",
+                  fontWeight: 600,
+                  fontSize: "0.72rem",
+                  lineHeight: 1.2,
+                  borderRadius: "6px",
+                  minWidth: "auto",
+                  px: 1.25,
+                  py: 0.4,
+                  "&:hover": { backgroundColor: "#1d4ed8" },
+                  "&.Mui-disabled": { backgroundColor: "#93b4f2", color: "#fff" },
+                }}
+              >
+                {isThisRunning ? "Running…" : "Run All"}
+              </Button>
+            )}
           </Box>
 
           <Box className="step-actions-panel" sx={{ display: "flex", alignItems: "center", gap: 0.5, opacity: 0, transition: "opacity 0.15s ease-in-out" }}>
-            {handleExecuteAction && (
-              <IconButton size="small" onClick={() => handleExecuteAction(step.id.split("_")[1], step.parameters)} sx={{ color: "#10b981", p: "4px", "&:hover": { backgroundColor: "rgba(16, 185, 129, 0.06)" } }}>
-                <PlayArrowRounded sx={{ fontSize: "1.2rem" }} />
-              </IconButton>
-            )}
             <IconButton size="small" onClick={() => onUpdateStepHandler(step)} sx={{ color: "#475569", p: "4px", "&:hover": { backgroundColor: "#e2e8f0" } }}>
               <EditOutlined sx={{ fontSize: "1.05rem" }} />
             </IconButton>

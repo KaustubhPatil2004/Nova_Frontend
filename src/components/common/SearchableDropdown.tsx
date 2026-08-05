@@ -1,6 +1,11 @@
-import { Autocomplete, TextField } from '@mui/material';
+import { Autocomplete, TextField, useTheme } from '@mui/material';
 import { contextOption } from "@/types/context.types";
 import { useState } from 'react';
+
+// Height of a single option row. The dropdown shows this many rows before scrolling, so the visible
+// height is derived (OPTION_HEIGHT * VISIBLE_OPTIONS) rather than hardcoded.
+const OPTION_HEIGHT = 30;
+const VISIBLE_OPTIONS = 4;
 
 interface Props {
     label: string;
@@ -23,6 +28,7 @@ export default function SearchableDropdown({
     sx = {},
     extraProps = {}
 }: Props) {
+    const theme = useTheme();
     const [inputValue, setInputValue] = useState('');
     const options = data || [{ label: 'No Options Available', id: '' }];
     const handleBlur = () => {
@@ -115,7 +121,7 @@ export default function SearchableDropdown({
                             },
                             '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
                                 borderWidth: '2px',
-                                borderColor: '#1976d2',
+                                borderColor: theme.palette.primary.main,
                             },
                         },
                     }}
@@ -137,11 +143,23 @@ export default function SearchableDropdown({
                         '& .MuiAutocomplete-option': {
                             fontSize: '0.75rem !important',
                             padding: '6px 12px !important',
-                            minHeight: 'auto !important',
+                            minHeight: `${OPTION_HEIGHT}px !important`,
                             lineHeight: 1.2,
                         },
+                        // Show VISIBLE_OPTIONS rows, then scroll for the rest — all options remain
+                        // available (nothing is truncated) and keyboard nav/search are unchanged. Height
+                        // is derived from the row height (+ the 4px top/bottom listbox padding), not a
+                        // magic number. Thin, smooth scrollbar per the design.
                         '& .MuiAutocomplete-listbox': {
                             padding: '4px 0 !important',
+                            maxHeight: `${OPTION_HEIGHT * VISIBLE_OPTIONS + 8}px`,
+                            scrollbarWidth: 'thin',
+                            scrollBehavior: 'smooth',
+                            '&::-webkit-scrollbar': { width: '6px' },
+                            '&::-webkit-scrollbar-thumb': {
+                                backgroundColor: 'rgba(0, 0, 0, 0.2)',
+                                borderRadius: '3px',
+                            },
                         },
                     },
                 },

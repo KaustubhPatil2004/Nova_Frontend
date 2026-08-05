@@ -10,9 +10,10 @@ import { toast } from "react-toastify";
 
 interface LocatorToolBoxPanelProps {
     locators: Locators;
+    onLocatorDelete?: () => void;
 }
 
-export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelProps) {
+export default function LocatorToolBoxPanel({ locators, onLocatorDelete }: LocatorToolBoxPanelProps) {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedLocators, setSelectedLocators] = useState<number[]>([]);
     const [searchedLocators, setSearchedLocators] = useState<locatorData[]>(locators?.locators || []);
@@ -121,6 +122,12 @@ export default function LocatorToolBoxPanel({ locators }: LocatorToolBoxPanelPro
             if (response.data.success) {
                 toast.success("Locator group deleted successfully");
                 setSearchedLocators(prev => prev.filter(loc => loc.locatorName !== locatorName));
+                
+                // ✅ TRIGGER THE LIVE PARENT RE-FETCH INSTANTLY AFTER MONGODB PURGE SUCCESS
+                if (onLocatorDelete) {
+                    console.log("[ISE Live-Sync] Deletion complete, signaling parent view context to re-fetch.");
+                    onLocatorDelete();
+                }
             } else {
                 toast.error("Failed to delete locator group");
             }

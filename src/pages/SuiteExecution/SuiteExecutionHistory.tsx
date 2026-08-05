@@ -161,7 +161,7 @@ export default function SuiteExecutionHistory() {
 
   if (!suiteExecutionHistory || suiteExecutionHistory.length === 0) {
     return (
-      <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh', display: 'flex', alignItems: 'center', fontFamily: 'Segoe UI' }}>
+      <Box sx={{ p: 4, backgroundColor: '#fafafa', minHeight: '100vh', display: 'flex', alignItems: 'center' }}>
         <ArrowBack sx={{ mr: 1.5, cursor: 'pointer', color: '#0f172a', '&:hover': { color: '#2563eb' } }} onClick={() => navigate(-1)} />
         No execution history available for this test suite.
       </Box>
@@ -175,7 +175,7 @@ export default function SuiteExecutionHistory() {
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
             <ArrowBack sx={{ cursor: 'pointer', color: '#0f172a', '&:hover': { color: '#2563eb' } }} onClick={() => navigate(-1)} />
-            <Typography variant="h5" sx={{ fontFamily: 'Segoe UI', fontWeight: 700, color: '#1e293b' }}>
+            <Typography variant="h5" sx={{ fontWeight: 700, color: '#1e293b' }}>
               {suiteExecutionHistory?.[0]?.suiteName}
             </Typography>
             <Chip
@@ -191,22 +191,22 @@ export default function SuiteExecutionHistory() {
         {/* Dynamic Metadata Split Grid */}
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2 }}>
           <Box>
-            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Team</Typography>
-            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.team || '-'}</Typography>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>Team</Typography>
+            <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.team || '-'}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Squad</Typography>
-            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.squad || '-'}</Typography>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>Squad</Typography>
+            <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 600 }}>{suiteExecutionHistory?.[0]?.squad || '-'}</Typography>
           </Box>
           <Box>
-            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Last Run At</Typography>
-            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>Last Run At</Typography>
+            <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 600 }}>
               {suiteExecutionHistory?.[suiteExecutionHistory?.length - 1]?.updatedAt ? new Date(suiteExecutionHistory?.[suiteExecutionHistory?.length - 1]?.updatedAt).toLocaleString() : 'Never'}
             </Typography>
           </Box>
           <Box>
-            <Typography variant="caption" sx={{ fontFamily: 'Segoe UI', color: '#64748b', fontWeight: 500 }}>Total Runs</Typography>
-            <Typography variant="body2" sx={{ fontFamily: 'Segoe UI', color: '#0f172a', fontWeight: 600 }}>
+            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 500 }}>Total Runs</Typography>
+            <Typography variant="body2" sx={{ color: '#0f172a', fontWeight: 600 }}>
               {suiteExecutionHistory?.length || 0}
             </Typography>
           </Box>
@@ -226,11 +226,11 @@ export default function SuiteExecutionHistory() {
             '& .MuiOutlinedInput-root': {
                 height: '35px !important',
                 borderRadius: '6px !important',
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '0.85rem'
             },
             '& .MuiInputLabel-root': {
-                fontFamily: 'Segoe UI',
+                
                 fontSize: '0.85rem',
                 transform: 'translate(14px, 8px) scale(1)', 
                 '&.MuiInputLabel-shrink': { transform: 'translate(14px, -8px) scale(0.75)' }

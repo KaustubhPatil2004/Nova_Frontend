@@ -425,6 +425,12 @@ export function Browser({
                         setActivePageId(message.activePageId);
                         setNewPages(message.pages);
                         break;
+                    case 'viewportChanged':
+                        // Pushed by the backend after a Viewport action step (Switch to Mobile/Desktop
+                        // View) runs, so the canvas tracks a resolution change the user didn't trigger
+                        // interactively themselves.
+                        resizeCanvas(message.width, message.height);
+                        break;
                     case 'locatorData':
                         setShowAddLocatorModal(true);
                         setLocatorData(message.data);

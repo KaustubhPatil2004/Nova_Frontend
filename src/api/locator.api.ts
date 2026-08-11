@@ -26,9 +26,9 @@ export async function deleteLocator(conntext:string, locatorName:string): Promis
     return response;
 }
 
-export async function addLocator(context:string, locators:LocatorData): Promise<ApiResponse<getLocatorsResponse>>{
+export async function addLocator(context:string, locators:LocatorData, replaceIfExists?: boolean): Promise<ApiResponse<getLocatorsResponse>>{
     const response = await ApiClient.request<getLocatorsResponse>({
-        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(context)}`,
+        url:`${import.meta.env.VITE_BASE_URL}/locator?context=${encodeURIComponent(context)}${replaceIfExists ? '&replaceIfExists=true' : ''}`,
         method:'POST',
         body: locators,
     });

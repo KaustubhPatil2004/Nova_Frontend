@@ -114,6 +114,8 @@ export function Browser({
     const [locatorData, setLocatorData] = useState<LocatorData>({} as LocatorData);
     const [isSavedLocator, setIsSavedLocator] = useState<boolean>(false);
     const [addActionModalErrorMessage, setAddActionModalErrorMessage] = useState<string>('');
+    const [isDuplicateLocatorName, setIsDuplicateLocatorName] = useState<boolean>(false);
+    const pendingLocatorSaveRef = useRef<{ data: BrowserStepData; updatedLocatorData: LocatorData } | null>(null);
 
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
@@ -641,32 +643,7 @@ export function Browser({
         sendMessage({ type: 'switchPage', pageId });
     };
 
-    const onAddStepHandler = async (data: BrowserStepData) => {
-        const updatedLocatorData = structuredClone(locatorData);
-        updatedLocatorData.locatorName = data.name;
-        const sourceLocators = locatorData.locators || [];
-        updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
-
-        if (!data.isSavedLocator) {
-            try {
-                const response = await addLocator(currentContext, updatedLocatorData);
-                if (response.status >= 400) {
-                    setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
-                    return;
-                }
-
-                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
-                // Pass the fully updated locator array that came back from your express/nest API response
-                if (onLocatorsRefreshed) {
-                    onLocatorsRefreshed([]);
-                }
-
-            } catch (error) {
-                toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
-                return;
-            }
-        }
-
+    const finalizeStepAdd = (data: BrowserStepData) => {
         let actionParamters: any[] = [];
         if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
             actionParamters.push({ name: "locator", type: "CUSTOM", value: data.name });
@@ -682,7 +659,62 @@ export function Browser({
         if (onAddStep) onAddStep(stepData);
         setShowAddLocatorModal(false);
         setAddActionModalErrorMessage('');
+        setIsDuplicateLocatorName(false);
+        pendingLocatorSaveRef.current = null;
         setLocatorData({} as LocatorData);
+    };
+
+    const onAddStepHandler = async (data: BrowserStepData) => {
+        const updatedLocatorData = structuredClone(locatorData);
+        updatedLocatorData.locatorName = data.name;
+        const sourceLocators = locatorData.locators || [];
+        updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
+
+        if (!data.isSavedLocator) {
+            try {
+                const response = await addLocator(currentContext, updatedLocatorData);
+                if (response.status >= 400) {
+                    const message = response.data?.message || 'Unknown error';
+                    // Mirror alt+click's in-page "Replace" flow for a name collision instead of
+                    // just dead-ending here — the user has to manually rename around it otherwise.
+                    const isDuplicate = message.toLowerCase().includes('already exists');
+                    setIsDuplicateLocatorName(isDuplicate);
+                    pendingLocatorSaveRef.current = isDuplicate ? { data, updatedLocatorData } : null;
+                    setAddActionModalErrorMessage("Failed to save locator: " + message);
+                    return;
+                }
+
+                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
+                // Pass the fully updated locator array that came back from your express/nest API response
+                if (onLocatorsRefreshed) {
+                    onLocatorsRefreshed([]);
+                }
+
+            } catch (error) {
+                toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+                return;
+            }
+        }
+
+        finalizeStepAdd(data);
+    };
+
+    const handleReplaceLocator = async () => {
+        const pending = pendingLocatorSaveRef.current;
+        if (!pending) return;
+        try {
+            const response = await addLocator(currentContext, pending.updatedLocatorData, true);
+            if (response.status >= 400) {
+                setAddActionModalErrorMessage("Failed to save locator: " + (response.data?.message || 'Unknown error'));
+                return;
+            }
+            if (onLocatorsRefreshed) {
+                onLocatorsRefreshed([]);
+            }
+            finalizeStepAdd(pending.data);
+        } catch (error) {
+            toast.error("Error while replacing locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+        }
     };
 
     return (
@@ -904,9 +936,17 @@ export function Browser({
                         data={{ ...locatorData, isSavedLocator }}
                         actions={testCommands}
                         onAdd={onAddStepHandler}
-                        onClose={() => { setShowAddLocatorModal(false); setAddActionModalErrorMessage(''); setLocatorData({} as LocatorData); }}
+                        onClose={() => {
+                            setShowAddLocatorModal(false);
+                            setAddActionModalErrorMessage('');
+                            setIsDuplicateLocatorName(false);
+                            pendingLocatorSaveRef.current = null;
+                            setLocatorData({} as LocatorData);
+                        }}
                         errorMessage={addActionModalErrorMessage}
                         locatorFingerprint={locatorData.fingerprint}
+                        showReplaceOption={isDuplicateLocatorName}
+                        onReplace={handleReplaceLocator}
                     />
                 )}
             </Box>

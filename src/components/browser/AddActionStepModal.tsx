@@ -30,7 +30,9 @@ type Props = {
     };
     actions: TestCommands[];
     errorMessage: string;
-    locatorFingerprint?: LocatorFingerprint
+    locatorFingerprint?: LocatorFingerprint;
+    showReplaceOption?: boolean;
+    onReplace?: () => void;
 };
 
 export function AddActionStepModal({
@@ -40,7 +42,9 @@ export function AddActionStepModal({
     data,
     actions,
     errorMessage,
-    locatorFingerprint
+    locatorFingerprint,
+    showReplaceOption = false,
+    onReplace
 }: Props) {
     const { locatorName = "", locators = [], isSavedLocator = false } = data || {};
 
@@ -308,6 +312,11 @@ export function AddActionStepModal({
                 <Button size="small" onClick={onClose}>
                     Cancel
                 </Button>
+                {showReplaceOption && (
+                    <Button size="small" variant="outlined" color="warning" onClick={onReplace}>
+                        Replace Existing
+                    </Button>
+                )}
                 <Button
                     size="small"
                     variant="contained"

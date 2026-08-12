@@ -115,7 +115,7 @@ export function Browser({
     const [isSavedLocator, setIsSavedLocator] = useState<boolean>(false);
     const [addActionModalErrorMessage, setAddActionModalErrorMessage] = useState<string>('');
     const [isDuplicateLocatorName, setIsDuplicateLocatorName] = useState<boolean>(false);
-    const pendingLocatorSaveRef = useRef<{ data: BrowserStepData; updatedLocatorData: LocatorData } | null>(null);
+    const [isSavingLocator, setIsSavingLocator] = useState<boolean>(false);
 
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
@@ -660,26 +660,33 @@ export function Browser({
         setShowAddLocatorModal(false);
         setAddActionModalErrorMessage('');
         setIsDuplicateLocatorName(false);
-        pendingLocatorSaveRef.current = null;
         setLocatorData({} as LocatorData);
     };
 
-    const onAddStepHandler = async (data: BrowserStepData) => {
+    // Shared by both the normal save and the "replace existing" retry — always builds the
+    // locator payload from the modal's CURRENT name/selected-locators, never a stale snapshot
+    // from an earlier failed attempt, since the name field stays editable after an error.
+    const buildLocatorPayload = (data: BrowserStepData): LocatorData => {
         const updatedLocatorData = structuredClone(locatorData);
         updatedLocatorData.locatorName = data.name;
         const sourceLocators = locatorData.locators || [];
         updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
+        return updatedLocatorData;
+    };
+
+    const onAddStepHandler = async (data: BrowserStepData) => {
+        if (isSavingLocator) return;
 
         if (!data.isSavedLocator) {
+            setIsSavingLocator(true);
             try {
+                const updatedLocatorData = buildLocatorPayload(data);
                 const response = await addLocator(currentContext, updatedLocatorData);
                 if (response.status >= 400) {
                     const message = response.data?.message || 'Unknown error';
                     // Mirror alt+click's in-page "Replace" flow for a name collision instead of
                     // just dead-ending here — the user has to manually rename around it otherwise.
-                    const isDuplicate = message.toLowerCase().includes('already exists');
-                    setIsDuplicateLocatorName(isDuplicate);
-                    pendingLocatorSaveRef.current = isDuplicate ? { data, updatedLocatorData } : null;
+                    setIsDuplicateLocatorName(message.toLowerCase().includes('already exists'));
                     setAddActionModalErrorMessage("Failed to save locator: " + message);
                     return;
                 }
@@ -693,17 +700,20 @@ export function Browser({
             } catch (error) {
                 toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
                 return;
+            } finally {
+                setIsSavingLocator(false);
             }
         }
 
         finalizeStepAdd(data);
     };
 
-    const handleReplaceLocator = async () => {
-        const pending = pendingLocatorSaveRef.current;
-        if (!pending) return;
+    const handleReplaceLocator = async (data: BrowserStepData) => {
+        if (isSavingLocator) return;
+        setIsSavingLocator(true);
         try {
-            const response = await addLocator(currentContext, pending.updatedLocatorData, true);
+            const updatedLocatorData = buildLocatorPayload(data);
+            const response = await addLocator(currentContext, updatedLocatorData, true);
             if (response.status >= 400) {
                 setAddActionModalErrorMessage("Failed to save locator: " + (response.data?.message || 'Unknown error'));
                 return;
@@ -711,9 +721,11 @@ export function Browser({
             if (onLocatorsRefreshed) {
                 onLocatorsRefreshed([]);
             }
-            finalizeStepAdd(pending.data);
+            finalizeStepAdd(data);
         } catch (error) {
             toast.error("Error while replacing locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+        } finally {
+            setIsSavingLocator(false);
         }
     };
 
@@ -940,13 +952,13 @@ export function Browser({
                             setShowAddLocatorModal(false);
                             setAddActionModalErrorMessage('');
                             setIsDuplicateLocatorName(false);
-                            pendingLocatorSaveRef.current = null;
                             setLocatorData({} as LocatorData);
                         }}
                         errorMessage={addActionModalErrorMessage}
                         locatorFingerprint={locatorData.fingerprint}
                         showReplaceOption={isDuplicateLocatorName}
                         onReplace={handleReplaceLocator}
+                        isSaving={isSavingLocator}
                     />
                 )}
             </Box>

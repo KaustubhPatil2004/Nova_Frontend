@@ -32,7 +32,8 @@ type Props = {
     errorMessage: string;
     locatorFingerprint?: LocatorFingerprint;
     showReplaceOption?: boolean;
-    onReplace?: () => void;
+    onReplace?: (data: BrowserStepData) => void;
+    isSaving?: boolean;
 };
 
 export function AddActionStepModal({
@@ -44,7 +45,8 @@ export function AddActionStepModal({
     errorMessage,
     locatorFingerprint,
     showReplaceOption = false,
-    onReplace
+    onReplace,
+    isSaving = false
 }: Props) {
     const { locatorName = "", locators = [], isSavedLocator = false } = data || {};
 
@@ -313,14 +315,27 @@ export function AddActionStepModal({
                     Cancel
                 </Button>
                 {showReplaceOption && (
-                    <Button size="small" variant="outlined" color="warning" onClick={onReplace}>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        color="warning"
+                        disabled={isSaving}
+                        onClick={() =>
+                            onReplace?.({
+                                name,
+                                action: selectedAction,
+                                locators: selectedLocators,
+                                isSavedLocator: isSavedLocator
+                            })
+                        }
+                    >
                         Replace Existing
                     </Button>
                 )}
                 <Button
                     size="small"
                     variant="contained"
-                    disabled={!selectedAction}
+                    disabled={!selectedAction || isSaving}
                     onClick={() =>
                         onAdd({
                             name,

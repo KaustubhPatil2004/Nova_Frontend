@@ -65,6 +65,7 @@ const httpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const requestTypes = [
   'application/json',
   'application/xml',
+  'text/xml',
   'text/plain',
   'multipart/form-data',
 ];
@@ -81,6 +82,15 @@ const requestTypeExamples: Record<string, string> = {
   <age>25</age>
   <email>{{$email}}</email>
 </request>`,
+  'text/xml': `<?xml version="1.0" encoding="UTF-8"?>
+<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:urn="urn:partner.soap.sforce.com">
+  <soapenv:Body>
+    <urn:login>
+      <urn:username>{{$username}}</urn:username>
+      <urn:password>{{$password}}</urn:password>
+    </urn:login>
+  </soapenv:Body>
+</soapenv:Envelope>`,
   'text/plain': `Username: {{$username}}
 Age: 25
 Email: {{$email}}`,
@@ -93,6 +103,7 @@ file=@/path/to/file`,
 const requestTypeDescriptions: Record<string, string> = {
   'application/json': 'Send data in JSON format. Use {{$paramName}} to insert parameter values.',
   'application/xml': 'Send data in XML format. Use {{$paramName}} to insert parameter values.',
+  'text/xml': 'Send data as XML with the text/xml content type — required by SOAP endpoints (e.g. Salesforce SOAP login). Use {{$paramName}} to insert parameter values.',
   'text/plain': 'Send data as plain text. Use {{$paramName}} to insert parameter values.',
   'multipart/form-data': 'Send data as form data, typically used for file uploads. Use {{$paramName}} for parameters and @filepath for files.',
 };
@@ -218,9 +229,11 @@ export default function AddApiModal({
       } catch (e: any) {
         return `Invalid JSON: ${e.message}`;
       }
-    } else if (type === 'application/xml') {
+    } else if (type === 'application/xml' || type === 'text/xml') {
       try {
         const parser = new DOMParser();
+        // DOMParser's mime type only accepts 'application/xml' or 'text/xml' — both parse
+        // identically, this just needs to be a value it recognizes as XML.
         const doc = parser.parseFromString(cleanBody, 'application/xml');
         const parserError = doc.querySelector('parsererror');
         if (parserError) {
@@ -443,7 +456,7 @@ export default function AddApiModal({
       } catch (e) {
         structured = { raw: bodyText };
       }
-    } else if (type === 'application/xml') {
+    } else if (type === 'application/xml' || type === 'text/xml') {
       // Parse XML and identify parameters vs static content
       try {
         const parser = new DOMParser();
@@ -852,7 +865,7 @@ export default function AddApiModal({
                 onKeyDown={handleBodyKeyDown}
                 placeholder={requestTypeExamples[requestType]}
                 error={!!bodyError}
-                helperText={bodyError || (requestType === 'application/json' ? 'Valid JSON structure' : requestType === 'application/xml' ? 'Valid XML structure' : '')}
+                helperText={bodyError || (requestType === 'application/json' ? 'Valid JSON structure' : (requestType === 'application/xml' || requestType === 'text/xml') ? 'Valid XML structure' : '')}
                 inputRef={bodyInputRef}
                 sx={{
                   '& .MuiInputBase-input': {

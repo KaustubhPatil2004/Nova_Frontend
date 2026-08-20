@@ -1,16 +1,49 @@
-import { Box, Typography, IconButton, Link, Tooltip } from '@mui/material';
-import { Add as AddIcon, Edit as EditIcon } from '@mui/icons-material';
-import { useEffect, useState } from 'react';
+import { Box, Typography, IconButton, Link, Tooltip, TextField, InputAdornment, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
+import { Add as AddIcon, Edit as EditIcon, Search as SearchIcon, ContentCopy as CloneIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
+import { useEffect, useMemo, useState } from 'react';
 import PaginationTable from '@/components/common/PaginationTable';
 import GlobalPropertyModal from '@/components/ResourcesModal/GlobalPropertyModal';
 import { GlobalProperty } from '@/types/globalProperty';
-import { editGlobalProperty, getGlobalProperties, saveGlobalProperty } from '@/api/globalProperties.api';
+import { deleteGlobalProperty, editGlobalProperty, getGlobalProperties, saveGlobalProperty } from '@/api/globalProperties.api';
 import { toast } from 'react-toastify';
 
 export default function GlobalProperties() {
   const [rows, setRows] = useState<GlobalProperty[]>([]);
   const [openModal, setOpenModal] = useState(false);
   const [editRow, setEditRow] = useState<GlobalProperty | null>(null);
+  const [cloneRow, setCloneRow] = useState<GlobalProperty | null>(null);
+  const [deleteRow, setDeleteRow] = useState<GlobalProperty | null>(null);
+  const [openConfirmDelete, setOpenConfirmDelete] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [search, setSearch] = useState('');
+
+  // Admin gating for Clone/Delete — same token-based check used elsewhere (e.g. the Dashboard).
+  useEffect(() => {
+    const token = document.cookie.split('; ').find((row) => row.startsWith('Authorization='))?.split('Authorization=')[1];
+    if (!token) return;
+    try {
+      const parsed = JSON.parse(atob(token.split('.')[1]));
+      if (parsed?.isAdmin || parsed?.role?.toUpperCase() === 'ADMIN') setIsAdmin(true);
+    } catch (error) {
+      console.error('Error parsing token:', error);
+    }
+  }, []);
+
+  // Unique App Environments already stored — reused as suggestions in the Add/Edit dialog (no hardcoding).
+  const environmentOptions = useMemo(
+    () => Array.from(new Set(rows.map((r) => r.appEnvironment?.trim()).filter(Boolean))) as string[],
+    [rows]
+  );
+
+  // Client-side search across name / environment / value. Empty search returns the full list.
+  const filteredRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      [r.globalProperty, r.appEnvironment, r.value]
+        .some((field) => (field || '').toString().toLowerCase().includes(q))
+    );
+  }, [rows, search]);
 
   // Unified headers matching the strict UI columns
   const headers = [
@@ -68,7 +101,7 @@ export default function GlobalProperties() {
     fetchGlobalProperties();
   }, []);
 
-  const tableRows = rows.map((r) => ({
+  const tableRows = filteredRows.map((r) => ({
     ...r,
     // REQUIREMENT SATISFIED: Replaced raw text with Segoe UI text link triggering blue behavior exclusively on active hover
     'Global Property': (
@@ -92,10 +125,26 @@ export default function GlobalProperties() {
     'App Environment': renderEnvironmentBadge(r.appEnvironment),
     'Value': r.value,
     'Action': (
-      <Box display="flex" justifyContent="center">
-        <IconButton size="small" onClick={() => { setEditRow(r); setOpenModal(true); }} sx={{ color: '#64748b', p: '4px' }}>
-          <EditIcon sx={{ fontSize: '1.15rem' }} />
-        </IconButton>
+      <Box display="flex" justifyContent="center" sx={{ gap: 0.5 }}>
+        <Tooltip title="Edit" arrow>
+          <IconButton size="small" onClick={() => { setCloneRow(null); setEditRow(r); setOpenModal(true); }} sx={{ color: '#64748b', p: '4px' }}>
+            <EditIcon sx={{ fontSize: '1.15rem' }} />
+          </IconButton>
+        </Tooltip>
+        {isAdmin && (
+          <Tooltip title="Clone" arrow>
+            <IconButton size="small" onClick={() => { setEditRow(null); setCloneRow(r); setOpenModal(true); }} sx={{ color: '#64748b', p: '4px' }}>
+              <CloneIcon sx={{ fontSize: '1.1rem' }} />
+            </IconButton>
+          </Tooltip>
+        )}
+        {isAdmin && (
+          <Tooltip title="Delete" arrow>
+            <IconButton size="small" color="error" onClick={() => { setDeleteRow(r); setOpenConfirmDelete(true); }} sx={{ p: '4px' }}>
+              <DeleteIcon sx={{ fontSize: '1.15rem' }} />
+            </IconButton>
+          </Tooltip>
+        )}
       </Box>
     )
   }));
@@ -123,9 +172,29 @@ export default function GlobalProperties() {
         }
       }
       setOpenModal(false);
+      setCloneRow(null);
     } catch (error) {
       console.error("Error writing global configurations:", error);
       toast.error("Failed to process transaction logic.");
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteRow?.id) return;
+    try {
+      const response = await deleteGlobalProperty(deleteRow.id);
+      if (response.status === 200 || response.status === 204 || response.data?.success) {
+        setRows((prev) => prev.filter((p) => p.id !== deleteRow.id));
+        toast.success('Global property deleted successfully');
+      } else {
+        toast.error('Failed to delete global property');
+      }
+    } catch (error) {
+      console.error('Error deleting global property:', error);
+      toast.error('Failed to delete global property');
+    } finally {
+      setOpenConfirmDelete(false);
+      setDeleteRow(null);
     }
   };
 
@@ -153,14 +222,30 @@ export default function GlobalProperties() {
           alignItems: 'center' 
         }}
       >
-        <Typography 
-          variant="body2" 
+        <Typography
+          variant="body2"
           sx={{ color: '#64748b', fontWeight: 500 }}
         >
           Manage environment variables and credentials
         </Typography>
 
-        <Tooltip title="Add Global Property" arrow>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+          <TextField
+            size="small"
+            placeholder="Search properties..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ width: { xs: 180, sm: 260 }, '& .MuiOutlinedInput-root': { borderRadius: '6px' } }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon sx={{ fontSize: '1.15rem', color: '#94a3b8' }} />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Tooltip title="Add Global Property" arrow>
           <IconButton 
             aria-label="Add Global Property" 
             sx={{ 
@@ -178,7 +263,8 @@ export default function GlobalProperties() {
           >
             <AddIcon sx={{ fontSize: '1.2rem' }}/>
           </IconButton>
-        </Tooltip>
+          </Tooltip>
+        </Box>
       </Box>
 
       {/* Primary Data Grid View */}
@@ -189,12 +275,28 @@ export default function GlobalProperties() {
         hyperLinkHeaders={hyperLinkHeaders}
       />
       
-      <GlobalPropertyModal 
-        open={openModal} 
-        onClose={() => setOpenModal(false)} 
-        onSave={handleSave} 
-        editData={editRow} 
+      <GlobalPropertyModal
+        open={openModal}
+        onClose={() => { setOpenModal(false); setCloneRow(null); }}
+        onSave={handleSave}
+        editData={editRow}
+        cloneData={cloneRow}
+        environmentOptions={environmentOptions}
       />
+
+      {/* Delete confirmation — prevents accidental deletion. */}
+      <Dialog open={openConfirmDelete} onClose={() => { setOpenConfirmDelete(false); setDeleteRow(null); }} PaperProps={{ sx: { borderRadius: '10px' } }}>
+        <DialogTitle sx={{ fontWeight: 700, fontSize: '1.05rem' }}>Delete Global Property</DialogTitle>
+        <DialogContent>
+          <Typography sx={{ fontSize: '0.875rem', color: '#475569' }}>
+            Are you sure you want to delete <b>{deleteRow?.globalProperty}</b>? This action cannot be undone.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, pt: 0 }}>
+          <Button onClick={() => { setOpenConfirmDelete(false); setDeleteRow(null); }} sx={{ textTransform: 'none', color: '#64748b' }}>Cancel</Button>
+          <Button color="error" variant="contained" onClick={handleConfirmDelete} sx={{ textTransform: 'none', boxShadow: 'none' }}>Delete</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }

@@ -1,4 +1,4 @@
-import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link } from '@mui/material';
+import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link, Tooltip } from '@mui/material';
 import { Assessment, CopyAllRounded, Delete, PlayArrow, Stop } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
@@ -265,12 +265,16 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
   return (
     <>
       <Box onClick={(e) => e.stopPropagation()} display="flex" flexDirection="row" flexWrap="nowrap" justifyContent="center" alignItems="center" sx={{ gap: 0.5 }}>
-        <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b', p: '4px' }}>
-          <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
-        </IconButton>
-        <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error" sx={{ p: '4px' }}>
-          <Delete sx={{ fontSize: '1.15rem' }} />
-        </IconButton>
+        <Tooltip title="Clone Workflow" arrow>
+          <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b', p: '4px' }}>
+            <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Delete Workflow" arrow>
+          <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error" sx={{ p: '4px' }}>
+            <Delete sx={{ fontSize: '1.15rem' }} />
+          </IconButton>
+        </Tooltip>
 
         <CloneTestCaseModal
           open={openCloneModal}

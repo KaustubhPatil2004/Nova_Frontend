@@ -189,6 +189,10 @@ export interface EditorStep {
 
     // For STATEMENT type
     statement?: StatementBlock;
+
+    // Live execution status shown beside the step number during Run All / single-step runs.
+    executionStatus?: 'success' | 'error' | 'skipped';
+    executionError?: unknown;
 }
 
 export interface ComparisonOperator {

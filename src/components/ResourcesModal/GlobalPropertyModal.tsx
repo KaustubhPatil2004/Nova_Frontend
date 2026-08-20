@@ -9,6 +9,7 @@ import {
     Box,
     Checkbox,
     FormControlLabel,
+    Autocomplete,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 
@@ -18,13 +19,19 @@ interface Props {
     onClose: () => void;
     onSave: (data: GlobalProperty, isEdit: boolean) => void;
     editData?: GlobalProperty | null;
+    // When set (and editData is null), the dialog opens pre-filled for CLONE — save creates a NEW record.
+    cloneData?: GlobalProperty | null;
+    // Existing App Environments (from already-loaded global properties) offered as suggestions.
+    environmentOptions?: string[];
 }
 
 export default function GlobalPropertyModal({
     open,
     onClose,
     onSave,
-    editData
+    editData,
+    cloneData,
+    environmentOptions = []
 }: Props) {
     const [globalProperty, setGlobalProperty] = useState('');
     const [appEnvironment, setAppEnvironment] = useState('');
@@ -33,18 +40,20 @@ export default function GlobalPropertyModal({
 
 
     useEffect(() => {
-        if (editData) {
-            setGlobalProperty(editData.globalProperty);
-            setAppEnvironment(editData.appEnvironment);
-            setValue(editData.value);
-            setIsProtected(editData.isProtected);
+        // Pre-fill from editData (edit) or cloneData (clone). Clone keeps create semantics (no id).
+        const source = editData ?? cloneData;
+        if (source) {
+            setGlobalProperty(source.globalProperty);
+            setAppEnvironment(source.appEnvironment);
+            setValue(source.value);
+            setIsProtected(source.isProtected);
         } else {
             setGlobalProperty('');
             setAppEnvironment('');
             setValue('');
             setIsProtected(false);
         }
-    }, [editData]);
+    }, [editData, cloneData]);
 
 
 
@@ -75,12 +84,20 @@ export default function GlobalPropertyModal({
                         required
                         fullWidth
                     />
-                    <TextField
-                        label="App Environment"
+                    <Autocomplete
+                        freeSolo
+                        options={environmentOptions}
                         value={appEnvironment}
-                        onChange={(e) => setAppEnvironment(e.target.value)}
-                        required
-                        fullWidth
+                        onChange={(_, newValue) => setAppEnvironment(newValue ?? '')}
+                        onInputChange={(_, newInputValue) => setAppEnvironment(newInputValue)}
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label="App Environment"
+                                required
+                                fullWidth
+                            />
+                        )}
                     />
                     <TextField
                         label="Value"

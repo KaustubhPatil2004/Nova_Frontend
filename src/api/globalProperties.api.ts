@@ -24,6 +24,14 @@ export async function saveGlobalProperty(globalProperty:GlobalProperty):Promise<
     return response;
 }
 
+export async function deleteGlobalProperty(id: string): Promise<ApiResponse<{ success: boolean; id: string }>> {
+    const response = await ApiClient.request<{ success: boolean; id: string }>({
+        url: `${import.meta.env.VITE_BASE_URL}/resources/global-properties/delete/${id}`,
+        method: 'DELETE'
+    });
+    return response;
+}
+
 export async function editGlobalProperty(globalProperty:GlobalProperty):Promise<ApiResponse<GlobalProperty>> {
     const editData:saveGlobalPropertyRequest={
         id: globalProperty.id,

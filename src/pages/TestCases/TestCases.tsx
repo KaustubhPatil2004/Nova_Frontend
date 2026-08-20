@@ -24,6 +24,7 @@ interface EditTestCaseProp {
 export default function TestCases() {
   const [rows, setRows] = useState<any[]>([]);
   const [oldData, setOldData] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
   const renderStatusBadge = (statusStr: string) => {
@@ -70,14 +71,19 @@ export default function TestCases() {
 
   const filteredHeaders = headers.filter((h: any) => h.headerName !== 'Id');
 
-  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const searchTerm = event.target.value.toLowerCase();
-    const filteredRows = oldData.filter(row =>
-      (row['rawName'] || '').toLowerCase().includes(searchTerm) ||
-      (row['Id'] || '').toLowerCase().includes(searchTerm) ||
-      row['Status'].props.children.toLowerCase().includes(searchTerm)
+  const filterRowsByTerm = (data: any[], term: string) => {
+    if (!term) return data;
+    return data.filter(row =>
+      (row['rawName'] || '').toLowerCase().includes(term) ||
+      (row['Id'] || '').toLowerCase().includes(term) ||
+      row['Status'].props.children.toLowerCase().includes(term)
     );
-    setRows(filteredRows);
+  };
+
+  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const term = event.target.value.toLowerCase();
+    setSearchTerm(term);
+    setRows(filterRowsByTerm(oldData, term));
   };
 
   const fetchTestCases = async () => {
@@ -167,7 +173,7 @@ export default function TestCases() {
         };
       });
       setOldData(formattedRows);
-      setRows(formattedRows);
+      setRows(filterRowsByTerm(formattedRows, searchTerm));
     } catch (error) {
       console.error("Error fetching workflows:", error);
       toast.error("Failed to fetch workflows.");

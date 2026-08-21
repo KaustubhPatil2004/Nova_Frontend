@@ -343,7 +343,7 @@ export default function ConditionBuilderModal({
                                         onClick={() => handleRemoveCondition(index)}
                                         sx={{ ml: "auto" }}
                                     >
-                                        <DeleteIcon sx={{ fontSize: 20 }} />
+                                        <DeleteIcon sx={{ fontSize: 18 }} />
                                     </IconButton>
                                 )}
                             </Box>

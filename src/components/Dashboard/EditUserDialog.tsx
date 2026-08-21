@@ -43,7 +43,7 @@ export default function EditUserDialog({ editUser, closeEditDialog, editNewSquad
                         <Typography sx={{ fontSize: 14 }}>{ts.team} / <Typography component="span" sx={{ color: 'text.secondary' }}>{ts.squad}</Typography></Typography>
                       </Box>
                       <IconButton size="small" color="error" onClick={() => removeTeamSquadFromUser(editUser.id, ts.team, ts.squad)}>
-                        <DeleteIcon fontSize="small" />
+                        <DeleteIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Paper>
                     {idx < editUser.teams.length - 1 && <Divider />}

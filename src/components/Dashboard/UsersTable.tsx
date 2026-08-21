@@ -152,7 +152,7 @@ export default function UsersTable({ users, searchQuery, setSearchQuery, page, r
                         <EditIcon sx={{ fontSize: '1.15rem' }} />
                       </IconButton>
                       <IconButton size="small" onClick={() => confirmDeleteUser(u.id)} color="error" sx={{ p: '4px' }}>
-                        <DeleteIcon sx={{ fontSize: '1.15rem' }} />
+                        <DeleteIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Stack>
                   </TableCell>

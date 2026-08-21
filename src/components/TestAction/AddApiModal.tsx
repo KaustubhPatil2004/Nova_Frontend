@@ -783,11 +783,12 @@ export default function AddApiModal({
                   />
                 </Box>
                 <IconButton
+                  size="small"
                   onClick={() => handleDeleteHeader(index)}
                   disabled={headers.length === 1}
                   color="error"
                 >
-                  <DeleteIcon />
+                  <DeleteIcon sx={{ fontSize: 18 }} />
                 </IconButton>
               </Box>
             ))}

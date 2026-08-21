@@ -839,7 +839,7 @@ export default function EditTestSuite() {
                                                         color="error"
                                                         onClick={() => handleRemoveTestCase(tc.testCaseId)}
                                                     >
-                                                        <DeleteIcon fontSize="small" />
+                                                        <DeleteIcon sx={{ fontSize: 18 }} />
                                                     </IconButton>
                                                 </Tooltip>
                                             </TableCell>

@@ -145,31 +145,6 @@ export function Browser({
     ];
 
     useEffect(() => {
-        const canvas = canvasRef.current;
-        if (canvas) {
-            const ctx = canvas.getContext('2d', {
-                alpha: false,
-                desynchronized: true,
-                willReadFrequently: false,
-                powerPreference: 'high-performance'
-            }) as CanvasRenderingContext2D | null;
-
-            if (ctx) {
-                ctxRef.current = ctx;
-                ctx.imageSmoothingEnabled = false;
-                ctx.globalCompositeOperation = 'source-over';
-                resizeCanvas(canvasWidth, canvasHeight);
-            }
-        }
-    }, [canvasWidth, canvasHeight]);
-
-    useEffect(() => {
-        if (canvasRef.current && ctxRef.current) {
-            resizeCanvas(canvasWidth, canvasHeight);
-        }
-    }, []);
-
-    useEffect(() => {
         if (executeTestCase) {
             connectWebSocket();
         } else {
@@ -390,10 +365,6 @@ export function Browser({
                         // now safe to send runStep/canvasResize/etc. without them being dropped.
                         updateConnectionStatus('connected');
                         setIsLoading(false);
-                        setTimeout(() => {
-                            resizeCanvas(canvasWidth, canvasHeight);
-                            sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
-                        }, 100);
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
                                 const updatedParameters = executeActionIdRef.current.parameters.map(param => {
@@ -541,6 +512,32 @@ export function Browser({
         setCanvasWidth(width);
         setCanvasHeight(height);
     }, [sendMessage]);
+
+    // The canvas only exists in the DOM while connectionStatus === 'connected' (see the ternary in
+    // the render below), so 2D-context setup can't be driven off a canvasWidth/canvasHeight change
+    // — by the time the canvas actually mounts, those values have often already settled from the
+    // pre-connect preset-size call, so nothing would fire the setup again. A ref callback instead
+    // fires exactly when the element itself is attached (and again with null on unmount), which is
+    // the correct signal here regardless of whether the size happened to change at the same time.
+    const attachCanvasRef = useCallback((node: HTMLCanvasElement | null) => {
+        canvasRef.current = node;
+        if (!node) {
+            ctxRef.current = null;
+            return;
+        }
+        const ctx = node.getContext('2d', {
+            alpha: false,
+            desynchronized: true,
+            willReadFrequently: false,
+            powerPreference: 'high-performance'
+        }) as CanvasRenderingContext2D | null;
+        if (ctx) {
+            ctxRef.current = ctx;
+            ctx.imageSmoothingEnabled = false;
+            ctx.globalCompositeOperation = 'source-over';
+            resizeCanvas(canvasWidth, canvasHeight);
+        }
+    }, [canvasWidth, canvasHeight, resizeCanvas]);
 
     const getActualCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement>): CanvasCoordinates => {
         const canvas = canvasRef.current;
@@ -891,7 +888,7 @@ export function Browser({
             }}>
                 {connectionStatus === 'connected' ? (
                     <canvas
-                        ref={canvasRef}
+                        ref={attachCanvasRef}
                         onContextMenu={handleRightClick}
                         onClick={handleCanvasClick}
                         onMouseMove={handleCanvasMouseMove}

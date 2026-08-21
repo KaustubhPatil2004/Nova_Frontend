@@ -272,15 +272,11 @@ export default function FileToolBoxPanel({
                                 <Tooltip title="Delete file">
                                     <IconButton
                                         size="small"
+                                        color="error"
                                         onClick={(e) => handleDeleteClick(file, e)}
                                         disabled={!onFileDelete}
-                                        sx={{
-                                            ":hover": {
-                                                color: "error.main",
-                                            },
-                                        }}
                                     >
-                                        <Delete fontSize="small" />
+                                        <Delete sx={{ fontSize: 18 }} />
                                     </IconButton>
                                 </Tooltip>
                             </Stack>

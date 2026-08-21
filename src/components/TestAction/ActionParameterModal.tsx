@@ -270,7 +270,7 @@ export default function ActionParameterModal({
                                                     size="small"
                                                     onClick={() => handleDelete(param.id)}
                                                 >
-                                                    <DeleteIcon />
+                                                    <DeleteIcon sx={{ fontSize: 18 }} />
                                                 </IconButton>
                                             </TableCell>
                                         </TableRow>

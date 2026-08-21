@@ -215,10 +215,11 @@ export default function LocatorToolBoxPanel({ locators, onLocatorDelete }: Locat
                                 </Typography>
                                 <IconButton
                                     size="small"
+                                    color="error"
                                     onClick={(e) => handleDeleteClick(locator.locatorName, e)}
-                                    sx={{ p: '4px', '&:hover': { backgroundColor: 'rgba(239, 68, 68, 0.08)', color: '#ef4444' } }}
+                                    sx={{ p: '4px', '&:hover': { backgroundColor: 'rgba(239, 68, 68, 0.08)' } }}
                                 >
-                                    <Delete sx={{ fontSize: '1rem' }} />
+                                    <Delete sx={{ fontSize: 18 }} />
                                 </IconButton>
                             </Box>
                         </AccordionSummary>
@@ -326,7 +327,7 @@ export default function LocatorToolBoxPanel({ locators, onLocatorDelete }: Locat
                                             }}
                                             size="small"
                                         >
-                                            <Delete sx={{ fontSize: '1rem' }} />
+                                            <Delete sx={{ fontSize: 18 }} />
                                         </IconButton>
                                     </Tooltip>
                                 </Box>

@@ -1,5 +1,5 @@
 import { Box, Typography, IconButton, Link, Tooltip, TextField, InputAdornment, Dialog, DialogTitle, DialogContent, DialogActions, Button } from '@mui/material';
-import { Add as AddIcon, Edit as EditIcon, Search as SearchIcon, ContentCopy as CloneIcon, DeleteOutline as DeleteIcon } from '@mui/icons-material';
+import { Add as AddIcon, Edit as EditIcon, Search as SearchIcon, ContentCopy as CloneIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import { useEffect, useMemo, useState } from 'react';
 import PaginationTable from '@/components/common/PaginationTable';
 import GlobalPropertyModal from '@/components/ResourcesModal/GlobalPropertyModal';
@@ -141,7 +141,7 @@ export default function GlobalProperties() {
         {isAdmin && (
           <Tooltip title="Delete" arrow>
             <IconButton size="small" color="error" onClick={() => { setDeleteRow(r); setOpenConfirmDelete(true); }} sx={{ p: '4px' }}>
-              <DeleteIcon sx={{ fontSize: '1.15rem' }} />
+              <DeleteIcon sx={{ fontSize: 18 }} />
             </IconButton>
           </Tooltip>
         )}

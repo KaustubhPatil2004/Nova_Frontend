@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
+import StepNumber from "./StepNumber";
 import { ExpandMore, ExpandLess, PlayCircleOutline, StopCircle, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
@@ -1169,32 +1170,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     "&:hover .play-icon": { display: "block" },
                 }}
             >
-                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
-                    <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                        <span
-                            className="step-text"
-                            style={{
-                                backgroundColor: "transparent",
-                                borderRadius: "0px",
-                                display: "revert-layer",
-                                width: "20px",
-                                height: "20px",
-                                alignContent: "center",
-                                flexDirection: "row",
-                                justifyContent: "center",
-                                alignItems: "center",
-                            }}
-                        >
-                            {step.number}.
-                        </span>
-
-                        <PlayCircleOutline
-                            className="play-icon"
-                            sx={{ fontSize: 16, color: "#1976d2", cursor: "pointer" }}
-                            onClick={sendStepToRunner(step)}
-                        />
-                    </Box>
-                </Tooltip>
+                <StepNumber
+                    number={step.number}
+                    isRunning={isRunning}
+                    onRun={sendStepToRunner(step)}
+                    executionResult={isStepExecuted ? stepExecutionResult : null}
+                />
 
                 {renderStepStatusIndicator(step, isRunning)}
 
@@ -1306,32 +1287,12 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     "&:hover .play-icon": { display: "block" },
                 }}
             >
-                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
-                    <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                        <span
-                            className="step-text"
-                            style={{
-                                backgroundColor: "transparent",
-                                borderRadius: "0px",
-                                display: "revert-layer",
-                                width: "20px",
-                                height: "20px",
-                                alignContent: "center",
-                                flexDirection: "row",
-                                justifyContent: "center",
-                                alignItems: "center",
-                            }}
-                        >
-                            {step.number}.
-                        </span>
-
-                        <PlayCircleOutline
-                            className="play-icon"
-                            sx={{ fontSize: 16, color: "#1976d2", cursor: "pointer" }}
-                            onClick={sendStepToRunner(step)}
-                        />
-                    </Box>
-                </Tooltip >
+                <StepNumber
+                    number={step.number}
+                    isRunning={isRunning}
+                    onRun={sendStepToRunner(step)}
+                    executionResult={isStepExecuted ? stepExecutionResult : null}
+                />
 
                 {renderStepStatusIndicator(step, isRunning)}
 

@@ -148,7 +148,7 @@ export function AddActionStepModal({
     }
 
     return (
-        <Dialog open={open} maxWidth="sm" fullWidth>
+        <Dialog open={open} maxWidth="sm" fullWidth transitionDuration={0}>
             <DialogContent sx={{ pt: 2 }}>
                 <Stack spacing={2}>
                     {/* Locator name */}
@@ -166,7 +166,7 @@ export function AddActionStepModal({
                             disabled={isSavedLocator}
                             onChange={(e) => setName(e.target.value)}
                             InputProps={{
-                                sx: { fontSize: 15, fontWeight: 600 }
+                                sx: { fontSize: 15, fontWeight: 600, caretColor: '#1a202c' }
                             }}
                         />
                         <Typography fontSize={11} color="error.main" sx={{ mt: 0.5 }}>

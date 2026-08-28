@@ -16,3 +16,9 @@ export interface ErrorDetails{
     errorMessage:string;
     screenshotBase64?:string;
 }
+
+export interface ExecutionTrendDay {
+    day: string;
+    passed: number;
+    failed: number;
+}

@@ -244,6 +244,7 @@ export default function EditTestAction() {
                                 runStep={runStep}
                                 stepExecutionResult={stepExecutionResult}
                                 newActionStep={newStepAction}
+                                connectionStatus={connectionStatus}
                             />
                         </Panel>
                         <PanelResizeHandle style={{ height: "5px", background: "#e2e8f0", cursor: "row-resize", transition: 'background-color 0.2s' }} />

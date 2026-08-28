@@ -45,7 +45,14 @@ export default function GlobalPropertyModal({
         if (source) {
             setGlobalProperty(source.globalProperty);
             setAppEnvironment(source.appEnvironment);
-            setValue(source.value);
+            // The list endpoint never sends a protected property's real value, only the display
+            // mask '••••••' — editing relies on that mask meaning "leave the stored secret
+            // unchanged" (see GlobalProperties.handleSave), but a clone creates a brand-new record
+            // with nothing to fall back to, so carrying the mask forward here would save it as the
+            // clone's literal (blank, after that same handleSave strips it) secret. Force the user
+            // to supply a real value for a protected clone instead.
+            const isProtectedClone = !editData && !!cloneData && source.isProtected;
+            setValue(isProtectedClone ? '' : source.value);
             setIsProtected(source.isProtected);
         } else {
             setGlobalProperty('');
@@ -105,6 +112,11 @@ export default function GlobalPropertyModal({
                         onChange={(e) => setValue(e.target.value)}
                         required
                         fullWidth
+                        helperText={
+                            !editData && !!cloneData && isProtected
+                                ? "This property is protected — its value isn't copied. Enter a new one."
+                                : undefined
+                        }
                     />
                     <FormControlLabel
                         control={

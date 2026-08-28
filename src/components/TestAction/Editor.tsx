@@ -55,9 +55,15 @@ interface EditorProps {
     runStep: (step: any, testActionParameter: any) => void;
     stepExecutionResult?: StepExecutionResult | null;
     newActionStep?: actionSteps;
+    // Gates step execution below — undefined (page doesn't track it) is treated as connected so
+    // callers that don't pass this prop keep today's behavior.
+    connectionStatus?: 'connecting' | 'connected' | 'disconnected';
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
+/** Only "Go to URL" can run without a connected browser session (matches EditTestAction's banner copy). */
+const GO_TO_URL_ACTION_ID = 'NAV_001';
+
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep, connectionStatus }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -338,8 +344,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const sendStepToRunner = (step: EditorStep) => () => {
         if (runAllStatus !== 'idle') return; // ignore single-step clicks while a Run All is running/paused
         const serialisedSteps: any = serializeSteps(steps);
-        setRunningStepId(step.id);
         const serialisedStep: any = getStepFromSerializedSteps(step.number, serialisedSteps);
+        // Without a connected browser session, nothing but "Go to URL" ever gets a WebSocket
+        // response — the step would otherwise sit in the "running" state forever, since single-step
+        // execution has no timeout (unlike Run All's waitForStepResult).
+        if (connectionStatus && connectionStatus !== 'connected' && serialisedStep?.actionId !== GO_TO_URL_ACTION_ID) {
+            toast.error('Browser session is not connected. Please connect the browser before running this step.');
+            return;
+        }
+        setRunningStepId(step.id);
         if (actionParamterForStepRunner.length === 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
             setAddParameterModalOpen(true);
             setRunningStepId(null);
@@ -458,6 +471,10 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     // by reusing the existing per-step runner (runStep) and its WebSocket-driven result stream.
     const handleRunAll = () => {
         if (runAllStatus !== 'idle') return; // one execution instance at a time
+        if (connectionStatus && connectionStatus !== 'connected') {
+            toast.error('Browser session is not connected. Please connect the browser before running steps.');
+            return;
+        }
 
         const serialisedSteps: any[] = serializeSteps(steps);
         if (!serialisedSteps || serialisedSteps.length === 0) {

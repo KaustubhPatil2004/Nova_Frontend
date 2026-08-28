@@ -7,10 +7,13 @@ import {
   useTheme,
   Tooltip,
 } from '@mui/material';
+import { useLocation } from 'react-router-dom';
 
 export interface MenuItem {
   text: string;
   icon: React.ReactElement;
+  /** Route this item navigates to — compared against the current URL to highlight it as active. */
+  path?: string;
   subItems?: MenuItem[];
   shortText?: string;
   onClick?: () => void;
@@ -27,6 +30,8 @@ interface SidebarMenuItemProps {
 
 export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = false }: SidebarMenuItemProps) {
   const theme = useTheme();
+  const location = useLocation();
+  const isActive = !!item.path && (location.pathname === item.path || location.pathname.startsWith(`${item.path}/`));
 
   const handleClick = () => {
     if (item.onClick) {
@@ -83,6 +88,7 @@ export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = 
   const buttonContent = (
     <ListItemButton
       onClick={handleClick}
+      selected={isActive}
       data-guide-id={item.guideId}
       sx={{
         minHeight: isSubItem ? 40 : 48, // Fixed consistent heights
@@ -104,6 +110,12 @@ export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = 
         },
         '&:active': {
           backgroundColor: theme.palette.primary.main + '25',
+        },
+        '&.Mui-selected': {
+          backgroundColor: theme.palette.primary.main + '1F',
+        },
+        '&.Mui-selected:hover': {
+          backgroundColor: theme.palette.primary.main + '2A',
         },
       }}
     >
@@ -133,8 +145,10 @@ export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = 
           m: 0,
           '& .MuiListItemText-primary': {
             fontSize: isSubItem ? '0.75rem' : '0.8rem',
-            fontWeight: isSubItem ? 400 : 500,
-            color: isSubItem ? theme.palette.text.secondary : theme.palette.text.primary,
+            fontWeight: isActive ? 700 : (isSubItem ? 400 : 500),
+            color: isActive
+              ? theme.palette.primary.main
+              : (isSubItem ? theme.palette.text.secondary : theme.palette.text.primary),
             whiteSpace: 'nowrap',
             textAlign: isExpanded ? 'left' : 'center',
           },
@@ -147,8 +161,10 @@ export default function SidebarMenuItem({ item, isSubItem = false, isExpanded = 
           variant="caption"
           sx={{
             fontSize: '0.6rem',
-            fontWeight: 500,
-            color: isSubItem ? theme.palette.text.secondary : theme.palette.text.primary,
+            fontWeight: isActive ? 700 : 500,
+            color: isActive
+              ? theme.palette.primary.main
+              : (isSubItem ? theme.palette.text.secondary : theme.palette.text.primary),
             textAlign: 'center',
             lineHeight: 1,
             mt: 0.2,

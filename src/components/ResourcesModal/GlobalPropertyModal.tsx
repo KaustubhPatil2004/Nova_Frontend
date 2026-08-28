@@ -9,6 +9,7 @@ import {
     Box,
     Checkbox,
     FormControlLabel,
+    Autocomplete,
 } from '@mui/material';
 import { useEffect, useState } from 'react';
 
@@ -18,13 +19,19 @@ interface Props {
     onClose: () => void;
     onSave: (data: GlobalProperty, isEdit: boolean) => void;
     editData?: GlobalProperty | null;
+    // When set (and editData is null), the dialog opens pre-filled for CLONE — save creates a NEW record.
+    cloneData?: GlobalProperty | null;
+    // Existing App Environments (from already-loaded global properties) offered as suggestions.
+    environmentOptions?: string[];
 }
 
 export default function GlobalPropertyModal({
     open,
     onClose,
     onSave,
-    editData
+    editData,
+    cloneData,
+    environmentOptions = []
 }: Props) {
     const [globalProperty, setGlobalProperty] = useState('');
     const [appEnvironment, setAppEnvironment] = useState('');
@@ -33,18 +40,27 @@ export default function GlobalPropertyModal({
 
 
     useEffect(() => {
-        if (editData) {
-            setGlobalProperty(editData.globalProperty);
-            setAppEnvironment(editData.appEnvironment);
-            setValue(editData.value);
-            setIsProtected(editData.isProtected);
+        // Pre-fill from editData (edit) or cloneData (clone). Clone keeps create semantics (no id).
+        const source = editData ?? cloneData;
+        if (source) {
+            setGlobalProperty(source.globalProperty);
+            setAppEnvironment(source.appEnvironment);
+            // The list endpoint never sends a protected property's real value, only the display
+            // mask '••••••' — editing relies on that mask meaning "leave the stored secret
+            // unchanged" (see GlobalProperties.handleSave), but a clone creates a brand-new record
+            // with nothing to fall back to, so carrying the mask forward here would save it as the
+            // clone's literal (blank, after that same handleSave strips it) secret. Force the user
+            // to supply a real value for a protected clone instead.
+            const isProtectedClone = !editData && !!cloneData && source.isProtected;
+            setValue(isProtectedClone ? '' : source.value);
+            setIsProtected(source.isProtected);
         } else {
             setGlobalProperty('');
             setAppEnvironment('');
             setValue('');
             setIsProtected(false);
         }
-    }, [editData]);
+    }, [editData, cloneData]);
 
 
 
@@ -75,12 +91,20 @@ export default function GlobalPropertyModal({
                         required
                         fullWidth
                     />
-                    <TextField
-                        label="App Environment"
+                    <Autocomplete
+                        freeSolo
+                        options={environmentOptions}
                         value={appEnvironment}
-                        onChange={(e) => setAppEnvironment(e.target.value)}
-                        required
-                        fullWidth
+                        onChange={(_, newValue) => setAppEnvironment(newValue ?? '')}
+                        onInputChange={(_, newInputValue) => setAppEnvironment(newInputValue)}
+                        renderInput={(params) => (
+                            <TextField
+                                {...params}
+                                label="App Environment"
+                                required
+                                fullWidth
+                            />
+                        )}
                     />
                     <TextField
                         label="Value"
@@ -88,6 +112,11 @@ export default function GlobalPropertyModal({
                         onChange={(e) => setValue(e.target.value)}
                         required
                         fullWidth
+                        helperText={
+                            !editData && !!cloneData && isProtected
+                                ? "This property is protected — its value isn't copied. Enter a new one."
+                                : undefined
+                        }
                     />
                     <FormControlLabel
                         control={

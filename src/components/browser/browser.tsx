@@ -114,6 +114,8 @@ export function Browser({
     const [locatorData, setLocatorData] = useState<LocatorData>({} as LocatorData);
     const [isSavedLocator, setIsSavedLocator] = useState<boolean>(false);
     const [addActionModalErrorMessage, setAddActionModalErrorMessage] = useState<string>('');
+    const [isDuplicateLocatorName, setIsDuplicateLocatorName] = useState<boolean>(false);
+    const [isSavingLocator, setIsSavingLocator] = useState<boolean>(false);
 
     const frameCountRef = useRef(0);
     const lastFrameTimeRef = useRef(Date.now());
@@ -141,31 +143,6 @@ export function Browser({
         { label: 'Mobile (390x844)', width: 390, height: 844 },
         { label: 'Small Desktop (1200x800)', width: 1200, height: 800 }
     ];
-
-    useEffect(() => {
-        const canvas = canvasRef.current;
-        if (canvas) {
-            const ctx = canvas.getContext('2d', {
-                alpha: false,
-                desynchronized: true,
-                willReadFrequently: false,
-                powerPreference: 'high-performance'
-            }) as CanvasRenderingContext2D | null;
-
-            if (ctx) {
-                ctxRef.current = ctx;
-                ctx.imageSmoothingEnabled = false;
-                ctx.globalCompositeOperation = 'source-over';
-                resizeCanvas(canvasWidth, canvasHeight);
-            }
-        }
-    }, [canvasWidth, canvasHeight]);
-
-    useEffect(() => {
-        if (canvasRef.current && ctxRef.current) {
-            resizeCanvas(canvasWidth, canvasHeight);
-        }
-    }, []);
 
     useEffect(() => {
         if (executeTestCase) {
@@ -388,10 +365,6 @@ export function Browser({
                         // now safe to send runStep/canvasResize/etc. without them being dropped.
                         updateConnectionStatus('connected');
                         setIsLoading(false);
-                        setTimeout(() => {
-                            resizeCanvas(canvasWidth, canvasHeight);
-                            sendMessage({ type: 'canvasResize', width: canvasWidth, height: canvasHeight });
-                        }, 100);
                         if (testCaseId) {
                             if (executeActionIdRef.current) {
                                 const updatedParameters = executeActionIdRef.current.parameters.map(param => {
@@ -424,6 +397,12 @@ export function Browser({
                     case 'pageClosed':
                         setActivePageId(message.activePageId);
                         setNewPages(message.pages);
+                        break;
+                    case 'viewportChanged':
+                        // Pushed by the backend after a Viewport action step (Switch to Mobile/Desktop
+                        // View) runs, so the canvas tracks a resolution change the user didn't trigger
+                        // interactively themselves.
+                        resizeCanvas(message.width, message.height);
                         break;
                     case 'locatorData':
                         setShowAddLocatorModal(true);
@@ -534,6 +513,32 @@ export function Browser({
         setCanvasHeight(height);
     }, [sendMessage]);
 
+    // The canvas only exists in the DOM while connectionStatus === 'connected' (see the ternary in
+    // the render below), so 2D-context setup can't be driven off a canvasWidth/canvasHeight change
+    // — by the time the canvas actually mounts, those values have often already settled from the
+    // pre-connect preset-size call, so nothing would fire the setup again. A ref callback instead
+    // fires exactly when the element itself is attached (and again with null on unmount), which is
+    // the correct signal here regardless of whether the size happened to change at the same time.
+    const attachCanvasRef = useCallback((node: HTMLCanvasElement | null) => {
+        canvasRef.current = node;
+        if (!node) {
+            ctxRef.current = null;
+            return;
+        }
+        const ctx = node.getContext('2d', {
+            alpha: false,
+            desynchronized: true,
+            willReadFrequently: false,
+            powerPreference: 'high-performance'
+        }) as CanvasRenderingContext2D | null;
+        if (ctx) {
+            ctxRef.current = ctx;
+            ctx.imageSmoothingEnabled = false;
+            ctx.globalCompositeOperation = 'source-over';
+            resizeCanvas(canvasWidth, canvasHeight);
+        }
+    }, [canvasWidth, canvasHeight, resizeCanvas]);
+
     const getActualCoordinates = useCallback((e: React.MouseEvent<HTMLCanvasElement>): CanvasCoordinates => {
         const canvas = canvasRef.current;
         if (!canvas) return { x: 0, y: 0 };
@@ -635,32 +640,7 @@ export function Browser({
         sendMessage({ type: 'switchPage', pageId });
     };
 
-    const onAddStepHandler = async (data: BrowserStepData) => {
-        const updatedLocatorData = structuredClone(locatorData);
-        updatedLocatorData.locatorName = data.name;
-        const sourceLocators = locatorData.locators || [];
-        updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
-
-        if (!data.isSavedLocator) {
-            try {
-                const response = await addLocator(currentContext, updatedLocatorData);
-                if (response.status >= 400) {
-                    setAddActionModalErrorMessage("Failed to save locator: " + (response.data.message || 'Unknown error'));
-                    return;
-                }
-
-                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
-                // Pass the fully updated locator array that came back from your express/nest API response
-                if (onLocatorsRefreshed) {
-                    onLocatorsRefreshed([]);
-                }
-
-            } catch (error) {
-                toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
-                return;
-            }
-        }
-
+    const finalizeStepAdd = (data: BrowserStepData) => {
         let actionParamters: any[] = [];
         if (data.action?.parameters && data.action.parameters.findIndex(p => p.name === 'locator') > -1) {
             actionParamters.push({ name: "locator", type: "CUSTOM", value: data.name });
@@ -676,7 +656,74 @@ export function Browser({
         if (onAddStep) onAddStep(stepData);
         setShowAddLocatorModal(false);
         setAddActionModalErrorMessage('');
+        setIsDuplicateLocatorName(false);
         setLocatorData({} as LocatorData);
+    };
+
+    // Shared by both the normal save and the "replace existing" retry — always builds the
+    // locator payload from the modal's CURRENT name/selected-locators, never a stale snapshot
+    // from an earlier failed attempt, since the name field stays editable after an error.
+    const buildLocatorPayload = (data: BrowserStepData): LocatorData => {
+        const updatedLocatorData = structuredClone(locatorData);
+        updatedLocatorData.locatorName = data.name;
+        const sourceLocators = locatorData.locators || [];
+        updatedLocatorData.locators = sourceLocators.filter(l => data.locators.includes(l.locator));
+        return updatedLocatorData;
+    };
+
+    const onAddStepHandler = async (data: BrowserStepData) => {
+        if (isSavingLocator) return;
+
+        if (!data.isSavedLocator) {
+            setIsSavingLocator(true);
+            try {
+                const updatedLocatorData = buildLocatorPayload(data);
+                const response = await addLocator(currentContext, updatedLocatorData);
+                if (response.status >= 400) {
+                    const message = response.data?.message || 'Unknown error';
+                    // Mirror alt+click's in-page "Replace" flow for a name collision instead of
+                    // just dead-ending here — the user has to manually rename around it otherwise.
+                    setIsDuplicateLocatorName(message.toLowerCase().includes('already exists'));
+                    setAddActionModalErrorMessage("Failed to save locator: " + message);
+                    return;
+                }
+
+                // ✅ FIX: Force-refresh the local UI tree view state instantly upon modal confirmation
+                // Pass the fully updated locator array that came back from your express/nest API response
+                if (onLocatorsRefreshed) {
+                    onLocatorsRefreshed([]);
+                }
+
+            } catch (error) {
+                toast.error("Error while saving locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+                return;
+            } finally {
+                setIsSavingLocator(false);
+            }
+        }
+
+        finalizeStepAdd(data);
+    };
+
+    const handleReplaceLocator = async (data: BrowserStepData) => {
+        if (isSavingLocator) return;
+        setIsSavingLocator(true);
+        try {
+            const updatedLocatorData = buildLocatorPayload(data);
+            const response = await addLocator(currentContext, updatedLocatorData, true);
+            if (response.status >= 400) {
+                setAddActionModalErrorMessage("Failed to save locator: " + (response.data?.message || 'Unknown error'));
+                return;
+            }
+            if (onLocatorsRefreshed) {
+                onLocatorsRefreshed([]);
+            }
+            finalizeStepAdd(data);
+        } catch (error) {
+            toast.error("Error while replacing locator: " + (error instanceof Error ? error.message : 'Unknown error'));
+        } finally {
+            setIsSavingLocator(false);
+        }
     };
 
     return (
@@ -841,7 +888,7 @@ export function Browser({
             }}>
                 {connectionStatus === 'connected' ? (
                     <canvas
-                        ref={canvasRef}
+                        ref={attachCanvasRef}
                         onContextMenu={handleRightClick}
                         onClick={handleCanvasClick}
                         onMouseMove={handleCanvasMouseMove}
@@ -898,9 +945,17 @@ export function Browser({
                         data={{ ...locatorData, isSavedLocator }}
                         actions={testCommands}
                         onAdd={onAddStepHandler}
-                        onClose={() => { setShowAddLocatorModal(false); setAddActionModalErrorMessage(''); setLocatorData({} as LocatorData); }}
+                        onClose={() => {
+                            setShowAddLocatorModal(false);
+                            setAddActionModalErrorMessage('');
+                            setIsDuplicateLocatorName(false);
+                            setLocatorData({} as LocatorData);
+                        }}
                         errorMessage={addActionModalErrorMessage}
                         locatorFingerprint={locatorData.fingerprint}
+                        showReplaceOption={isDuplicateLocatorName}
+                        onReplace={handleReplaceLocator}
+                        isSaving={isSavingLocator}
                     />
                 )}
             </Box>

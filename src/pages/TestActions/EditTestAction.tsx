@@ -30,6 +30,9 @@ export default function EditTestAction() {
     const [browserUrl, setBrowserUrl] = useState('');
     const [browserContext, setBrowserContext] = useState('');
     const [autoConnectBrowser] = useState(false);
+    // Live browser/WebSocket connection state (reused from the Browser's onConnectionChange) — drives
+    // the disconnected warning banner; clears automatically once the session reconnects.
+    const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected'>('disconnected');
 
     const contextFromUrl = searchParams.get('context');
 
@@ -164,6 +167,7 @@ export default function EditTestAction() {
 
     const handleConnectionChange = (status: 'connecting' | 'connected' | 'disconnected') => {
         console.log('Browser connection status:', status);
+        setConnectionStatus(status);
     };
 
     const runStep = async (step: any, testActionParameter: any) => {
@@ -210,7 +214,15 @@ export default function EditTestAction() {
     }
 
     return (
-        <div style={{ height: "98vh" }}>
+        <div style={{ height: "98vh", display: "flex", flexDirection: "column" }}>
+            {/* Warning banner shown while the browser/WebSocket session is not connected. It disappears
+                automatically once the Browser reports 'connected'. "Go To URL" is not blocked. */}
+            {connectionStatus !== 'connected' && (
+                <Alert severity="warning" sx={{ borderRadius: 0, py: 0.5, alignItems: 'center' }}>
+                    Browser session is not connected. Please connect the browser before executing actions other than "Go To URL".
+                </Alert>
+            )}
+            <div style={{ flex: 1, minHeight: 0 }}>
             <PanelGroup direction="horizontal">
                 <Panel defaultSize={72} minSize={30}>
                     <PanelGroup direction="vertical">
@@ -232,6 +244,7 @@ export default function EditTestAction() {
                                 runStep={runStep}
                                 stepExecutionResult={stepExecutionResult}
                                 newActionStep={newStepAction}
+                                connectionStatus={connectionStatus}
                             />
                         </Panel>
                         <PanelResizeHandle style={{ height: "5px", background: "#e2e8f0", cursor: "row-resize", transition: 'background-color 0.2s' }} />
@@ -295,6 +308,7 @@ export default function EditTestAction() {
                     />
                 </Panel>
             </PanelGroup>
+            </div>
         </div>
     );
 }

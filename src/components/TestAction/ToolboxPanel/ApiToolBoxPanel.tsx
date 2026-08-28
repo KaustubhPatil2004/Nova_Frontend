@@ -180,17 +180,13 @@ export default function ApiToolBoxPanel({ apis, actionParameters, onApiUpdate }:
                         </IconButton>
                         <IconButton
                             size="small"
+                            color="error"
                             onClick={(e) => {
                                 e.stopPropagation();
                                 handleDeleteClick(api);
                             }}
-                            sx={{
-                                ":hover":{
-                                    color: "error.main"
-                                }
-                            }}
                         >
-                            <Delete fontSize="small" />
+                            <Delete sx={{ fontSize: 18 }} />
                         </IconButton>
                     </Box>
                 ))}

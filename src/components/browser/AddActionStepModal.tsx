@@ -30,7 +30,10 @@ type Props = {
     };
     actions: TestCommands[];
     errorMessage: string;
-    locatorFingerprint?: LocatorFingerprint
+    locatorFingerprint?: LocatorFingerprint;
+    showReplaceOption?: boolean;
+    onReplace?: (data: BrowserStepData) => void;
+    isSaving?: boolean;
 };
 
 export function AddActionStepModal({
@@ -40,7 +43,10 @@ export function AddActionStepModal({
     data,
     actions,
     errorMessage,
-    locatorFingerprint
+    locatorFingerprint,
+    showReplaceOption = false,
+    onReplace,
+    isSaving = false
 }: Props) {
     const { locatorName = "", locators = [], isSavedLocator = false } = data || {};
 
@@ -142,7 +148,7 @@ export function AddActionStepModal({
     }
 
     return (
-        <Dialog open={open} maxWidth="sm" fullWidth>
+        <Dialog open={open} maxWidth="sm" fullWidth transitionDuration={0}>
             <DialogContent sx={{ pt: 2 }}>
                 <Stack spacing={2}>
                     {/* Locator name */}
@@ -160,7 +166,7 @@ export function AddActionStepModal({
                             disabled={isSavedLocator}
                             onChange={(e) => setName(e.target.value)}
                             InputProps={{
-                                sx: { fontSize: 15, fontWeight: 600 }
+                                sx: { fontSize: 15, fontWeight: 600, caretColor: '#1a202c' }
                             }}
                         />
                         <Typography fontSize={11} color="error.main" sx={{ mt: 0.5 }}>
@@ -308,10 +314,28 @@ export function AddActionStepModal({
                 <Button size="small" onClick={onClose}>
                     Cancel
                 </Button>
+                {showReplaceOption && (
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        color="warning"
+                        disabled={isSaving}
+                        onClick={() =>
+                            onReplace?.({
+                                name,
+                                action: selectedAction,
+                                locators: selectedLocators,
+                                isSavedLocator: isSavedLocator
+                            })
+                        }
+                    >
+                        Replace Existing
+                    </Button>
+                )}
                 <Button
                     size="small"
                     variant="contained"
-                    disabled={!selectedAction}
+                    disabled={!selectedAction || isSaving}
                     onClick={() =>
                         onAdd({
                             name,

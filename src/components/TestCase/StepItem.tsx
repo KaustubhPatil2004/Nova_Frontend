@@ -1,5 +1,5 @@
 import { Box, Typography, IconButton, Button, CircularProgress } from "@mui/material";
-import { DeleteOutline, EditOutlined, PlayArrowRounded, DragIndicatorRounded } from "@mui/icons-material";
+import { Delete, EditOutlined, PlayArrowRounded, DragIndicatorRounded } from "@mui/icons-material";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { StepItemType } from "@/types/testCase.types";
@@ -164,8 +164,8 @@ export default function StepItem({
             <IconButton size="small" onClick={() => onUpdateStepHandler(step)} sx={{ color: "#475569", p: "4px", "&:hover": { backgroundColor: "#e2e8f0" } }}>
               <EditOutlined sx={{ fontSize: "1.05rem" }} />
             </IconButton>
-            <IconButton size="small" onClick={() => handleDeleteAction(step)} sx={{ color: "#ef4444", p: "4px", "&:hover": { backgroundColor: "rgba(239, 68, 68, 0.06)" } }}>
-              <DeleteOutline sx={{ fontSize: "1.05rem" }} />
+            <IconButton size="small" color="error" onClick={() => handleDeleteAction(step)} sx={{ p: "4px", "&:hover": { backgroundColor: "rgba(239, 68, 68, 0.06)" } }}>
+              <Delete sx={{ fontSize: 18 }} />
             </IconButton>
           </Box>
         </Box>

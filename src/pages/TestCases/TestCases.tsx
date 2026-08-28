@@ -1,4 +1,4 @@
-import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link } from '@mui/material';
+import { Box, Typography, IconButton, Dialog, DialogTitle, DialogContent, DialogActions, Button, Link, Tooltip } from '@mui/material';
 import { Assessment, CopyAllRounded, Delete, PlayArrow, Stop } from '@mui/icons-material';
 import PaginationTable from '@/components/common/PaginationTable';
 import { useNavigate } from 'react-router-dom';
@@ -24,6 +24,7 @@ interface EditTestCaseProp {
 export default function TestCases() {
   const [rows, setRows] = useState<any[]>([]);
   const [oldData, setOldData] = useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
   const navigate = useNavigate();
 
   const renderStatusBadge = (statusStr: string) => {
@@ -70,14 +71,19 @@ export default function TestCases() {
 
   const filteredHeaders = headers.filter((h: any) => h.headerName !== 'Id');
 
-  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const searchTerm = event.target.value.toLowerCase();
-    const filteredRows = oldData.filter(row =>
-      (row['rawName'] || '').toLowerCase().includes(searchTerm) ||
-      (row['Id'] || '').toLowerCase().includes(searchTerm) ||
-      row['Status'].props.children.toLowerCase().includes(searchTerm)
+  const filterRowsByTerm = (data: any[], term: string) => {
+    if (!term) return data;
+    return data.filter(row =>
+      (row['rawName'] || '').toLowerCase().includes(term) ||
+      (row['Id'] || '').toLowerCase().includes(term) ||
+      row['Status'].props.children.toLowerCase().includes(term)
     );
-    setRows(filteredRows);
+  };
+
+  const handleSearchOnChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const term = event.target.value.toLowerCase();
+    setSearchTerm(term);
+    setRows(filterRowsByTerm(oldData, term));
   };
 
   const fetchTestCases = async () => {
@@ -167,7 +173,7 @@ export default function TestCases() {
         };
       });
       setOldData(formattedRows);
-      setRows(formattedRows);
+      setRows(filterRowsByTerm(formattedRows, searchTerm));
     } catch (error) {
       console.error("Error fetching workflows:", error);
       toast.error("Failed to fetch workflows.");
@@ -265,12 +271,16 @@ function EditTestCase({ testCaseData, onRefresh, onDeleteSuccess }: EditTestCase
   return (
     <>
       <Box onClick={(e) => e.stopPropagation()} display="flex" flexDirection="row" flexWrap="nowrap" justifyContent="center" alignItems="center" sx={{ gap: 0.5 }}>
-        <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b', p: '4px' }}>
-          <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
-        </IconButton>
-        <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error" sx={{ p: '4px' }}>
-          <Delete sx={{ fontSize: '1.15rem' }} />
-        </IconButton>
+        <Tooltip title="Clone Workflow" arrow>
+          <IconButton onClick={(e) => { e.stopPropagation(); setOpenCloneModal(true); }} size="small" sx={{ color: '#64748b', p: '4px' }}>
+            <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Delete Workflow" arrow>
+          <IconButton onClick={(e) => { e.stopPropagation(); setOpenConfirmDelete(true); }} size="small" color="error" sx={{ p: '4px' }}>
+            <Delete sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
 
         <CloneTestCaseModal
           open={openCloneModal}

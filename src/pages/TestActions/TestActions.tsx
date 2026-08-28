@@ -197,7 +197,7 @@ function EditAction({ actionData, onRefresh, onDelete }: EditActionProp) {
           <CopyAllRounded sx={{ fontSize: '1.15rem' }} />
         </IconButton>
         <IconButton size="small" color="error" sx={{ p: '4px' }} onClick={handleDeleteClick}>
-          <Delete sx={{ fontSize: '1.15rem' }} />
+          <Delete sx={{ fontSize: 18 }} />
         </IconButton>
 
         <CloneActionModal open={openCloneModal} onClose={() => setOpenCloneModal(false)} actionData={actionData} onSave={handleCloneSave} />

@@ -1,7 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
-import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, CircularProgress, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
+import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
+import StepNumber from "./StepNumber";
 import { ExpandMore, ExpandLess, PlayCircleOutline, StopCircle, DragIndicator, UploadFile, AddCircleOutline, Settings, Search, Close } from "@mui/icons-material";
 import { actionSteps, Locators, Parameter, TestCommands, EditorStep, StatementType, StatementBlock, StepParameter, StatementCondition, LoopConfig, ConditionAction, ComparisonOperator, StepExecutionResult } from "@/types/testAction.types";
 import { AutoWidthInput } from "../common/AutoWidthInput";
@@ -54,9 +55,15 @@ interface EditorProps {
     runStep: (step: any, testActionParameter: any) => void;
     stepExecutionResult?: StepExecutionResult | null;
     newActionStep?: actionSteps;
+    // Gates step execution below — undefined (page doesn't track it) is treated as connected so
+    // callers that don't pass this prop keep today's behavior.
+    connectionStatus?: 'connecting' | 'connected' | 'disconnected';
 }
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep }: EditorProps) {
+/** Only "Go to URL" can run without a connected browser session (matches EditTestAction's banner copy). */
+const GO_TO_URL_ACTION_ID = 'NAV_001';
+
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep, connectionStatus }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -234,9 +241,14 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             setRunningStepId(null);
             setSteps(prev => prev.map(step => {
                 if (step.number === stepExecutionResult.stepOrder) {
+                    // success -> passed; failure WITH an error -> failed; failure WITHOUT an error is a
+                    // conditional skip (IF/WHILE false), not a failure -> skipped.
+                    const status: 'success' | 'error' | 'skipped' = stepExecutionResult.success
+                        ? 'success'
+                        : (stepExecutionResult.error ? 'error' : 'skipped');
                     return {
                         ...step,
-                        executionStatus: stepExecutionResult.success ? 'success' : 'error',
+                        executionStatus: status,
                         executionError: stepExecutionResult.error
                     };
                 }
@@ -332,8 +344,15 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const sendStepToRunner = (step: EditorStep) => () => {
         if (runAllStatus !== 'idle') return; // ignore single-step clicks while a Run All is running/paused
         const serialisedSteps: any = serializeSteps(steps);
-        setRunningStepId(step.id);
         const serialisedStep: any = getStepFromSerializedSteps(step.number, serialisedSteps);
+        // Without a connected browser session, nothing but "Go to URL" ever gets a WebSocket
+        // response — the step would otherwise sit in the "running" state forever, since single-step
+        // execution has no timeout (unlike Run All's waitForStepResult).
+        if (connectionStatus && connectionStatus !== 'connected' && serialisedStep?.actionId !== GO_TO_URL_ACTION_ID) {
+            toast.error('Browser session is not connected. Please connect the browser before running this step.');
+            return;
+        }
+        setRunningStepId(step.id);
         if (actionParamterForStepRunner.length === 0 && actionParameters && actionParameters.length > 0 && actionParameters.some(p => p.paramType === 'input')) {
             setAddParameterModalOpen(true);
             setRunningStepId(null);
@@ -417,7 +436,13 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
 
             if (runId !== runIdRef.current) return; // cancelled while the step was in flight
 
-            if (!result.success) {
+            // A conditional block (IF/WHILE) whose condition is FALSE reports success=false with NO
+            // error — the executor skipped its body, it is NOT a failure. Mirror the backend guard
+            // (`!success && (not a STATEMENT || has error)`): halt only on a real error, otherwise
+            // continue with the next step after the block. This is what keeps steps 5, 6 running when
+            // an IF is false, and handles nested/consecutive conditionals correctly.
+            const isRealFailure = !result.success && !!result.error;
+            if (isRealFailure) {
                 const detail = result.error
                     ? `: ${typeof result.error === 'string' ? result.error : JSON.stringify(result.error)}`
                     : '';
@@ -446,6 +471,10 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     // by reusing the existing per-step runner (runStep) and its WebSocket-driven result stream.
     const handleRunAll = () => {
         if (runAllStatus !== 'idle') return; // one execution instance at a time
+        if (connectionStatus && connectionStatus !== 'connected') {
+            toast.error('Browser session is not connected. Please connect the browser before running steps.');
+            return;
+        }
 
         const serialisedSteps: any[] = serializeSteps(steps);
         if (!serialisedSteps || serialisedSteps.length === 0) {
@@ -904,7 +933,10 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                 const currentStep = steps[idx];
                 if (!currentStep.text?.trim() && currentStep.depth > 0) {
                     e.preventDefault();
-                    insertNewStep(idx + 1, currentStep.depth - 1);
+                    // Exit the conditional block by DEDENTING this empty step one level (out of the
+                    // block) rather than inserting a new one. Previously this created a fresh parent
+                    // step while the current empty step stayed, leaving a stray blank step to delete.
+                    setSteps(prev => prev.map((s, i) => (i === idx ? { ...s, depth: Math.max(0, s.depth - 1) } : s)));
                     return;
                 }
             }
@@ -1153,41 +1185,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     "& .play-icon": { display: "none" },
                     "&:hover .step-text": { display: "none" },
                     "&:hover .play-icon": { display: "block" },
-                    "& .loading-icon": { display: isRunning ? "block" : "none" }
                 }}
             >
-                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
-                    <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                        <span
-                            className="step-text"
-                            style={{
-                                backgroundColor: isStepExecuted ? (stepExecutionResult.success ? "#b2f3aeff" : "#f3b2b2ff") : "transparent",
-                                borderRadius: isStepExecuted ? "40px" : "0px",
-                                display: isStepExecuted ? "flex" : "revert-layer",
-                                width: "20px",
-                                height: "20px",
-                                alignContent: "center",
-                                flexDirection: "row",
-                                justifyContent: "center",
-                                alignItems: "center",
-                            }}
-                        >
-                            {step.number}.
-                        </span>
+                <StepNumber
+                    number={step.number}
+                    isRunning={isRunning}
+                    onRun={sendStepToRunner(step)}
+                    executionResult={isStepExecuted ? stepExecutionResult : null}
+                />
 
-                        <PlayCircleOutline
-                            className="play-icon"
-                            sx={{ fontSize: 16, color: "#1976d2", cursor: "pointer" }}
-                            onClick={sendStepToRunner(step)}
-                        />
-
-                        <CircularProgress
-                            className="loading-icon"
-                            size={16}
-                            sx={{ color: "#1976d2", display: isRunning ? "block" : "none" }}
-                        />
-                    </Box>
-                </Tooltip>
+                {renderStepStatusIndicator(step, isRunning)}
 
                 <Typography
                     sx={{
@@ -1232,6 +1239,39 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         }
     }, [highlightIndex, showSuggestions]);
 
+    // Live per-step execution indicator shown beside the step number: ✅ passed / ❌ failed /
+    // ⏭ skipped, from execution events. While a step is running, the step number stays visually
+    // stable — no animated indicator here; execution progress is shown in the Execution Console.
+    const renderStepStatusIndicator = (step: EditorStep, isRunning: boolean) => {
+        if (isRunning) return null;
+        const status = step.executionStatus;
+        if (!status) return null;
+        // Rounded green check (matches the requested icon) — crisp inline SVG, no external asset.
+        const successCheck = (
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ display: 'block' }}>
+                <path d="M5 12.5l4.2 4.2L19 7" stroke="#5FB84E" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        );
+        // Bold red X (matches the requested icon) — crisp inline SVG, no external asset.
+        const failureCross = (
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ display: 'block' }}>
+                <path d="M6 6l12 12M18 6L6 18" stroke="#F51D1D" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+        );
+        const config: { icon: React.ReactNode; title: string; sx: object } = {
+            success: { icon: successCheck, title: 'Passed', sx: {} },
+            error: { icon: failureCross, title: 'Failed', sx: {} },
+            skipped: { icon: '⏭', title: 'Skipped', sx: { opacity: 0.55, filter: 'grayscale(1)' } },
+        }[status];
+        return (
+            <Tooltip title={config.title} arrow>
+                <Box component="span" sx={{ ml: 0.5, display: 'inline-flex', alignItems: 'center', fontSize: 13, lineHeight: 1, flexShrink: 0, ...config.sx }}>
+                    {config.icon}
+                </Box>
+            </Tooltip>
+        );
+    };
+
     const renderActionStep = (step: EditorStep, idx: number) => {
         const indentPx = step.depth * 24;
         const isRunning = runningStepId === step.id;
@@ -1262,40 +1302,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                     "& .play-icon": { display: "none" },
                     "&:hover .step-text": { display: "none" },
                     "&:hover .play-icon": { display: "block" },
-                    "& .loading-icon": { display: isRunning ? "block" : "none" }
                 }}
             >
-                <Tooltip title={isStepExecuted ? (stepExecutionResult.success ? "Step passed" : `Step failed with error: ${JSON.stringify(stepExecutionResult.error)}`) : "Execute step"} arrow>
-                    <Box className="step-number" sx={{ minWidth: 20, color: "#a5a5a5ff", fontSize: "13px", fontWeight: 500, pr: 1 }}>
-                        <span
-                            className="step-text"
-                            style={{
-                                backgroundColor: isStepExecuted ? (stepExecutionResult.success ? "#b2f3aeff" : "#f3b2b2ff") : "transparent",
-                                borderRadius: isStepExecuted ? "40px" : "0px",
-                                display: isStepExecuted ? "flex" : "revert-layer",
-                                width: "20px",
-                                height: "20px",
-                                alignContent: "center",
-                                flexDirection: "row",
-                                justifyContent: "center",
-                                alignItems: "center",
-                            }}
-                        >
-                            {step.number}.
-                        </span>
+                <StepNumber
+                    number={step.number}
+                    isRunning={isRunning}
+                    onRun={sendStepToRunner(step)}
+                    executionResult={isStepExecuted ? stepExecutionResult : null}
+                />
 
-                        <PlayCircleOutline
-                            className="play-icon"
-                            sx={{ fontSize: 16, color: "#1976d2", cursor: "pointer" }}
-                            onClick={sendStepToRunner(step)}
-                        />
-                        <CircularProgress
-                            className="loading-icon"
-                            size={16}
-                            sx={{ color: "#1976d2", display: isRunning ? "block" : "none" }}
-                        />
-                    </Box>
-                </Tooltip >
+                {renderStepStatusIndicator(step, isRunning)}
 
                 <Box
                     sx={{ flex: 1, display: "flex", flexWrap: "wrap", gap: 0 }}
@@ -1431,6 +1447,16 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         );
     };
 
+    // Subtle section header (divider · label · divider) between parameter categories in the
+    // "Select Parameter Value" list. Presentational only — not part of the RadioGroup selection.
+    const renderParamSectionHeader = (title: string) => (
+        <Box key={`section-${title}`} sx={{ display: "flex", alignItems: "center", gap: 1, px: 1, mt: 0.5, mb: 0.25 }}>
+            <Divider sx={{ flex: 1 }} />
+            <Typography sx={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", color: "text.secondary", textTransform: "uppercase" }}>{title}</Typography>
+            <Divider sx={{ flex: 1 }} />
+        </Box>
+    );
+
     return (
         <Paper elevation={3} sx={{ height: '100%', overflowY: 'auto', p: 2, pb: 0, display: 'flex', flexDirection: 'column' }}>
             <Box sx={{ display: "flex", mb: 0, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 1, pb: 1, width: "100%" }}>
@@ -1495,26 +1521,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         >
                             Parameters
                         </Button>
-                        {/* Single dynamic execution control: Run All (idle) <-> Stop (running).
-                            Label, icon, click handler and colour are all derived from runAllStatus. */}
-                        {(() => {
-                            const running = runAllStatus === 'running';
-                            const runControl = running
-                                ? { label: 'Stop', icon: <StopCircle sx={{ fontSize: '1rem !important' }} />, onClick: handleStopRunAll, bg: '#dc2626', bgHover: '#b91c1c' }
-                                : { label: 'Run All', icon: <PlayCircleOutline sx={{ fontSize: '1rem !important' }} />, onClick: handleRunAll, bg: '#2563eb', bgHover: '#1d4ed8' };
-                            return (
-                                <Button
-                                    variant="contained"
-                                    size="small"
-                                    startIcon={runControl.icon}
-                                    onClick={runControl.onClick}
-                                    aria-label={runControl.label}
-                                    sx={{ textTransform: "none", backgroundColor: runControl.bg, color: "#fff", height: "32px", minWidth: "104px", fontSize: '0.8rem', boxShadow: 'none', '&:hover': { backgroundColor: runControl.bgHover, boxShadow: 'none' } }}
-                                >
-                                    {runControl.label}
-                                </Button>
-                            );
-                        })()}
                     </Box>
 
                     {/* Right Split Action Group: Final State Actions */}
@@ -1535,6 +1541,27 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                 Save Action
                             </Typography>
                         </Button>
+
+                        {/* Single dynamic execution control: Run All (idle) <-> Stop (running).
+                            Label, icon, click handler and colour are all derived from runAllStatus. */}
+                        {(() => {
+                            const running = runAllStatus === 'running';
+                            const runControl = running
+                                ? { label: 'Stop', icon: <StopCircle sx={{ fontSize: '1rem !important' }} />, onClick: handleStopRunAll, bg: '#dc2626', bgHover: '#b91c1c' }
+                                : { label: 'Run All', icon: <PlayCircleOutline sx={{ fontSize: '1rem !important' }} />, onClick: handleRunAll, bg: '#2563eb', bgHover: '#1d4ed8' };
+                            return (
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    startIcon={runControl.icon}
+                                    onClick={runControl.onClick}
+                                    aria-label={runControl.label}
+                                    sx={{ textTransform: "none", backgroundColor: runControl.bg, color: "#fff", height: "32px", minWidth: "104px", fontSize: '0.8rem', boxShadow: 'none', '&:hover': { backgroundColor: runControl.bgHover, boxShadow: 'none' } }}
+                                >
+                                    {runControl.label}
+                                </Button>
+                            );
+                        })()}
 
                         <Button
                             variant="outlined"
@@ -1780,39 +1807,49 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         {(() => {
                             const q = paramSearch.trim().toLowerCase();
                             const matches = (s: string) => s.toLowerCase().includes(q);
-                            const rows: ReturnType<typeof renderParamOption>[] = [];
-                            // Display order: Local -> Input -> Output -> Global (presentation only).
-                            const paramTypeRank = (t?: string) => {
-                                switch (t) {
-                                    case 'local': return 0;
-                                    case 'input': return 1;
-                                    case 'inputoutput': return 2; // input/output hybrid grouped with Input
-                                    case 'output': return 3;
-                                    default: return 4;
-                                }
-                            };
-                            // 1. Local Variables — loop iterators (local scope) first.
+                            // Bucket options into their categories, preserving the existing filter rules and
+                            // order (Local -> Input -> Output -> Global). Grouping is presentation only.
+                            const local: { name: string; badge: string }[] = [];
+                            const input: { name: string; badge: string }[] = [];
+                            const output: { name: string; badge: string }[] = [];
+                            const global: { name: string; badge: string }[] = [];
+                            // Local — loop iterators (local scope) first.
                             if (currentParamIdx) {
                                 getLoopIteratorParameters(currentParamIdx.stepIdx).forEach((lp) => {
-                                    if (matches(lp.name)) rows.push(renderParamOption(lp.name, "LOOP"));
+                                    if (matches(lp.name)) local.push({ name: lp.name, badge: "LOOP" });
                                 });
                             }
-                            // 2. Action parameters ordered Local -> Input -> Output (stable within each type).
-                            actionParametersState
-                                .filter((ap) => (((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name)))
-                                .slice()
-                                .sort((a, b) => paramTypeRank(a.paramType) - paramTypeRank(b.paramType))
-                                .forEach((ap) => rows.push(renderParamOption(ap.name, ap.paramType)));
-                            // 3. Global Variables last.
+                            // Action parameters -> Local / Input (incl. input/output hybrid) / Output.
+                            actionParametersState.forEach((ap) => {
+                                if (!(((currentParamName === "variableName" && ap.paramType !== "input") || (currentParamName !== "variableName")) && matches(ap.name))) return;
+                                const entry = { name: ap.name, badge: ap.paramType };
+                                if (ap.paramType === "local") local.push(entry);
+                                else if (ap.paramType === "output") output.push(entry);
+                                else input.push(entry); // input + inputoutput
+                            });
+                            // Global — last.
                             globalProperties.forEach((gp) => {
                                 if (currentParamName !== "variableName" && matches(gp.globalProperty))
-                                    rows.push(renderParamOption(gp.globalProperty, "GLOBAL"));
+                                    global.push({ name: gp.globalProperty, badge: "GLOBAL" });
                             });
-                            if (!rows.length)
+
+                            const sections = [
+                                { title: "Local", items: local },
+                                { title: "Input", items: input },
+                                { title: "Output", items: output },
+                                { title: "Global", items: global },
+                            ].filter((s) => s.items.length > 0);
+
+                            if (!sections.length)
                                 return <Typography sx={{ fontSize: 13, color: "text.secondary", textAlign: "center", py: 3 }}>No parameters found.</Typography>;
                             return (
                                 <RadioGroup value={selectedActionParameterName} onChange={(e) => setSelectedActionParameterName(e.target.value)}>
-                                    {rows}
+                                    {sections.map((section) => (
+                                        <Box key={section.title}>
+                                            {renderParamSectionHeader(section.title)}
+                                            {section.items.map((it) => renderParamOption(it.name, it.badge))}
+                                        </Box>
+                                    ))}
                                 </RadioGroup>
                             );
                         })()}

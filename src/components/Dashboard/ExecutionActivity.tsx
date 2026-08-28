@@ -3,9 +3,9 @@ import { Card, Box, Typography } from '@mui/material';
 import { PlayArrow } from '@mui/icons-material';
 import { AreaChart, Area, ResponsiveContainer, Tooltip, XAxis, YAxis, Legend } from 'recharts';
 import { getExecutedTestCases } from '@/api/testCase.api';
+import { getExecutionTrend } from '@/api/testReport.api';
 import { ExecutedTestCases } from '@/types/testCase.types';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
+import { ExecutionTrendDay } from '@/types/testReport.types';
 
 function relativeTime(dateStr: string) {
   const diffMs = Date.now() - new Date(dateStr).getTime();
@@ -19,6 +19,7 @@ function relativeTime(dateStr: string) {
 
 export default function ExecutionActivity() {
   const [executions, setExecutions] = useState<ExecutedTestCases[]>([]);
+  const [trend, setTrend] = useState<ExecutionTrendDay[]>([]);
 
   useEffect(() => {
     const fetchExecutions = async () => {
@@ -28,28 +29,25 @@ export default function ExecutionActivity() {
       }
     };
     fetchExecutions();
+
+    const fetchTrend = async () => {
+      const response = await getExecutionTrend(7);
+      if (response.status === 200 || response.status === 304) {
+        setTrend(response.data);
+      }
+    };
+    fetchTrend();
   }, []);
 
-  const trendData = useMemo(() => {
-    const days = Array.from({ length: 7 }).map((_, i) => {
-      const date = new Date(Date.now() - (6 - i) * DAY_MS);
-      return {
-        key: date.toDateString(),
-        day: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        passed: 0,
-        failed: 0,
-      };
-    });
-
-    executions.forEach((exec) => {
-      const bucket = days.find((d) => d.key === new Date(exec.lastExecutionDate).toDateString());
-      if (!bucket) return;
-      if (exec.lastExecutionStatus?.toUpperCase() === 'PASSED') bucket.passed += 1;
-      else if (exec.lastExecutionStatus?.toUpperCase() === 'FAILED') bucket.failed += 1;
-    });
-
-    return days;
-  }, [executions]);
+  // `day` comes back as an ISO date (YYYY-MM-DD); render it the same way the old client-bucketed version did.
+  const trendData = useMemo(
+    () =>
+      trend.map((d) => ({
+        ...d,
+        day: new Date(`${d.day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      })),
+    [trend]
+  );
 
   const recent = useMemo(
     () =>
@@ -66,7 +64,7 @@ export default function ExecutionActivity() {
           Execution Trend (Last 7 Days)
         </Typography>
         <Typography sx={{ color: '#94a3b8', fontSize: '0.7rem', mb: 1.5 }}>
-          Based on each workflow's most recent run
+          Based on all executions in the last 7 days
         </Typography>
         <Box sx={{ height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">

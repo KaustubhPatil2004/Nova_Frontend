@@ -8,7 +8,7 @@ import { useLocation } from "react-router-dom";
 function App() {
   const location = useLocation();
   // List of routes that should NOT have sidebar/layout
-  const noLayoutRoutes = ["/login", "/health", "/health-check"];
+  const noLayoutRoutes = ["/login", "/forgot-password", "/reset-password", "/health", "/health-check"];
   const isNoLayout = noLayoutRoutes.includes(location.pathname);
 
   return (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Box,
   Button,
@@ -109,6 +110,8 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const { handleLogin, loading, error } = useLogin();
+  const [searchParams] = useSearchParams();
+  const passwordResetDone = searchParams.get("reset") === "success";
 
   useEffect(() => {
     async function checkAuth() {
@@ -185,6 +188,12 @@ export default function Login() {
               Sign in to continue to your workspace
             </Typography>
 
+            {passwordResetDone && !error && (
+              <Alert severity="success" sx={{ mb: 2, width: "100%" }}>
+                Your password has been updated. Please log in with your new password.
+              </Alert>
+            )}
+
             {error && (
               <Alert severity="error" sx={{ mb: 2, width: "100%" }}>
                 {error}
@@ -217,13 +226,13 @@ export default function Login() {
                 <Typography sx={{ fontSize: "0.875rem", fontWeight: 600, color: "#334155" }}>
                   Password
                 </Typography>
-                {/* <Typography
-                  component="a"
-                  href="#"
+                <Typography
+                  component={RouterLink}
+                  to="/forgot-password"
                   sx={{ fontSize: "0.8rem", color: "#005DAC", fontWeight: 600, textDecoration: "none", "&:hover": { textDecoration: "underline" } }}
                 >
                   Forgot password?
-                </Typography> */}
+                </Typography>
               </Box>
               <TextField
                 placeholder="Enter your password"

@@ -226,7 +226,10 @@ function StepRenderer({ step, depth, failedActionDetails, failedActionNo, index,
                                 fontSize: "14px",
                                 color: "#b4231a"
                             }}>
-                                <strong>Error:</strong> {failedActionDetails.errorMessage}
+                                {/* The header already shows errorMessage, which names the step,
+                                    action and locator. Repeating it here says nothing new, so show
+                                    the bare cause. Older records carry no errorReason. */}
+                                <strong>Error:</strong> {failedActionDetails.errorReason || failedActionDetails.errorMessage}
                             </Typography>
                             <Typography
                                 variant="body2"

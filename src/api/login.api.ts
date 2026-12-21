@@ -2,7 +2,17 @@
 /* ------------------------------------------------------------------ */
 /* API Call */
 
-import { LoginRequest, LoginResponse, User, ValidateTokenResponse } from "@/types/login.types";
+import {
+  ApiErrorBody,
+  ForgotPasswordResponse,
+  LoginRequest,
+  LoginResponse,
+  ResetPasswordRequest,
+  ResetPasswordResponse,
+  User,
+  ValidateResetLinkResponse,
+  ValidateTokenResponse,
+} from "@/types/login.types";
 import ApiClient, { ApiResponse } from "@/utils/api-client";
 
 /* ------------------------------------------------------------------ */
@@ -24,6 +34,38 @@ export async function validateToken(token:string):Promise<ApiResponse<ValidateTo
     method: "GET",
   });
   return response;
+}
+
+/* Forgot / reset password ------------------------------------------ */
+export async function forgotPassword(email: string): Promise<ApiResponse<ForgotPasswordResponse>> {
+  return ApiClient.request<ForgotPasswordResponse>({
+    url: `${import.meta.env.VITE_BASE_URL}/user/forgot-password`,
+    method: "POST",
+    body: { email },
+  });
+}
+
+export async function validateResetLink(email: string, token: string): Promise<ApiResponse<ValidateResetLinkResponse>> {
+  const query = new URLSearchParams({ email, token }).toString();
+  return ApiClient.request<ValidateResetLinkResponse>({
+    url: `${import.meta.env.VITE_BASE_URL}/user/reset-password/validate?${query}`,
+    method: "GET",
+  });
+}
+
+export async function resetPassword(payload: ResetPasswordRequest): Promise<ApiResponse<ResetPasswordResponse>> {
+  return ApiClient.request<ResetPasswordResponse>({
+    url: `${import.meta.env.VITE_BASE_URL}/user/reset-password`,
+    method: "POST",
+    body: payload,
+  });
+}
+
+/** Pull a readable message out of a NestJS error body. */
+export function getApiErrorMessage(body: unknown, fallback: string): string {
+  const message = (body as ApiErrorBody | undefined)?.message;
+  if (Array.isArray(message)) return message[0] || fallback;
+  return message || fallback;
 }
 
 export async function fetchUsersSummary(): Promise<ApiResponse<User[]>> {

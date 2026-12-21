@@ -10,6 +10,8 @@ import TestReportsDetails from '@/pages/TestReports/TestReportsDetails';
 import GlobalProperties from '@/pages/Resources/GlobalProperties'; // 👈 NEW
 import DeltaTestManagement from '@/pages/Settings/DeltaTestManagement';
 import Login from '@/pages/LoginPage/LoginPage';
+import ForgotPasswordPage from '@/pages/ForgotPassword/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ForgotPassword/ResetPasswordPage';
 import NotFound from '@/pages/NotFound';
 import { JSX } from 'react';
 import SuiteExecution from '@/pages/SuiteExecution/SuiteExecution';
@@ -24,6 +26,8 @@ export interface AppRoute {
 export const routes: AppRoute[] = [
   // Public
   { path: '/login', element: <Login />, isProtected: false },
+  { path: '/forgot-password', element: <ForgotPasswordPage />, isProtected: false },
+  { path: '/reset-password', element: <ResetPasswordPage />, isProtected: false },
   { path: '/health', element: <div>OK</div>, isProtected: false },
   { path: '/health-check', element: <div>OK</div>, isProtected: false },
 

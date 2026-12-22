@@ -64,7 +64,7 @@ export default function ExecutionActivity() {
           Execution Trend (Last 7 Days)
         </Typography>
         <Typography sx={{ color: '#94a3b8', fontSize: '0.7rem', mb: 1.5 }}>
-          Based on all executions in the last 7 days
+          Each test counted once a day by its last run (12 AM – 12 AM IST)
         </Typography>
         <Box sx={{ height: 220 }}>
           <ResponsiveContainer width="100%" height="100%">

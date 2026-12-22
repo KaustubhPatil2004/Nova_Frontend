@@ -40,6 +40,9 @@ export default function GlobalPropertyModal({
 
 
     useEffect(() => {
+        // The dialog stays mounted while closed, so reset on every open. Otherwise a second "Add" in a
+        // row (editData and cloneData both still null) would show the previously typed values.
+        if (!open) return;
         // Pre-fill from editData (edit) or cloneData (clone). Clone keeps create semantics (no id).
         const source = editData ?? cloneData;
         if (source) {
@@ -60,7 +63,7 @@ export default function GlobalPropertyModal({
             setValue('');
             setIsProtected(false);
         }
-    }, [editData, cloneData]);
+    }, [open, editData, cloneData]);
 
 
 

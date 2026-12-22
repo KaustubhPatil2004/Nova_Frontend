@@ -50,6 +50,7 @@ function a11yProps(index: number) {
 interface ToolboxProps {
   locators: Locators;
   apis: TestApiResponse[];
+  context: string;
   actionParameters: Parameter[] | [];
   onApiUpdate: (updatedApis: TestApiResponse[]) => void;
   files: fileDetailsResponse[];
@@ -59,7 +60,7 @@ interface ToolboxProps {
   onLocatorDelete?: () => void; 
 }
 
-export default function Toolbox({ locators, apis, actionParameters, onApiUpdate, files, onFileDelete, actionId, onLocatorDelete }: ToolboxProps) {
+export default function Toolbox({ locators, apis, context, actionParameters, onApiUpdate, files, onFileDelete, actionId, onLocatorDelete }: ToolboxProps) {
   const [value, setValue] = useState(0);
 
   const handleChange = (_event: React.SyntheticEvent, newValue: number) => {
@@ -159,7 +160,7 @@ export default function Toolbox({ locators, apis, actionParameters, onApiUpdate,
         <LocatorToolBoxPanel locators={locators} onLocatorDelete={onLocatorDelete}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={1}>
-        <ApiToolBoxPanel apis={apis} actionParameters={actionParameters} onApiUpdate={onApiUpdate}/>
+        <ApiToolBoxPanel apis={apis} context={context} actionParameters={actionParameters} onApiUpdate={onApiUpdate}/>
       </CustomTabPanel>
       <CustomTabPanel value={value} index={2}>
         <FileToolBoxPanel files={files} onFileDelete={onFileDelete} actionId={actionId}/>

@@ -241,6 +241,7 @@ export default function EditTestAction() {
                                 conditionActions={conditionActions}
                                 comparisonOperators={comparisonOperators}
                                 testApis={testApis}
+                                onApiUpdate={updateTestApiData}
                                 runStep={runStep}
                                 stepExecutionResult={stepExecutionResult}
                                 newActionStep={newStepAction}
@@ -252,6 +253,7 @@ export default function EditTestAction() {
                             <Toolbox
                                 locators={locators}
                                 apis={testApis}
+                                context={browserContext}
                                 actionParameters={action?.parameters || []}
                                 onApiUpdate={updateTestApiData}
                                 files={files}

@@ -13,9 +13,7 @@ import ActionParameterModal from "./ActionParameterModal";
 import { STATEMENT_CONFIGS } from "@/config/statementConfig";
 import ConditionBuilderModal from "./ConditionBuilderModal";
 import LoopConfigModal from "./LoopConfigModal";
-import AddApiModal from "./AddApiModal";
-import { addTestApi } from "@/api/testApi.api";
-import { ApiResponse } from "@/utils/api-client";
+import ApiEditorDialog from "./ApiEditor/ApiEditorDialog";
 import { TestApiResponse } from "@/types/testApi.types";
 import SetParameterModal from "./SetParameterModal";
 import FileUploadModal from "./FileUploadModal";
@@ -52,6 +50,7 @@ interface EditorProps {
     conditionActions: ConditionAction[];
     comparisonOperators: ComparisonOperator[];
     testApis: TestApiResponse[];
+    onApiUpdate: (updatedApis: TestApiResponse[]) => void;
     runStep: (step: any, testActionParameter: any) => void;
     stepExecutionResult?: StepExecutionResult | null;
     newActionStep?: actionSteps;
@@ -63,7 +62,7 @@ interface EditorProps {
 /** Only "Go to URL" can run without a connected browser session (matches EditTestAction's banner copy). */
 const GO_TO_URL_ACTION_ID = 'NAV_001';
 
-export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, runStep, stepExecutionResult, newActionStep, connectionStatus }: EditorProps) {
+export default function Editor({ testCommands, locators, existingSteps, actionId, context, reloadLocators, reloadFiles, actionName, actionParameters, conditionActions, comparisonOperators, testApis, onApiUpdate, runStep, stepExecutionResult, newActionStep, connectionStatus }: EditorProps) {
     const [steps, setSteps] = useState<EditorStep[]>([]);
     const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
     const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -1406,17 +1405,6 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         );
     };
 
-    const handleOnApiAdd = async (api: any) => {
-        const response: ApiResponse<TestApiResponse> = await addTestApi(api, context);
-        if (response.status === 200 || response.status === 201) {
-            toast.success('API added successfully!');
-            testApis.push(response.data);
-            setAddApiModalOpen(false);
-        } else {
-            toast.error('Failed to add API!\n' + response.statusText);
-        }
-    };
-
     // One clickable 48px row in the "Select Parameter Value" list. Kept in one place so the row
     // styling isn't duplicated across the loop/action/global sources.
     const renderParamOption = (name: string, badge: string) => {
@@ -1757,7 +1745,9 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             </Dialog>
 
             <ActionParameterModal open={actionParameterModalOpen} onClose={() => setActionParameterModalOpen(false)} ariaLabelledby="action-parameter-modal-title" ariaDescribedby="action-parameter-modal-description" onAddNewParameter={() => console.log("Add new param")} existingParameters={actionParametersState || []} onParameterSave={updateParameters} />
-            <AddApiModal open={addApiModalOpen} onClose={() => setAddApiModalOpen(false)} ariaLabelledby="Add New API" ariaDescribedby="Add new api to the test action" parameters={actionParametersState || []} onApiAdd={handleOnApiAdd} />
+            {addApiModalOpen && (
+                <ApiEditorDialog onClose={() => setAddApiModalOpen(false)} apis={testApis || []} context={context} parameters={actionParametersState || []} onApisChange={onApiUpdate} />
+            )}
 
             <Dialog
                 open={customParamModalOpen}

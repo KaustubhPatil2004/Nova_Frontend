@@ -2,21 +2,23 @@ import { useEffect, useState } from "react";
 import { TestApiResponse } from "@/types/testApi.types";
 import { Box, Typography, IconButton, Chip, Stack, Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
-import AddApiModal from "../AddApiModal";
+import ApiEditorDialog from "../ApiEditor/ApiEditorDialog";
 import { Parameter } from "@/types/testAction.types";
-import { deleteTestApi, updateTestApi } from "@/api/testApi.api";
+import { deleteTestApi } from "@/api/testApi.api";
 import { toast } from "react-toastify";
-import { Delete } from "@mui/icons-material";
+import { ContentCopy, Delete } from "@mui/icons-material";
 
 interface ApiToolBoxPanelProps {
     apis: TestApiResponse[];
+    context: string;
     actionParameters: Parameter[];
     onApiUpdate: (updatedApis: TestApiResponse[]) => void;
 }
 
-export default function ApiToolBoxPanel({ apis, actionParameters, onApiUpdate }: ApiToolBoxPanelProps) {
+export default function ApiToolBoxPanel({ apis, context, actionParameters, onApiUpdate }: ApiToolBoxPanelProps) {
     const [selectedApi, setSelectedApi] = useState<TestApiResponse | null>(null);
     const [modalOpen, setModalOpen] = useState(false);
+    const [duplicating, setDuplicating] = useState(false);
     const [apiData, setApiData] = useState<TestApiResponse[]>(apis);
     const [deleteDialog, setDeleteDialog] = useState<{
         open: boolean;
@@ -27,41 +29,18 @@ export default function ApiToolBoxPanel({ apis, actionParameters, onApiUpdate }:
         setApiData(apis);
     }, [apis]);
 
-    const handleEdit = (api: TestApiResponse) => {
+    const openEditor = (api: TestApiResponse, duplicate: boolean) => {
         setSelectedApi(api);
+        setDuplicating(duplicate);
         setModalOpen(true);
     };
+
+    const handleEdit = (api: TestApiResponse) => openEditor(api, false);
 
     const handleCloseModal = () => {
         setModalOpen(false);
         setSelectedApi(null);
     };
-
-    const handleUpdateApi = async (updatedApi: any) => {
-        try {
-            updatedApi.context = selectedApi?.context || "";
-            updatedApi._id = selectedApi?._id || "";
-            const response = await updateTestApi(updatedApi);
-            if (response.status === 200 && response.data) {
-                toast.success("API updated successfully");
-                setApiData((prevApis) =>
-                    prevApis.map((api) =>
-                        api._id === response.data?._id ? response.data : api
-                    )
-                );
-                onApiUpdate(
-                    apiData.map((api) =>
-                        api._id === response.data?._id ? response.data! : api
-                    )
-                );
-                handleCloseModal();
-            } else {
-                toast.error(`Failed to update API`);
-            }
-        } catch (error) {
-            toast.error(`Error updating API: ${error}`);
-        }
-    }
 
     const handleDeleteClick = (api: TestApiResponse) => {
         setDeleteDialog({ open: true, api });
@@ -180,6 +159,22 @@ export default function ApiToolBoxPanel({ apis, actionParameters, onApiUpdate }:
                         </IconButton>
                         <IconButton
                             size="small"
+                            title="Duplicate"
+                            aria-label={`Duplicate ${api.apiName}`}
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                openEditor(api, true);
+                            }}
+                            sx={{
+                                ":hover":{
+                                    color: 'info.main'
+                                }
+                            }}
+                        >
+                            <ContentCopy sx={{ fontSize: 17 }} />
+                        </IconButton>
+                        <IconButton
+                            size="small"
                             color="error"
                             onClick={(e) => {
                                 e.stopPropagation();
@@ -191,15 +186,17 @@ export default function ApiToolBoxPanel({ apis, actionParameters, onApiUpdate }:
                     </Box>
                 ))}
             </Stack>
-            <AddApiModal
-                open={modalOpen}
-                onClose={handleCloseModal}
-                api={selectedApi}
-                ariaLabelledby="Update API"
-                ariaDescribedby="Update existing API details"
-                onApiAdd={handleUpdateApi}
-                parameters={actionParameters}
-            />
+            {modalOpen && (
+                <ApiEditorDialog
+                    onClose={handleCloseModal}
+                    apis={apiData}
+                    context={context}
+                    initialApi={selectedApi}
+                    duplicate={duplicating}
+                    parameters={actionParameters}
+                    onApisChange={onApiUpdate}
+                />
+            )}
 
             <Dialog open={deleteDialog.open} onClose={handleCancelDelete}>
                 <DialogTitle>Delete API - {deleteDialog.api?.apiName}?</DialogTitle>

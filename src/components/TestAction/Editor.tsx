@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from "react";
 import { Paper, Box, Typography, Button, Dialog, DialogTitle, DialogContent, DialogActions, IconButton, TextField, Divider, Tooltip, RadioGroup, FormControlLabel, Radio, InputAdornment, Chip, Grow } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import DeleteIcon from "@mui/icons-material/Delete";
@@ -13,6 +13,7 @@ import ActionParameterModal from "./ActionParameterModal";
 import { STATEMENT_CONFIGS } from "@/config/statementConfig";
 import ConditionBuilderModal from "./ConditionBuilderModal";
 import LoopConfigModal from "./LoopConfigModal";
+import { blockRange, moveStep, planMove } from "./stepBlocks";
 import ApiEditorDialog from "./ApiEditor/ApiEditorDialog";
 import { TestApiResponse } from "@/types/testApi.types";
 import SetParameterModal from "./SetParameterModal";
@@ -20,8 +21,8 @@ import FileUploadModal from "./FileUploadModal";
 import { uploadFile } from "@/api/files.api";
 import { getGlobalProperties } from "@/api/globalProperties.api";
 import { GlobalProperty } from "@/types/globalProperty";
-import { closestCenter, defaultDropAnimationSideEffects, DndContext, DragEndEvent, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { closestCenter, defaultDropAnimationSideEffects, DndContext, DragEndEvent, DragMoveEvent, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from '@dnd-kit/utilities';
 
 const getMethodColor = (method: string): string => {
@@ -100,6 +101,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
     const [fileUploadModal, setFileUploadModal] = useState<boolean>(false);
     const [globalProperties, setGlobalProperties] = useState<GlobalProperty[]>([]);
     const [activeId, setActiveId] = useState<string | null>(null);
+    // Level the dragged step would land at, shown by the drop placeholder.
+    const [dropDepth, setDropDepth] = useState<number | null>(null);
     const [suggestionPosition, setSuggestionPosition] = useState({ top: 0, left: 0, maxHeight: 200 });
     const suggestionDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const getParentStatementColor = (stepDepth: number, currentIdx: number): string => {
@@ -139,79 +142,34 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
         };
     }, [showSuggestions]);
 
-    const handleDragEnd = (event: DragEndEvent) => {
-        const { active, over } = event;
-        if (!over || active.id === over.id) return;
-        const oldIndex = steps.findIndex((s) => s.id === active.id);
-        let newIndex = steps.findIndex((s) => s.id === over.id);
+    // Pixels of sideways drag per indent level; matches the 24px indent of each level.
+    const levelShiftOf = (deltaX: number) => Math.round(deltaX / 24);
 
-        if (steps[oldIndex].stepType === "STATEMENT" && steps[oldIndex].statement?.expanded === false) {
-            toast.warn("Cannot move a collapsed statement. Please expand the statement first.");
+    // While a statement is dragged, its body rides along with it and is hidden from the list.
+    const draggedBody = useMemo(() => {
+        const index = steps.findIndex((s) => s.id === activeId);
+        if (index < 0) return new Set<string>();
+        const { start, end } = blockRange(steps, index);
+        return new Set(steps.slice(start + 1, end).map((s) => s.id));
+    }, [steps, activeId]);
+
+    const handleDragMove = ({ active, over, delta }: DragMoveEvent) => {
+        const plan = over && planMove(
+            steps, steps.findIndex((s) => s.id === active.id), steps.findIndex((s) => s.id === over.id), levelShiftOf(delta.x),
+        );
+        const depth = plan ? plan.depth : null;
+        if (depth !== dropDepth) setDropDepth(depth);
+    };
+
+    const handleDragEnd = ({ active, over, delta }: DragEndEvent) => {
+        if (!over) return;
+        const result = moveStep(steps, String(active.id), String(over.id), levelShiftOf(delta.x));
+        if (!result) return;
+        if ('error' in result) {
+            toast.warn(result.error);
             return;
         }
-
-        if (steps[newIndex].stepType === "STATEMENT" && steps[newIndex].statement?.expanded === false) {
-            let isUpdated = false;
-            for (let i = newIndex + 1; i < steps.length; i++) {
-                if (steps[i].depth === steps[newIndex].depth) {
-                    newIndex = i - 1;
-                    isUpdated = true;
-                    break;
-                }
-            }
-            if (!isUpdated) {
-                newIndex = steps.length - 1;
-            }
-        }
-
-        const reordered = arrayMove(steps, oldIndex, newIndex).map(
-            (step, idx) => ({ ...step, position: idx + 1 })
-        );
-
-        const stepDiff = newIndex - oldIndex;
-        let currentStepDepthAfterMovement;
-        if (newIndex === 0) currentStepDepthAfterMovement = 0;
-        else if (reordered[newIndex - 1].stepType === "STATEMENT" && reordered[newIndex - 1].statement?.expanded) {
-            if (stepDiff < 0 || reordered[newIndex].stepType !== "STATEMENT")
-                currentStepDepthAfterMovement = reordered[newIndex - 1].depth + 1;
-            else
-                currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
-        }
-        else if ((reordered[newIndex - 1].depth !== reordered[oldIndex].depth && isStepVisible(newIndex - 1)) || (reordered[newIndex].stepType === "STATEMENT" && reordered[newIndex + 1].stepType === "STATEMENT")) {
-            currentStepDepthAfterMovement = reordered[newIndex - 1].depth;
-        }
-        else if (reordered[newIndex].stepType !== "STATEMENT") {
-            currentStepDepthAfterMovement = reordered[oldIndex].depth;
-        }
-        else {
-            currentStepDepthAfterMovement = reordered[newIndex].depth;
-        }
-
-        reordered.map((step => {
-            if (stepDiff > 0 && step.number > oldIndex + 1 && step.number <= newIndex + 1) {
-                step.number = step.number - 1;
-            }
-            else if (stepDiff < 0 && step.number < oldIndex + 1 && step.number >= newIndex + 1) {
-                step.number = step.number + 1;
-            }
-            else if (step.number === oldIndex + 1) {
-                step.number += stepDiff;
-                step.depth = currentStepDepthAfterMovement;
-            }
-        }));
-
-        if (reordered[newIndex].stepType === "STATEMENT") {
-            if (stepDiff < 0) {
-                for (let i = oldIndex; i > newIndex; i--) {
-                    reordered[i].depth += 1;
-                }
-            } else {
-                for (let i = oldIndex; i < newIndex; i++) {
-                    reordered[i].depth -= 1;
-                }
-            }
-        }
-        setSteps(reordered);
+        setSteps(result.steps);
     };
 
     useEffect(() => {
@@ -1570,15 +1528,27 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
             <Box ref={containerRef} sx={{ mt: 2, mb: 2, flex: 1, overflowY: "auto", minHeight: 0 }}>
                 <DndContext
                     collisionDetection={closestCenter}
-                    measuring={{ droppable: { strategy: MeasuringStrategy.BeforeDragging } }}
-                    onDragStart={(e) => setActiveId(e.active.id as string)}
+                    // Rows change while dragging (a block's body is hidden), so measure as it goes.
+                    measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+                    onDragStart={(e) => {
+                        setActiveId(e.active.id as string);
+                        setDropDepth(steps.find((s) => s.id === e.active.id)?.depth ?? null);
+                    }}
+                    onDragMove={handleDragMove}
                     onDragEnd={(e) => {
                         setActiveId(null);
+                        setDropDepth(null);
                         handleDragEnd(e);
                     }}
-                    onDragCancel={() => setActiveId(null)}
+                    onDragCancel={() => {
+                        setActiveId(null);
+                        setDropDepth(null);
+                    }}
                 >
-                    <SortableContext items={steps.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+                    <SortableContext
+                        items={steps.filter((s, idx) => !draggedBody.has(s.id) && isStepVisible(idx)).map((s) => s.id)}
+                        strategy={verticalListSortingStrategy}
+                    >
                         {steps.map((step, idx) => (
                             <SortableStep
                                 key={step.id}
@@ -1586,7 +1556,8 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                                 index={idx}
                                 renderStep={renderStep}
                                 handleDeleteStep={handleDeleteStep}
-                                isStepVisible={isStepVisible(idx)}
+                                isStepVisible={!draggedBody.has(step.id) && isStepVisible(idx)}
+                                dropDepth={step.id === activeId ? dropDepth : null}
                             />
                         ))}
                     </SortableContext>
@@ -1597,8 +1568,17 @@ export default function Editor({ testCommands, locators, existingSteps, actionId
                         }}
                     >
                         {activeId ? (
-                            <Box sx={{ background: "#fff", boxShadow: 3, borderRadius: 1, padding: 1, minWidth: 400 }}>
-                                {renderStep(steps.find((s) => s.id === activeId)!, steps.findIndex((s) => s.id === activeId))}
+                            <Box sx={{ background: "#fff", boxShadow: 3, borderRadius: 1, padding: 1, minWidth: 400, opacity: 0.92 }}>
+                                {/* Drawn at the level it would land at, so moving sideways shows the change. */}
+                                {renderStep(
+                                    { ...steps.find((s) => s.id === activeId)!, depth: dropDepth ?? steps.find((s) => s.id === activeId)!.depth },
+                                    steps.findIndex((s) => s.id === activeId),
+                                )}
+                                {draggedBody.size > 0 && (
+                                    <Typography variant="caption" color="text.secondary" sx={{ pl: 1 }}>
+                                        + {draggedBody.size} step{draggedBody.size === 1 ? '' : 's'} inside
+                                    </Typography>
+                                )}
                             </Box>
                         ) : null}
                     </DragOverlay>
@@ -1900,10 +1880,29 @@ interface SortableStepProps {
     renderStep: (step: EditorStep, idx: number) => React.ReactNode;
     handleDeleteStep: (idx: number) => void;
     isStepVisible: boolean;
+    /** While this step is being dragged: the level it would land at. */
+    dropDepth: number | null;
 }
-function SortableStep({ step, index, renderStep, handleDeleteStep, isStepVisible, }: SortableStepProps) {
+function SortableStep({ step, index, renderStep, handleDeleteStep, isStepVisible, dropDepth }: SortableStepProps) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: step.id });
     if (!isStepVisible) return null;
+
+    if (isDragging) {
+        // The gap where the step will land, indented to the level it will get.
+        return (
+            <Box ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} sx={{ height: 36, display: "flex", alignItems: "center" }}>
+                <Box
+                    data-testid="drop-placeholder"
+                    data-depth={dropDepth ?? step.depth}
+                    sx={{
+                        ml: `${24 + (dropDepth ?? step.depth) * 24}px`, flex: 1, height: 28,
+                        border: "2px dashed", borderColor: "primary.light", borderRadius: 1, bgcolor: "rgba(0, 93, 172, 0.06)",
+                        transition: "margin-left 120ms",
+                    }}
+                />
+            </Box>
+        );
+    }
 
     return (
         <Box
